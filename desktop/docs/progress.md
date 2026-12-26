@@ -49,7 +49,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   made for it. The sound tracks and the subtitles in a video can be picked, tried with a Matroska file
   that has three and two.
 - Files that Windows opens with the app play in it, in the window that is open already if there is one. Tried
-  with a song, three songs at once while the window was minimized, a video, and a file that is neither.
+  with a song, three songs at once while the window was minimized, a video, and a file that is neither. The
+  installer offers the app for them in "Open with": tried by installing it, asking Windows for that list,
+  opening files the way it registered, and uninstalling it.
 - SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
   back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
   of one, and undoing a skip.
