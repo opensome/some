@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,6 +75,11 @@ class PlayerSheetState internal constructor(
 
     fun expand() {
         scope.launch { animate(PlayerSheetValue.Expanded) }
+    }
+
+    /** Opens the sheet at once, without its animation. */
+    fun open() {
+        scope.launch { draggable.snapTo(PlayerSheetValue.Expanded) }
     }
 
     fun collapse() {

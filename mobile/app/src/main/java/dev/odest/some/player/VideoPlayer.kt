@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonDefaults.IconButtonWidthOption
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,7 +96,11 @@ import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import androidx.media3.ui.compose.state.rememberSeekBackButtonState
 import androidx.media3.ui.compose.state.rememberSeekForwardButtonState
+import dev.odest.some.LocalPictureInPicture
 import dev.odest.some.R
+import dev.odest.some.TellPictureShape
+import dev.odest.some.pictureInPictureSource
+import dev.odest.some.ui.player.SmallVideoError
 import dev.odest.some.ui.components.AdaptiveSheet
 import dev.odest.some.ui.components.onImageIconButtonColors
 import dev.odest.some.ui.theme.SomeTheme
@@ -223,6 +228,11 @@ fun VideoPlayer(
         }
     }
 
+    // The small window over other apps has only room for the picture. Nothing in it can be touched.
+    val pictureInPicture = LocalPictureInPicture.current
+    val isSmallWindow = pictureInPicture?.isActiveOrEntering == true
+    pictureInPicture?.let { TellPictureShape(it, presentationState) }
+
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
     var isSeeking by remember { mutableStateOf(value = false) }
@@ -237,6 +247,10 @@ fun VideoPlayer(
     var interactions by remember { mutableIntStateOf(0) }
 
     val isPlaying = !playPauseState.showPlay
+    // Back in the app, they are only there if the video was paused meanwhile.
+    LaunchedEffect(isSmallWindow) {
+        if (isSmallWindow) controlsVisible = false else if (!player.playWhenReady) controlsVisible = true
+    }
     LaunchedEffect(controlsVisible, isPlaying, isSeeking, openSheet, interactions) {
         if (controlsVisible && isPlaying && !isSeeking && openSheet == null) {
             delay(ControlsAutoHideDelay)
@@ -395,12 +409,17 @@ fun VideoPlayer(
             )
 
             // PlayerSurface must stay in composition so the player can attach to it.
-            PlayerSurface(player = player, modifier = videoArea)
+            PlayerSurface(player = player, modifier = videoArea.pictureInPictureSource(pictureInPicture))
             if (presentationState.coverSurface) {
                 Box(Modifier.fillMaxSize().background(Color.Black))
             }
             // While the video is cropped, the subtitles stay on the screen instead of on the video.
             Subtitles(player = player, modifier = if (fill) Modifier.fillMaxSize() else videoArea.fillMaxSize())
+
+            if (isSmallWindow) {
+                SmallWindowState(player, isBuffering, Modifier.align(Alignment.Center))
+                return@Box
+            }
 
             AnimatedVisibility(
                 visible = controlsVisible && !locked,
@@ -548,6 +567,22 @@ fun VideoPlayer(
                 ChapterList(player = player, chapters = chapters, onDone = close)
             }
         }
+    }
+}
+
+/** What the small window shows over the picture: that it loads, or can't be played. */
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SmallWindowState(player: Player, isBuffering: Boolean, modifier: Modifier = Modifier) {
+    val failed by produceState(player.playerError != null, player) {
+        player.listen { events ->
+            if (events.contains(Player.EVENT_PLAYER_ERROR)) value = playerError != null
+        }
+    }
+    when {
+        failed -> SmallVideoError(modifier)
+        isBuffering -> LoadingIndicator(modifier)
     }
 }
 

@@ -6,11 +6,15 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
+import android.util.Size
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
@@ -31,7 +35,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.PlayerMessage
 import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
+import androidx.media3.session.MediaSession
 import com.google.common.net.HttpHeaders
+import dev.odest.some.openAppIntent
+import dev.odest.some.R
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.youtube.Chapter
@@ -49,6 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /** Something the video player can open. */
 sealed interface VideoSource {
@@ -97,7 +106,8 @@ data class SkipNotice(val segment: SkipSegment, val id: Int)
 
 /**
  * Owns the video player, which stays alive while the app's tabs are shown, so a video keeps
- * playing in the mini player. One video is open at a time.
+ * playing in the mini player, and in the background through [VideoPlaybackService]. One video is
+ * open at a time.
  */
 class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -181,6 +191,12 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             if (!playWhenReady) stopWaitingForNetwork()
         }
 
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
+                updateIsPlaying()
+            }
+        }
+
         // Paused, buffering, or at the end, which starts it over next time.
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) saveWatchPosition()
@@ -203,6 +219,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 .setTrackSelector(seamlessQuality.createTrackSelector(getApplication()))
                 .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
                 .setHandleAudioBecomingNoisy(true)
+                // For when the screen is off.
+                .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
                 .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
                 .build()
@@ -214,13 +232,116 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                     it.addListener(tracksListener)
                     it.addListener(recoveryListener)
                     exoPlayer = it
+                    session = createSession(it)
                 }
         }
+
+    /** What the system's media controls and headphones control the player through. */
+    private var session: MediaSession? = null
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun createSession(player: Player): MediaSession {
+        val seekButtons = listOf(
+            CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+                .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                .setDisplayName(getApplication<Application>().getString(R.string.player_seek_back))
+                .setSlots(CommandButton.SLOT_BACK)
+                .build(),
+            CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
+                .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                .setDisplayName(getApplication<Application>().getString(R.string.player_seek_forward))
+                .setSlots(CommandButton.SLOT_FORWARD)
+                .build(),
+        )
+        // There is no video before or after this one, as in the player.
+        val commands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+            .removeAll(
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            )
+            .build()
+        return MediaSession.Builder(getApplication(), player)
+            // Each of the app's sessions has an ID of its own; the music's is the default one.
+            .setId("video")
+            .setSessionActivity(openAppIntent(getApplication()))
+            .setMediaButtonPreferences(seekButtons)
+            .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                ): MediaSession.ConnectionResult {
+                    val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                    // Others may only see what plays.
+                    if (controller.isTrusted) result.setAvailablePlayerCommands(commands)
+                    return result.build()
+                }
+            })
+            .build()
+    }
 
     private val _video = MutableStateFlow<OpenVideo?>(null)
 
     /** The open video, or null when none is. */
     val video: StateFlow<OpenVideo?> = _video.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+
+    /** Whether the open video plays, or will once it has loaded. */
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    /** Whether the open video plays as soon as it has loaded; not if it was paused before. */
+    private var playsOnceLoaded = true
+
+    /** Whether the app is out of sight, so that only the video's sound is of use. */
+    private var isHidden = false
+
+    private fun updateIsPlaying() {
+        val player = exoPlayer
+        _isPlaying.value = when (_video.value?.status) {
+            OpenVideo.Status.LOADING -> playsOnceLoaded
+            OpenVideo.Status.READY -> player != null && player.playWhenReady &&
+                (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+            else -> false
+        }
+        if (!_isPlaying.value) return
+        session?.let { VideoPlaybackService.start(getApplication(), it) }
+        if (isHidden) loadPicture(false)
+    }
+
+    /**
+     * The app went out of sight without becoming a small window, as when the screen is turned off.
+     * The video goes on with its sound alone.
+     */
+    fun onAppHidden() {
+        isHidden = true
+        saveWatchPosition()
+        if (_isPlaying.value) loadPicture(false)
+    }
+
+    fun onAppShown() {
+        isHidden = false
+        loadPicture(true)
+    }
+
+    /** Has the player load and decode the picture, or only the sound while nobody sees it. */
+    private fun loadPicture(load: Boolean) {
+        val player = exoPlayer ?: return
+        val parameters = player.trackSelectionParameters
+        if (load == (C.TRACK_TYPE_VIDEO !in parameters.disabledTrackTypes)) return
+        player.trackSelectionParameters =
+            parameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !load).build()
+    }
+
+    /**
+     * Stops the video with the small window it played in, and takes its notification away. It stays
+     * open in the app.
+     */
+    fun stopWithWindow() {
+        pause()
+        session?.let(VideoPlaybackService::stop)
+    }
 
     private var loadJob: Job? = null
 
@@ -258,21 +379,28 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         clearSkips()
         stopWaitingForNetwork()
         canRecover = true
+        // The last video stays in the player until this one takes its place: once it is empty, its
+        // notification goes, and Android wouldn't let it play on in the background.
         exoPlayer?.run {
             stop()
-            clearMediaItems()
             playbackParameters = PlaybackParameters.DEFAULT
         }
         _playbackSpeed.value = 1f
+        playsOnceLoaded = true
         _video.value = OpenVideo(source, title = (source as? VideoSource.YouTube)?.title, status = OpenVideo.Status.LOADING)
         load()
     }
 
     /** Tries loading the open video again after an error. */
-    fun retry() = load()
+    fun retry() {
+        playsOnceLoaded = true
+        load()
+    }
 
     fun pause() {
+        playsOnceLoaded = false
         exoPlayer?.pause()
+        updateIsPlaying()
         // Already paused, as while buffering, which doesn't tell the listener again.
         saveWatchPosition()
     }
@@ -290,11 +418,14 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             clearMediaItems()
         }
         _video.value = null
+        updateIsPlaying()
+        session?.let(VideoPlaybackService::stop)
     }
 
     private fun load() {
         val opened = _video.value ?: return
         _video.value = opened.copy(status = OpenVideo.Status.LOADING)
+        updateIsPlaying()
         watchKey = null
         loadJob = viewModelScope.launch {
             var videoId: String? = null
@@ -307,9 +438,17 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         key = file.watchKey ?: "local:${source.uri}"
                         val title = file.title
+                        val picture = withContext(Dispatchers.IO) {
+                            getApplication<Application>().contentResolver.picture(source.uri)
+                        }
                         MediaItem.Builder()
                             .setUri(source.uri)
-                            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+                            .setMediaMetadata(
+                                MediaMetadata.Builder()
+                                    .setTitle(title)
+                                    .setArtworkData(picture, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                                    .build(),
+                            )
                             .build() to opened.copy(title = title)
                     }
                     is VideoSource.YouTube -> {
@@ -317,14 +456,21 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                         videoId = video.videoId
                         if (!video.isLive) key = "youtube:${video.videoId}"
                         val title = source.title ?: video.title
+                        val channelName = source.channelName ?: video.channelName
                         MediaItem.Builder()
                             .setUri(video.hlsUrl)
                             .setMimeType(MimeTypes.APPLICATION_M3U8)
-                            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+                            .setMediaMetadata(
+                                MediaMetadata.Builder()
+                                    .setTitle(title)
+                                    .setArtist(channelName)
+                                    .setArtworkUri(youTubeThumbnail(video.videoId).toUri())
+                                    .build(),
+                            )
                             .build() to opened.copy(
                             title = title,
                             isLive = video.isLive,
-                            channelName = source.channelName ?: video.channelName,
+                            channelName = channelName,
                             storyboard = video.storyboard,
                             chapters = video.chapters,
                         )
@@ -335,6 +481,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Log.w(TAG, "Couldn't load ${opened.source}", e)
                 _video.value = opened.copy(status = OpenVideo.Status.ERROR)
+                updateIsPlaying()
                 return@launch
             }
             val (mediaItem, ready) = loaded
@@ -347,10 +494,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 needsDefaultQuality = true
                 if (startMs != null) setMediaItem(mediaItem, startMs) else setMediaItem(mediaItem)
                 prepare()
-                playWhenReady = true
+                playWhenReady = playsOnceLoaded
             }
             watchKey = key
             _video.value = ready.copy(status = OpenVideo.Status.READY)
+            updateIsPlaying()
 
             // Live streams have nothing to skip.
             if (videoId != null && !ready.isLive && skipSponsors.value) {
@@ -501,6 +649,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         stopWaitingForNetwork()
+        session?.let(VideoPlaybackService::stop)
+        session?.release()
         exoPlayer?.release()
     }
 
@@ -541,6 +691,22 @@ private class LocalFile(val name: String?, val size: Long?) {
      */
     val watchKey: String? get() = if (name != null && size != null) "local:$name:$size" else null
 }
+
+/** A frame of the video at [uri], as the system keeps it for its files, for the notification. */
+private fun ContentResolver.picture(uri: Uri): ByteArray? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    return try {
+        val frame = loadThumbnail(uri, Size(PICTURE_WIDTH, PICTURE_HEIGHT), null)
+        ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+    } catch (e: Exception) {
+        // Another app's file may have none.
+        Log.i("VideoViewModel", "No picture of $uri", e)
+        null
+    }
+}
+
+private const val PICTURE_WIDTH = 640
+private const val PICTURE_HEIGHT = 360
 
 private fun ContentResolver.localFile(uri: Uri): LocalFile =
     try {

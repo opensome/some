@@ -50,10 +50,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Music keeps playing in the background, with its media notification. -->
+    <!-- Music and videos keep playing in the background, with their media notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- Lint doesn't see that PictureInPicture.kt sets the small window up, through core-pip. -->
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -62,7 +63,8 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Some">
+        android:theme="@style/Theme.Some"
+        tools:ignore="PictureInPictureIssue">
         <!--
             A language change and a rotation are handled in place: Compose redraws for the new
             language or size, instead of the activity restarting, the screen going blank for a
@@ -73,6 +75,7 @@
             android:configChanges="locale|layoutDirection|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
             android:label="@string/app_name"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Some"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -208,6 +211,12 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Lets a video play on while the app is away. Only the app starts it. -->
+        <service
+            android:name=".player.VideoPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- The Now playing widget: the song playing, with its play/pause and skip buttons. -->
         <receiver

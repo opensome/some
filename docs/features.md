@@ -34,7 +34,7 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 
 #### Content
 
-- Now playing follows music only: `NowPlayingPublisher` reads the `PlaybackService` player into `NowPlayingStore`. Video pauses when the app stops, so a video widget would need background video playback, which the app doesn't have. Don't add it without asking.
+- Now playing follows music only: `NowPlayingPublisher` reads the `PlaybackService` player into `NowPlayingStore`. A video that goes on in the background has its small window and its media notification. Don't add it to the widget without asking.
 - Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `AppEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
 - Every state has content: with nothing playing, a note tile stands in for the artwork and the text says what a tap does. No empty areas at any size.
 
@@ -66,6 +66,20 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 ### Tools
 
 What the app can do besides playing is a card in the Tools tab. How it is built and why is in [Tools](tools.md).
+
+### Videos while the app is away
+
+On the phone, a video goes on when the app is left. There is no setting for it, as Android has one for each app's small window.
+
+- Going to the home screen, to another app, or back from Home with the mini player open turns the app into a small window with the video (`PictureInPicture.kt`), from the full player and the mini player alike. Going back to the app with it leads to the full player.
+- Closing the small window pauses the video and takes its notification away. The video stays open in the app.
+- With the screen off, the sound goes on, and also without a small window: where the user has turned it off, or the device has none. The picture isn't loaded meanwhile (`onAppHidden`).
+- Only a video that plays goes on. A paused or ended one stays in the app. One that still loads starts in the small window. Shorts pause, as they are for looking at.
+- The next video of a playlist starts in the background, too. The last one stays in the player until the next takes its place: an empty player loses its notification, and Android 12 and later don't let an app get a new one from the background.
+- `VideoPlaybackService` only keeps the app running and shows the notification. The player belongs to `VideoViewModel`, so a video ends with the app's screen, as when the app is swiped away. It isn't part of the music's `PlaybackService`, whose controllers follow its only session. The notification has 10 seconds back and forward instead of previous and next, as the player does.
+- The small window only has the picture and its subtitles. The player hides its controls as soon as the app is on its way there, and dialogs and menus, which have windows of their own, are hidden until the app is back. New dialogs that can open by themselves must not open while `PictureInPicture.isActive`.
+- `androidx.core:core-pip` does what differs between versions of Android: from 12 on the system makes the window by itself, before that the app asks for it as it is left.
+- Check on the emulator: the ways out and back (home, back, the app's icon, a share while the window is open), with a menu open, upright and sideways, with the screen off, and with the window turned off by `adb shell cmd appops set dev.odest.some PICTURE_IN_PICTURE ignore`. After a second video has been opened, the emulator at times shows a black picture although the player draws; it does so without the small window, too.
 
 ### Quality of downloaded videos
 
