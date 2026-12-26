@@ -1,6 +1,8 @@
 package dev.odest.some.ui.music
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
@@ -87,11 +89,17 @@ fun rememberPlayerSheetState(): PlayerSheetState {
     val scope = rememberCoroutineScope()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val state = remember(draggable, scope, spec) {
-        PlayerSheetState(draggable, scope) { target -> draggable.animateTo(target, spec) }
+        PlayerSheetState(draggable, scope) { target ->
+            // On its way down it doesn't bounce: coming back up for a moment, it would take the
+            // video's picture from the mini player again.
+            draggable.animateTo(target, if (target == PlayerSheetValue.Collapsed) DownSpec else spec)
+        }
     }
     LaunchedEffect(state) { state.trackOpen() }
     return state
 }
+
+private val DownSpec = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
 /** Lets a drag on this element move the player sheet. */
 fun Modifier.playerSheetDrag(state: PlayerSheetState): Modifier =
