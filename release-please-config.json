@@ -33,7 +33,8 @@
       "make-latest": false,
       "extra-files": [
         { "type": "toml", "path": "Cargo.toml", "jsonpath": "$.package.version" },
-        { "type": "toml", "path": "Cargo.lock", "jsonpath": "$.package[?(@.name.value=='some-desktop')].version" }
+        { "type": "toml", "path": "cli/Cargo.toml", "jsonpath": "$.package.version" },
+        { "type": "toml", "path": "Cargo.lock", "jsonpath": "$.package[?(@.name.value=='some-desktop' || @.name.value=='some-cli')].version" }
       ]
     }
   }

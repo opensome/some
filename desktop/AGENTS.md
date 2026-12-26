@@ -16,6 +16,7 @@ src/            The app
 src/screens/    Its pages, players, and dialogs
 src/ui/         What pages are made of: cards, lists, menus
 src/player/     mpv
+cli/            The program for the terminal, `some download` and `some send`
 build/          Build script: writes a function for each text, and the program's icon
 i18n/           The texts only this app has
 docs/           Decisions and progress
@@ -28,9 +29,10 @@ scripts/        Get and test libmpv
 ```sh
 ./scripts/get-libmpv.ps1                 # download libmpv, once, in PowerShell
 cargo run                                # build and start
+cargo run -p some-cli -- download --help # the program for the terminal
 cargo test --workspace --exclude localsend   # unit tests, those of the core too
-cargo clippy --locked --all-targets      # lint
-cargo fmt                                # format
+cargo clippy --locked --all-targets -p some-desktop -p some-cli   # lint
+cargo fmt -p some-desktop -p some-cli -p some-core   # format
 ```
 
 ## Conventions

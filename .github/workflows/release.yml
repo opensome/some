@@ -272,7 +272,7 @@ jobs:
           workspaces: desktop
 
       - name: Build
-        run: cargo build --release --locked
+        run: cargo build --release --locked -p some-desktop -p some-cli
 
       - name: Get libmpv
         run: ./scripts/get-libmpv.ps1
@@ -303,7 +303,7 @@ jobs:
           $folder = Join-Path $env:LOCALAPPDATA "Programs\Some"
           $run = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "The installer failed ($($run.ExitCode))." }
-          foreach ($file in "some.exe", "libmpv-2.dll", "vulkan-1.dll", "LICENSE.txt", "libmpv.txt") {
+          foreach ($file in "some.exe", "bin\some.exe", "libmpv-2.dll", "vulkan-1.dll", "LICENSE.txt", "libmpv.txt") {
             if (-not (Test-Path (Join-Path $folder $file))) { throw "$file wasn't installed." }
           }
           # In a process of its own, so that the files are free again.

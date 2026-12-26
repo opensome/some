@@ -1,6 +1,6 @@
 ; The Windows installer, built with Inno Setup by .github/workflows/release.yml:
 ;   ISCC.exe /DVersion=0.1.0 desktop\installer\some.iss
-; It needs a release build and libmpv in target\release (scripts\get-libmpv.ps1).
+; It needs a release build of both programs and libmpv in target\release (scripts\get-libmpv.ps1).
 
 #ifndef Version
   #error Pass the version with /DVersion=
@@ -35,6 +35,8 @@ SolidCompression=yes
 WizardStyle=modern
 ; The Explorer reads them anew then.
 ChangesAssociations=yes
+; So does a terminal that is opened after it.
+ChangesEnvironment=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -45,6 +47,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "target\release\some.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The one for the terminal has a folder of its own, so that only it is found there.
+Source: "target\release\some-cli.exe"; DestDir: "{app}\bin"; DestName: "some.exe"; Flags: ignoreversion
 Source: "target\release\libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "target\release\vulkan-1.dll"; DestDir: "{app}"; Flags: ignoreversion
@@ -94,3 +98,44 @@ Name: "{autodesktop}\Some"; Filename: "{app}\some.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\some.exe"; Description: "{cm:LaunchProgram,Some}"; Flags: nowait postinstall skipifsilent
+
+[Registry]
+; Makes "some" a command in every terminal. The user's own path stays as it is but for this.
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{code:PathWithSome}"; Flags: preservestringtype; Check: IsPathWithoutSome
+
+[Code]
+{ The folders of the user's path. Those in it that are named by a variable stay so. }
+function UserPath: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Result) then
+    Result := '';
+end;
+
+function IsPathWithoutSome: Boolean;
+begin
+  Result := Pos(Lowercase(ExpandConstant(';{app}\bin;')), Lowercase(';' + UserPath + ';')) = 0;
+end;
+
+function PathWithSome(Param: String): String;
+begin
+  Result := UserPath;
+  if (Result <> '') and (Result[Length(Result)] <> ';') then
+    Result := Result + ';';
+  Result := Result + ExpandConstant('{app}\bin');
+end;
+
+{ Takes only its own folder out of the path, to which others may have been added since. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Path, Ours: String;
+  At: Integer;
+begin
+  if (CurUninstallStep <> usUninstall) or IsPathWithoutSome then
+    exit;
+  Path := ';' + UserPath + ';';
+  Ours := ExpandConstant(';{app}\bin;');
+  At := Pos(Lowercase(Ours), Lowercase(Path));
+  Delete(Path, At, Length(Ours) - 1);
+  Path := Copy(Path, 2, Length(Path) - 2);
+  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Path);
+end;

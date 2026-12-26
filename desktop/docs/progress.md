@@ -81,6 +81,10 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
   details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
   page was only tried in tests.
+- The command line, `some download` and `some send`. Tried in a real console: a video and its sound, a link that
+  leads nowhere, sending files, a folder, and `*.txt` to made-up devices on this computer that accept, decline,
+  stop, fail, or vanish, picking one of three, nobody being there, and Ctrl+C at every step. The installer's part
+  was tried with a copy that has another ID and another place for the path. Sending from it to a phone was not.
 
 ## Next
 
@@ -98,6 +102,8 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   deleted when the app is opened again.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
+- Windows' firewall asks about the command line, too, the first time something is sent with it. It works whatever
+  the answer is, but finds devices sooner if it is allowed.
 - The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck

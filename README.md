@@ -43,6 +43,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
+- **Command line (Windows):** `some download <link>` and `some send <file>` in a terminal, without opening the app.
 - **Privacy:** no account, no sign-in, no ads. Search history and downloads stay on your device, and your library goes only to the devices you pair with it.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
 
@@ -75,6 +76,16 @@ Download `Some-v<version>-x64-setup.exe` from the release and run it. It install
 The installer isn't signed yet, so Windows may show "Windows protected your PC". To go on, choose **More info**, then **Run anyway**.
 
 Requires 64-bit Windows 10 or 11.
+
+It also adds the command `some` for terminals opened after the installation:
+
+```sh
+some download "https://www.youtube.com/watch?v=VIDEO"           # save a video
+some download --music "https://youtu.be/VIDEO"                  # save only its sound, as music
+some send photo.jpg "My folder" --to "My phone"                 # send to a device with Some or LocalSend
+```
+
+`some help` lists what each can do.
 
 ## Tech stack
 
@@ -123,6 +134,7 @@ Requires Windows, [Rust](https://rustup.rs) and the Visual Studio Build Tools wi
 cd desktop
 ./scripts/get-libmpv.ps1   # download libmpv, once
 cargo run                  # build and start the app
+cargo run -p some-cli -- download --help   # run the command line
 cargo test --workspace --exclude localsend   # run unit tests
 ```
 

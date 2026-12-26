@@ -238,6 +238,39 @@ the end of its section.
   Windows would need the app to be registered for them.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
 
+## Command line
+
+`some download <link>` and `some send <file>` do from a terminal what the app does, whether it is open or not.
+
+- **It is a program of its own**, in `cli/`, that uses the core, does one thing, and ends. Nothing stays in
+  the background. The app is made for a window: Windows gives such a program no terminal to write to.
+- **It is `some-cli.exe` when it is built and `bin\some.exe` where it is installed.** The installer adds that
+  folder, which has nothing else in it, to the user's path, and takes only that out again. Both programs
+  have one version, and a release bumps both.
+- **What both programs ask Windows is one file**, `src/computer.rs`, which `cli/` takes in by its path. What a
+  link leads to, and how something is saved, is in the core.
+- **Downloads go where the app's go**, rather than to the folder one is in: the library shows them then, and
+  a terminal opens in the user's folder, where nobody wants them. `--dir .` is the folder one is in. A video
+  has the quality that is set in the app, whose settings are only read.
+- **A link to YouTube Music is saved as music and any other as a video**, unless `--music` is there.
+- **The device to send to is `--to` its name, or is asked for.** Where nobody can answer, as in a script, the
+  names that were found are said instead. It never sends to the only one there is by itself: that may be
+  somebody else's.
+- **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
+  With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it
+  ends. It refuses whatever is offered to it, and leaves the app on the same computer out.
+- **Results go to the standard output and all else to the error output**: the first has only the paths of what
+  was downloaded, one on each line, for another program to read. Progress is only drawn in a terminal.
+- **It ends with 0 if all went well, 1 if something didn't, 2 if it was called wrongly, and 130 after Ctrl+C**,
+  as other programs do. If one link of several fails, the others are still saved. Ctrl+C leaves nothing
+  behind and tells the other device. A second one doesn't wait for that.
+- **`*.jpg` is filled in by the program**, since the terminals of Windows leave that to it.
+- **It only speaks English**, as the tools beside it in a terminal do, and scripts can rely on what it says.
+  Its texts are in its code.
+- **`clap` reads the arguments and `indicatif` draws the progress.** Help, suggestions for typing errors, and
+  bars that fit the terminal's width come with them. The advice followed is that of
+  [clig.dev](https://clig.dev).
+
 ## Media tools
 
 What the tools do and how their pages work is in [Media tools](../../docs/media-tools.md#on-the-screen). Here is

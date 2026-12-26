@@ -54,8 +54,9 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   after the app was closed, and the core writes the file from them once all are there. The desktop saves
   straight into the file and keeps none. The tags are still written in Kotlin, as before.
 - **What a link leads to, and saving a song or a video under its name** with its tags and its cover, are in the
-  core (`links.rs`, `wanted.rs`) for whatever runs on the desktop. The Android app still has its own of both,
-  in Kotlin.
+  core (`links.rs`, `wanted.rs`) for the desktop app and its
+  [command line](../desktop/docs/decisions.md#command-line). The Android app still has its own of both, in
+  Kotlin.
 - **A video is saved in the quality that is asked for, always as MP4** with AAC. YouTube has up to 1080p
   in H.264, which plays everywhere, so that is taken wherever there is one; above it there is only VP9,
   which goes into the file as it comes. Of two that are else the same, the one that isn't HDR is taken.
