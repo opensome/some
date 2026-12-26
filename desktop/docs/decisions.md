@@ -162,6 +162,9 @@ the end of its section.
 - **Only the picture grows with it.** Its buttons keep their size and show while the pointer is over it, or
   while the keyboard is used in it. Whatever isn't a button drags it.
 - **It goes with what plays**: opening a video while it shows music gives it the shape of a video.
+- **It comes back where it was left, and as large**, for music and for videos each, which are of different
+  shapes. All of it is put on the screen, should that be another one by then. The first time it goes to the
+  corner at the bottom right.
 - **It grows back when another device asks for something**, as it has no room for the question, and when a
   Short is opened, which has no small window.
 - **A video keeps its quality in it.** mpv draws it as small as it shows, which with a 1080p video halved

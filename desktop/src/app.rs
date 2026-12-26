@@ -38,6 +38,7 @@ use crate::{
     recognition::Recognizing,
     screens,
     settings::Settings,
+    small::{self, Spots},
     source::Services,
     subscriptions::Subscriptions,
     sync::Syncing,
@@ -400,6 +401,8 @@ pub struct SomeApp {
     pub full_screen: bool,
     /// What the window is small for, while it is.
     pub small: Option<Player>,
+    /// Where it was then.
+    pub spots: Spots,
     /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
     pointer_hidden: bool,
     /// The files that are being dragged over the window
@@ -505,7 +508,13 @@ impl SomeApp {
         // What had the focus is gone, such as with its page.
         cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
             .detach();
-        cx.on_release(|app, _| app.keep_position()).detach();
+        cx.on_release(|app, _| {
+            app.keep_position();
+            app.keep_spots();
+        })
+        .detach();
+        cx.observe_window_bounds(window, |app, window, _| app.note_spot(window))
+            .detach();
         let kept = &services.library.library;
         let positions = positions(kept);
         let rate = film::known_rate(&services.store);
@@ -516,6 +525,7 @@ impl SomeApp {
         let adapter = adapter.map(|specs| specs.device_name);
         let settings = Settings::new(&services.store);
         let updates = Updates::new(&services.store);
+        let spots = services.store.read(small::SPOTS);
         let plays = services.plays;
         let mut app = Self {
             searches: services.store.read(SEARCHES),
@@ -564,6 +574,7 @@ impl SomeApp {
             full: false,
             full_screen: false,
             small: None,
+            spots,
             pointer_hidden: false,
             dragged: None,
             width: design_width(window),

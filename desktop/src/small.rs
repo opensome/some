@@ -3,12 +3,33 @@
 
 use gpui_kit::{Context, Window};
 use gpui_kit_material::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     app::{Player, SomeApp},
     frame::{self, Shape, Spot},
     system,
 };
+
+/// What the places are kept as.
+pub const SPOTS: &str = "small-window";
+
+/// Where the small window was left last, and how large.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Spots {
+    music: Option<Spot>,
+    video: Option<Spot>,
+}
+
+impl Spots {
+    fn of(&mut self, player: Player) -> &mut Option<Spot> {
+        match player {
+            Player::Music => &mut self.music,
+            Player::Video | Player::Shorts => &mut self.video,
+        }
+    }
+}
 
 /// The shape of the window for what plays in `player`, and how wide it is at first. In dp, so that
 /// its buttons, which don't grow with it, have their room. A Short has none.
@@ -59,8 +80,24 @@ impl SomeApp {
         }
     }
 
+    /// Notes where the small window is now, each time it is moved.
+    pub fn note_spot(&mut self, window: &Window) {
+        let spot = system::handle(window).and_then(frame::spot);
+        if let (Some(player), Some(spot)) = (self.small, spot) {
+            *self.spots.of(player) = Some(spot);
+        }
+    }
+
+    /// Keeps where the small window was left.
+    pub fn keep_spots(&self) {
+        if self.small.is_some() {
+            self.services.store.write(SPOTS, &self.spots);
+        }
+    }
+
     /// Has the window be the small one for `player`, or the large one.
     fn turn_small(&mut self, player: Option<Player>, cx: &mut Context<Self>) {
+        self.keep_spots();
         let window = self.window;
         // Windows asks the window back at once, which GPUI only answers between two tasks.
         cx.spawn(async move |app, cx| {
@@ -69,8 +106,11 @@ impl SomeApp {
                 (system::handle(window), f32::from(dp))
             });
             // What it shows changes together with its size: no frame is drawn before both have.
-            let turned = app.update(cx, |app, _| app.small = player);
-            let (Ok((Some(handle), dp)), Ok(())) = (known, turned) else {
+            let turned = app.update(cx, |app, _| {
+                app.small = player;
+                player.and_then(|player| *app.spots.of(player))
+            });
+            let (Ok((Some(handle), dp)), Ok(left)) = (known, turned) else {
                 _ = app.update(cx, |_, cx| cx.notify());
                 return;
             };
@@ -81,11 +121,11 @@ impl SomeApp {
                         most: shape.most * dp,
                         ..shape
                     };
-                    let spot = Spot {
+                    let first = Spot {
                         corner: None,
                         width: first * dp,
                     };
-                    frame::hold(handle, shape, spot);
+                    frame::hold(handle, shape, left.unwrap_or(first));
                 }
                 None => frame::release(handle),
             }

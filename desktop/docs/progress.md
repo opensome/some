@@ -64,6 +64,10 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Windows' media controls show what plays with its picture and its time, and it can be paused, moved, and
   skipped from there or by media keys. Tried with a real song and a real video by reading and pressing
   them through Windows' own interface to them.
+- The window shrinks to what plays and stays over the others, for music and videos, and grows back to what it was.
+  Tried with songs and a video from the computer and a video of YouTube: from a window, a maximized one,
+  and the full screen, at its smallest and largest, minimized, with a file opened meanwhile, and after
+  opening the app again. A second screen with another scale wasn't there to try it on.
 - On the full screen a video can fill it. Tried with a real video of another shape and its subtitles,
   while it played and while it was paused. The pinch itself was only tried in a test.
 - The Tools page, with a card for each tool.

@@ -4,20 +4,22 @@
 
 use std::{cell::Cell, mem::size_of};
 
+use serde::{Deserialize, Serialize};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
     Graphics::Gdi::{
-        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, MonitorFromWindow,
+        ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+        MonitorFromWindow,
     },
     UI::{
         HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow},
         Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::{
-            GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, GetWindowPlacement, HWND_NOTOPMOST,
-            HWND_TOPMOST, IsIconic, IsZoomed, MINMAXINFO, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE,
-            SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-            SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, WINDOW_EX_STYLE, WINDOW_STYLE,
-            WINDOWPLACEMENT, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WMSZ_BOTTOM,
+            GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetWindowLongPtrW, GetWindowPlacement,
+            HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsZoomed, MINMAXINFO, SW_SHOWMAXIMIZED,
+            SW_SHOWMINNOACTIVE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+            SWP_NOSIZE, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, WINDOW_EX_STYLE,
+            WINDOW_STYLE, WINDOWPLACEMENT, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WMSZ_BOTTOM,
             WMSZ_BOTTOMLEFT, WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT,
             WPF_RESTORETOMAXIMIZED, WS_MAXIMIZEBOX,
         },
@@ -37,7 +39,7 @@ pub struct Shape {
 }
 
 /// Where a small window is.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spot {
     /// The corner at its top left, in the pixels of the screen, or `None` for the screen's corner at
     /// the bottom right
@@ -253,6 +255,24 @@ pub fn release(window: HWND) {
         warn("let go of the window", let_go);
         warn("restore the window", SetWindowPlacement(window, &before));
     }
+}
+
+/// Where `window` is, while it is held and not minimized.
+pub fn spot(window: HWND) -> Option<Spot> {
+    HELD.get()?;
+    let (mut corner, mut inside) = (POINT::default(), RECT::default());
+    // SAFETY: it only asks for where the window is.
+    unsafe {
+        if IsIconic(window).as_bool() {
+            return None;
+        }
+        _ = ClientToScreen(window, &mut corner);
+        GetClientRect(window, &mut inside).ok()?;
+    }
+    Some(Spot {
+        corner: Some((corner.x, corner.y)),
+        width: inside.right as f32 / scale(window),
+    })
 }
 
 /// Answers what Windows asks the window about its size while it is held, and leaves the rest to GPUI.
