@@ -31,12 +31,14 @@ use crate::{
     feeds::{Feeds, away},
     film::{self, Film},
     library::{Library, positions},
+    links::Linked,
     local::Device,
     media::{self, Items, Media},
     pictures::{self, logo},
     recognition::Recognizing,
     screens,
     settings::Settings,
+    small::{self, Spots},
     source::Services,
     subscriptions::Subscriptions,
     sync::Syncing,
@@ -397,6 +399,10 @@ pub struct SomeApp {
     pub full: bool,
     /// Whether the window was last told to. It only does it a moment later.
     pub full_screen: bool,
+    /// What the window is small for, while it is.
+    pub small: Option<Player>,
+    /// Where it was then.
+    pub spots: Spots,
     /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
     pointer_hidden: bool,
     /// The files that are being dragged over the window
@@ -482,7 +488,10 @@ impl SomeApp {
                     app.suggest(cx);
                     cx.notify();
                 }
-                InputEvent::Change => app.suggest(cx),
+                InputEvent::Change => match Linked::read(&search.read(cx).value()) {
+                    Some(linked) => app.open_link(linked, window, cx),
+                    None => app.suggest(cx),
+                },
                 _ => {}
             },
         )
@@ -499,7 +508,13 @@ impl SomeApp {
         // What had the focus is gone, such as with its page.
         cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
             .detach();
-        cx.on_release(|app, _| app.keep_position()).detach();
+        cx.on_release(|app, _| {
+            app.keep_position();
+            app.keep_spots();
+        })
+        .detach();
+        cx.observe_window_bounds(window, |app, window, _| app.note_spot(window))
+            .detach();
         let kept = &services.library.library;
         let positions = positions(kept);
         let rate = film::known_rate(&services.store);
@@ -510,6 +525,7 @@ impl SomeApp {
         let adapter = adapter.map(|specs| specs.device_name);
         let settings = Settings::new(&services.store);
         let updates = Updates::new(&services.store);
+        let spots = services.store.read(small::SPOTS);
         let plays = services.plays;
         let mut app = Self {
             searches: services.store.read(SEARCHES),
@@ -557,6 +573,8 @@ impl SomeApp {
             shorts_wheel: ShortsWheel::default(),
             full: false,
             full_screen: false,
+            small: None,
+            spots,
             pointer_hidden: false,
             dragged: None,
             width: design_width(window),
@@ -723,7 +741,9 @@ impl SomeApp {
     /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
     /// themselves.
     pub fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_addressed() {
+        if self.small.is_some() {
+            self.grow(cx);
+        } else if self.is_addressed() {
             // It wants an answer rather than to be left.
         } else if self.open_menu.is_some() {
             self.open_menu = None;
@@ -811,6 +831,7 @@ impl SomeApp {
     pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
         self.gathering = None;
         self.joining = None;
+        self.follow_player(player, cx);
         if player != Player::Music {
             self.play_music(false, cx);
         } else if self.has_film() {
@@ -977,6 +998,7 @@ impl SomeApp {
         self.search.update(cx, |search, cx| {
             search.set_value(query.unwrap_or_default(), window, cx)
         });
+        self.suggesting = None;
         self.searching = false;
         window.focus(&self.focus, cx);
         cx.notify();
@@ -1002,7 +1024,12 @@ impl SomeApp {
     /// The keys that work wherever the focus is, but not while something is typed.
     fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let held = stroke.modifiers;
-        let video = self.player_open && self.player == Some(Player::Video);
+        let small = self.small.is_some();
+        if small && !matches!(stroke.key.as_str(), "escape" | "space" | "left" | "right") {
+            // The rest is about pages, which it has none of.
+            return;
+        }
+        let video = (self.player_open || small) && self.player == Some(Player::Video);
         let shorts = self.player_open && self.player == Some(Player::Shorts);
         match stroke.key.as_str() {
             "escape" => self.step_back(window, cx),
@@ -1222,9 +1249,9 @@ impl SomeApp {
         }
     }
 
-    /// Whether a video or a Short is the page.
+    /// Whether a video or a Short is the page, or what the small window shows.
     fn shows_video(&self) -> bool {
-        self.player_open && self.has_film()
+        (self.player_open || self.small.is_some()) && self.has_film()
     }
 
     /// The rail of a wide window, beside the page.
@@ -1333,7 +1360,7 @@ impl SomeApp {
     }
 
     /// Has the window cover the screen while the video does, and the pointer out of its way.
-    fn fit_screen(&mut self, window: &Window) {
+    pub fn fit_screen(&mut self, window: &Window) {
         if self.full != self.full_screen {
             self.full_screen = self.full;
             window.toggle_fullscreen();
@@ -1393,6 +1420,36 @@ impl SomeApp {
             .on_click(ui.act(|app, _, cx| app.refresh(cx)));
         let button = div().debug_selector(|| "refresh".into()).child(button);
         tip(button, "refresh", format!("{} (F5)", texts::refresh()))
+    }
+
+    /// What holds all that the window shows, and hears the keys and the mouse's back button.
+    fn root(&self, cx: &mut Context<Self>) -> Div {
+        // For the whole window, whatever the pointer is over.
+        let app = cx.weak_entity();
+        let mouse_back = canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Capture
+                        && event.button == MouseButton::Navigate(NavigationDirection::Back)
+                    {
+                        let _ = app.update(cx, |app, cx| app.step_back(window, cx));
+                    }
+                });
+            },
+        )
+        .absolute();
+        type_role(div(), TypeRole::BodyMedium)
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
+                app.press_key(&event.keystroke, window, cx);
+            }))
+            .bg(color(WINDOW))
+            .text_color(color(ColorRole::ON_SURFACE))
+            .child(mouse_back)
     }
 
     /// The full-window player of a phone's layout, sliding up as it opens and down as it closes,
@@ -1499,6 +1556,13 @@ impl Render for SomeApp {
         let width = design_width(window);
         // In dp too, which are larger where Windows makes text larger.
         let height = window.viewport_size().height / rem(1.).to_pixels(window.rem_size());
+        if self.small.is_some() {
+            // The pages stay laid out for the window that comes back.
+            let mut ui = self.ui.sized(width, height);
+            ui.wide = self.is_wide();
+            let small = screens::small_window::small_window(self, &ui, window, cx);
+            return self.root(cx).child(small);
+        }
         self.width = width;
         self.fit_queue();
         if !self.shows_video() {
@@ -1677,36 +1741,13 @@ impl Render for SomeApp {
             title_bar.into_any_element()
         };
 
-        // For the whole window, whatever the pointer is over.
-        let app = cx.weak_entity();
-        let mouse_back = canvas(
-            |_, _, _| {},
-            move |_, _, window, _| {
-                window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Capture
-                        && event.button == MouseButton::Navigate(NavigationDirection::Back)
-                    {
-                        let _ = app.update(cx, |app, cx| app.step_back(window, cx));
-                    }
-                });
-            },
-        )
-        .absolute();
-
         if let Some(field) = self.typing.take() {
             // After the dialog, which takes the keyboard as it opens.
             window.defer(cx, move |window, cx| {
                 window.defer(cx, move |window, cx| window.focus(&field, cx));
             });
         }
-        type_role(div(), TypeRole::BodyMedium)
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
-                app.press_key(&event.keystroke, window, cx);
-            }))
+        self.root(cx)
             .on_drag_move(
                 cx.listener(|app, dragged: &DragMoveEvent<ExternalPaths>, window, cx| {
                     if app.dragged.is_none() {
@@ -1723,9 +1764,6 @@ impl Render for SomeApp {
                     }
                 }),
             )
-            .bg(color(WINDOW))
-            .text_color(color(ColorRole::ON_SURFACE))
-            .child(mouse_back)
             .child(
                 column()
                     .size_full()
@@ -1895,7 +1933,12 @@ mod tests {
         // Not over what is watched, but after it.
         app.update(cx, |app, _| app.player_open = true);
         assert!(!hear(false, cx));
-        app.update(cx, |app, _| app.player_open = false);
+        app.update(cx, |app, _| {
+            app.player_open = false;
+            app.small = Some(Player::Music);
+        });
+        assert!(!hear(false, cx), "it has no room for it");
+        app.update(cx, |app, _| app.small = None);
         assert!(hear(false, cx));
         assert!(!hear(false, cx));
 

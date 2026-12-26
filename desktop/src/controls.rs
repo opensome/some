@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use async_channel::{Receiver, Sender};
 use gpui_kit::*;
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
 use windows::{
     Foundation::{TimeSpan, TypedEventHandler},
     Media::{
@@ -15,7 +15,7 @@ use windows::{
         SystemMediaTransportControlsTimelineProperties,
     },
     Storage::Streams::{DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference},
-    Win32::{Foundation::HWND, System::WinRT::ISystemMediaTransportControlsInterop},
+    Win32::System::WinRT::ISystemMediaTransportControlsInterop,
     core::{HSTRING, Result, factory},
 };
 
@@ -24,6 +24,7 @@ use crate::{
     feeds::away,
     media::{Media, artists},
     pictures::jpeg,
+    system,
 };
 
 /// How often Windows is told where it plays. In between it doesn't move the time itself.
@@ -77,15 +78,13 @@ fn time(seconds: f64) -> TimeSpan {
 impl Controls {
     /// The controls of `window`, which send what is pressed to `presses`.
     fn new(window: &Window, presses: Sender<Press>) -> Result<Option<Self>> {
-        let handle = HasWindowHandle::window_handle(window).map(|handle| handle.as_raw());
-        let Ok(RawWindowHandle::Win32(handle)) = handle else {
+        let Some(handle) = system::handle(window) else {
             return Ok(None);
         };
         let interop: ISystemMediaTransportControlsInterop =
             factory::<SystemMediaTransportControls, _>()?;
         // SAFETY: the window is open.
-        let system: SystemMediaTransportControls =
-            unsafe { interop.GetForWindow(HWND(handle.hwnd.get() as _)) }?;
+        let system: SystemMediaTransportControls = unsafe { interop.GetForWindow(handle) }?;
         let send = presses.clone();
         // These come on a thread of Windows' own.
         let pressed =

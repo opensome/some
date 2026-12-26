@@ -741,6 +741,22 @@ mod tests {
         bytes
     }
 
+    #[test]
+    fn the_installer_registers_what_the_app_plays() {
+        let script = include_str!("../installer/some.iss");
+        let listed = |name: &str| {
+            let start = format!("#define {name} \"");
+            let line = script.lines().find_map(|line| line.strip_prefix(&start));
+            let list = line.expect("it is there").trim_end_matches('"');
+            list.split(' ').collect::<Vec<_>>()
+        };
+        for (name, endings) in [("Songs", &SONGS[..]), ("Videos", &VIDEOS[..])] {
+            let mut endings = endings.to_vec();
+            endings.sort();
+            assert_eq!(listed(name), endings);
+        }
+    }
+
     fn titles(songs: &[Track]) -> Vec<(&str, Option<u64>)> {
         let mut titles: Vec<_> = songs
             .iter()

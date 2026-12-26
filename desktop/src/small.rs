@@ -1,0 +1,319 @@
+//! The small window, which stays over all others: the app's own, which shrinks to what plays and
+//! grows back.
+
+use gpui_kit::{Context, Window};
+use gpui_kit_material::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    app::{Player, SomeApp},
+    frame::{self, Shape, Spot},
+    system,
+};
+
+/// What the places are kept as.
+pub const SPOTS: &str = "small-window";
+
+/// Where the small window was left last, and how large.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Spots {
+    music: Option<Spot>,
+    video: Option<Spot>,
+}
+
+impl Spots {
+    fn of(&mut self, player: Player) -> &mut Option<Spot> {
+        match player {
+            Player::Music => &mut self.music,
+            Player::Video | Player::Shorts => &mut self.video,
+        }
+    }
+}
+
+/// The shape of the window for what plays in `player`, and how wide it is at first. In dp, so that
+/// its buttons, which don't grow with it, have their room. A Short has none.
+fn shape(player: Player) -> Option<(Shape, f32)> {
+    let shape = |height, least, first, most| {
+        let shape = Shape {
+            height,
+            least,
+            most,
+        };
+        Some((shape, first))
+    };
+    match player {
+        Player::Music => shape(1., 148., 164., 320.),
+        Player::Video => shape(9. / 16., 260., 320., 640.),
+        Player::Shorts => None,
+    }
+}
+
+impl SomeApp {
+    /// Shrinks the window to the small one for what plays.
+    pub fn shrink(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(player) = self.player.filter(|player| shape(*player).is_some()) else {
+            return;
+        };
+        self.open_menu = None;
+        self.panel = None;
+        if self.searching {
+            self.close_search(window, cx);
+        }
+        // First, as the window comes back to what it is before it shrinks.
+        self.full = false;
+        self.fit_screen(window);
+        self.turn_small(Some(player), cx);
+    }
+
+    /// Gives the window its size from before it was small.
+    pub fn grow(&mut self, cx: &mut Context<Self>) {
+        if self.small.is_some() {
+            self.turn_small(None, cx);
+        }
+    }
+
+    /// Has the small window go with what is played from now on, if it is there.
+    pub fn follow_player(&mut self, player: Player, cx: &mut Context<Self>) {
+        if self.small.is_some_and(|small| small != player) {
+            self.turn_small(shape(player).map(|_| player), cx);
+        }
+    }
+
+    /// Notes where the small window is now, each time it is moved.
+    pub fn note_spot(&mut self, window: &Window) {
+        let spot = system::handle(window).and_then(frame::spot);
+        if let (Some(player), Some(spot)) = (self.small, spot) {
+            *self.spots.of(player) = Some(spot);
+        }
+    }
+
+    /// Keeps where the small window was left.
+    pub fn keep_spots(&self) {
+        if self.small.is_some() {
+            self.services.store.write(SPOTS, &self.spots);
+        }
+    }
+
+    /// Has the window be the small one for `player`, or the large one.
+    fn turn_small(&mut self, player: Option<Player>, cx: &mut Context<Self>) {
+        self.keep_spots();
+        let window = self.window;
+        // Windows asks the window back at once, which GPUI only answers between two tasks.
+        cx.spawn(async move |app, cx| {
+            let known = window.update(cx, |_, window, _| {
+                let dp = rem(1.).to_pixels(window.rem_size());
+                (system::handle(window), f32::from(dp))
+            });
+            // What it shows changes together with its size: no frame is drawn before both have.
+            let turned = app.update(cx, |app, _| {
+                app.small = player;
+                player.and_then(|player| *app.spots.of(player))
+            });
+            let (Ok((Some(handle), dp)), Ok(left)) = (known, turned) else {
+                _ = app.update(cx, |_, cx| cx.notify());
+                return;
+            };
+            match player.and_then(shape) {
+                Some((shape, first)) => {
+                    let shape = Shape {
+                        least: shape.least * dp,
+                        most: shape.most * dp,
+                        ..shape
+                    };
+                    let first = Spot {
+                        corner: None,
+                        width: first * dp,
+                    };
+                    frame::hold(handle, shape, left.unwrap_or(first));
+                }
+                None => frame::release(handle),
+            }
+            _ = app.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{sample, theme};
+    use core::prelude::v1::test;
+    use gpui_kit::*;
+    use some_core::nearby::State;
+    use std::time::Duration;
+
+    /// The app while it plays made-up songs.
+    fn open(cx: &mut TestAppContext) -> (Entity<SomeApp>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+            theme::init(theme::Mode::Dark, cx);
+            cx.set_reduce_motion(true);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        cx.simulate_resize(size(px(1280.), px(840.)));
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.play_songs(&sample::songs(5), 0, None, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        (app, cx)
+    }
+
+    fn click(cx: &mut VisualTestContext, id: &'static str) {
+        let bounds = cx.debug_bounds(id);
+        let bounds = bounds.unwrap_or_else(|| panic!("{id} is on screen"));
+        cx.simulate_click(bounds.center(), Modifiers::default());
+        cx.run_until_parked();
+    }
+
+    fn shrink(app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
+        app.update_in(cx, |app, window, cx| app.shrink(window, cx));
+        cx.run_until_parked();
+    }
+
+    /// Presses the space bar, which plays or pauses and shows the buttons, and waits until they are
+    /// there.
+    fn reach(app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_secs(1));
+        app.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn music_has_a_small_window(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        assert!(cx.debug_bounds("small-window").is_none());
+        shrink(&app, cx);
+        cx.simulate_resize(size(px(148.), px(148.)));
+        assert!(cx.debug_bounds("small-window").is_some());
+        assert!(cx.debug_bounds("mini-player").is_none(), "no page is there");
+        assert!(cx.debug_bounds("next").is_none(), "nothing is over it");
+
+        reach(&app, cx);
+        assert!(!app.read_with(cx, |app, _| app.playing));
+        for id in ["grow", "close-small", "previous", "mini-play", "next"] {
+            let bounds = cx.debug_bounds(id);
+            let bounds = bounds.unwrap_or_else(|| panic!("{id} is over the cover"));
+            let window = Bounds::new(point(px(0.), px(0.)), size(px(148.), px(148.)));
+            assert!(window.contains(&bounds.origin), "{id}: {bounds:?}");
+            assert!(window.contains(&bounds.bottom_right()), "{id}: {bounds:?}");
+        }
+        // Those of the pages have nowhere to go.
+        cx.simulate_keystrokes("ctrl-f f");
+        app.read_with(cx, |app, _| assert!(!app.searching && !app.full));
+
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_resize(size(px(1280.), px(840.)));
+        assert!(cx.debug_bounds("small-window").is_none());
+        assert!(cx.debug_bounds("mini-player").is_some());
+        assert!(app.read_with(cx, |app, _| app.small.is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn its_buttons_play_and_lead_back(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        click(cx, "shrink");
+        assert!(app.read_with(cx, |app, _| app.small == Some(Player::Music)));
+        reach(&app, cx);
+        click(cx, "mini-play");
+        app.read_with(cx, |app, _| assert!(app.playing));
+        reach(&app, cx);
+        let first = app.read_with(cx, |app, _| app.playing_song().map(str::to_owned));
+        click(cx, "next");
+        let second = app.read_with(cx, |app, _| app.playing_song().map(str::to_owned));
+        assert_ne!(first, second);
+        reach(&app, cx);
+        click(cx, "grow");
+        assert!(app.read_with(cx, |app, _| app.small.is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn a_video_has_one_too(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        shrink(&app, cx);
+        // Such as a file that is opened with the app.
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.small == Some(Player::Video)));
+        cx.simulate_resize(size(px(260.), px(146.)));
+        reach(&app, cx);
+        let window = Bounds::new(point(px(0.), px(0.)), size(px(260.), px(146.)));
+        let buttons = [
+            "grow",
+            "close-small",
+            "replay",
+            "play-video",
+            "forward",
+            "seek-bar",
+        ];
+        let places = buttons.map(|id| {
+            let bounds = cx.debug_bounds(id);
+            let bounds = bounds.unwrap_or_else(|| panic!("{id} is over the video"));
+            assert!(window.contains(&bounds.origin), "{id}: {bounds:?}");
+            assert!(window.contains(&bounds.bottom_right()), "{id}: {bounds:?}");
+            bounds
+        });
+        for (index, one) in places.iter().enumerate() {
+            for (other, two) in places.iter().enumerate().skip(index + 1) {
+                assert!(
+                    !one.intersects(two),
+                    "{} {}",
+                    buttons[index],
+                    buttons[other]
+                );
+            }
+        }
+        let at = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.film.time());
+        let start = at(cx);
+        cx.simulate_keystrokes("right");
+        assert_eq!(at(cx), start + crate::film::STEP);
+        click(cx, "replay");
+        assert_eq!(at(cx), start);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_resize(size(px(1280.), px(840.)));
+        assert!(
+            cx.debug_bounds("stage").is_some(),
+            "its page is there again"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn who_asks_something_gets_the_whole_window(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        shrink(&app, cx);
+        let asked = State {
+            offer: Some(sample::an_offer(3)),
+            ..State::default()
+        };
+        app.update(cx, |app, cx| app.nearby_is(asked, cx));
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert!(app.small.is_none() && app.is_addressed());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_short_has_none(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        shrink(&app, cx);
+        app.update(cx, |app, cx| {
+            app.play_short(&crate::ui::Item::new("short", 0, &sample::shorts(3)), cx);
+        });
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.small.is_none()));
+        shrink(&app, cx);
+        assert!(app.read_with(cx, |app, _| app.small.is_none()));
+    }
+}

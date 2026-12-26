@@ -16,23 +16,23 @@ use crate::{
     words,
 };
 
-/// What the mini player and the bar say about what plays.
-struct Playing {
+/// What the mini player, the bar, and the small window say about what plays.
+pub struct Playing {
     video: bool,
-    picture: Option<String>,
+    pub picture: Option<String>,
     /// What a song's shape goes by.
     id: String,
-    title: SharedString,
-    details: SharedString,
+    pub title: SharedString,
+    pub details: SharedString,
     /// How far it is, in percent
-    at: f32,
+    pub at: f32,
     /// How far it is and how long, in seconds
     time: f64,
     length: f64,
 }
 
 impl Playing {
-    fn of(app: &SomeApp) -> Self {
+    pub fn of(app: &SomeApp) -> Self {
         let video = match app.player {
             Some(Player::Video | Player::Shorts) => Some(&app.film.video),
             _ => None,
@@ -120,7 +120,7 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 /// The play button inside the progress of what plays.
-fn play_ring(app: &SomeApp, ui: &Ui, progress: f32) -> Div {
+pub fn play_ring(app: &SomeApp, ui: &Ui, progress: f32) -> Div {
     let (symbol, label) = play_symbol(app);
     const RING: f32 = 48.;
     const BUTTON: f32 = 36.;
@@ -195,6 +195,16 @@ pub fn play_symbol(app: &SomeApp) -> (&'static str, &'static str) {
     } else {
         ("play_arrow", texts::player_play())
     }
+}
+
+/// Shrinks the window to what plays.
+pub fn shrink_button(ui: &Ui) -> Div {
+    let label = texts::player_shrink();
+    let shrink = IconButton::new("shrink", icon("picture_in_picture_alt"), label)
+        .on_click(ui.act(|app, window, cx| app.shrink(window, cx)));
+    div()
+        .debug_selector(|| "shrink".into())
+        .child(tip(shrink, "shrink", label))
 }
 
 /// The room of the queue's handle at the bottom of the player.
@@ -300,6 +310,9 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .gap(rem(4.))
         .children(queue)
         .when(!video, |end| end.child(song_options(app, ui)))
+        .when(app.player != Some(Player::Shorts), |end| {
+            end.child(shrink_button(ui))
+        })
         .child(tipped("open-player", label, open));
     let bar = row()
         .relative()
@@ -575,6 +588,7 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
                 .justify_center()
                 .children(source(app, ui)),
         )
+        .child(shrink_button(ui))
         .child(song_options(app, ui))
 }
 
@@ -727,7 +741,7 @@ fn seek(app: &SomeApp, playing: &Playing) -> Div {
 }
 
 /// The button to the next song, or the one before.
-fn skip_button(app: &SomeApp, ui: &Ui, next: bool) -> IconButton {
+pub fn skip_button(app: &SomeApp, ui: &Ui, next: bool) -> IconButton {
     let (id, symbol, label) = if next {
         ("next", "skip_next", texts::next())
     } else {

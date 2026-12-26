@@ -84,6 +84,10 @@
     <string name="player_subtitles_error">Couldn\'t load the subtitles</string>
     <string name="player_full_screen">Full screen</string>
     <string name="player_exit_full_screen">Exit full screen</string>
+    <!-- Shrinks the window to what plays, which stays over all other windows -->
+    <string name="player_shrink">Mini window</string>
+    <!-- Gives the small window its size back -->
+    <string name="player_grow">Back to full size</string>
 
     <!-- Settings -->
     <string name="settings_video_quality_summary">Auto adapts to your connection</string>

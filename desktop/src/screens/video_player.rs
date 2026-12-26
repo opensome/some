@@ -38,6 +38,15 @@ fn picture_button(
     label: &'static str,
     act: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
 ) -> MaterialTooltip {
+    pressed_on_picture(id, symbol, label, ui.act(move |app, _, cx| act(app, cx)))
+}
+
+fn pressed_on_picture(
+    id: &'static str,
+    symbol: &'static str,
+    label: &'static str,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> MaterialTooltip {
     let button = actions()
         .relative()
         .size(rem(48.))
@@ -46,13 +55,18 @@ fn picture_button(
         .rounded_full()
         .hover(|button| button.bg(white().opacity(0.1)))
         .child(icon(symbol).size(rem(24.)).color(white()))
-        .child(tap(
-            id,
-            label,
-            all(24.),
-            ui.act(move |app, _, cx| act(app, cx)),
-        ));
+        .child(tap(id, label, all(24.), on_click));
     tip(button, id, label)
+}
+
+/// Shrinks the window to the video.
+fn shrink_button(ui: &Ui) -> MaterialTooltip {
+    pressed_on_picture(
+        "shrink",
+        "picture_in_picture_alt",
+        texts::player_shrink(),
+        ui.act(|app, window, cx| app.shrink(window, cx)),
+    )
 }
 
 fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> MaterialTooltip {
@@ -65,15 +79,13 @@ fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> MaterialTo
     tip(play, "play-video", label)
 }
 
-/// The video itself in corners of `corner` dp, or the picture for it until it is there. A click
-/// pauses it, and it plays faster while it is held down.
-fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
+/// The video itself in corners of `corner` dp, or `poster` until it is there.
+pub fn film_view(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
     let film = &app.film;
     let fills = app.fills(ui.wide);
-    let owner = ui.app.clone();
     let shown = ui.app.clone();
-    // Asks for frames of the size they are drawn in, and follows the pointer whatever it is over.
-    let watcher = canvas(
+    // Asks for frames of the size they are drawn in.
+    let measure = canvas(
         move |bounds, window, cx| {
             let scale = window.scale_factor();
             let pixels = |length: Pixels| (f32::from(length) * scale).round() as u32;
@@ -82,19 +94,7 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
                 app.read(cx).film.draw_in(Place { size, fills });
             }
         },
-        move |bounds, _, window, _| {
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                if phase == DispatchPhase::Capture && bounds.contains(&event.position) {
-                    let _ = owner.update(cx, |app, cx| {
-                        let rested = app.film.is_watched();
-                        app.film.point();
-                        if rested {
-                            cx.notify();
-                        }
-                    });
-                }
-            });
-        },
+        |_, _, _, _| {},
     )
     .absolute()
     .inset_0();
@@ -112,6 +112,34 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
         .rounded(rem(corner))
         .when(film.is_seen(), |screen| screen.bg(black()))
         .child(picture)
+        .child(measure)
+}
+
+/// The video as [`film_view`] shows it. A click pauses it, and it plays faster while it is held
+/// down.
+fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
+    let film = &app.film;
+    let owner = ui.app.clone();
+    // Follows the pointer whatever it is over.
+    let watcher = canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                if phase == DispatchPhase::Capture && bounds.contains(&event.position) {
+                    let _ = owner.update(cx, |app, cx| {
+                        let rested = app.film.is_watched();
+                        app.film.point();
+                        if rested {
+                            cx.notify();
+                        }
+                    });
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0();
+    film_view(app, ui, poster, corner)
         .child(watcher)
         .child(
             div()
@@ -192,7 +220,7 @@ pub fn frame_view(_: crate::film::Picture, _: f32) -> impl IntoElement {
 }
 
 /// The picture for the video, as large as the video itself will be in `width` and `height` dp.
-fn poster(app: &SomeApp, width: f32, height: f32, corner: f32) -> Div {
+pub fn poster(app: &SomeApp, width: f32, height: f32, corner: f32) -> Div {
     let width = width.min(height * 16. / 9.);
     cover(app.film.video.thumbnail.as_deref(), corner)
         .w(rem(width))
@@ -272,6 +300,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
                 .flex_1()
                 .truncate(),
         )
+        .child(shrink_button(ui))
         .child(picture_button(
             ui,
             "video-options",
@@ -330,11 +359,11 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 /// The seconds the video is in, in minutes and hours.
-fn elapsed(app: &SomeApp) -> String {
+pub fn elapsed(app: &SomeApp) -> String {
     words::length(app.film.time() as u64)
 }
 
-fn whole_length(app: &SomeApp) -> String {
+pub fn whole_length(app: &SomeApp) -> String {
     words::length(app.film.length().round() as u64)
 }
 
@@ -433,7 +462,7 @@ fn timeline(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 /// The seek bar, cut at the chapters, with the frame it is dragged to over it.
-fn chapters_bar(app: &SomeApp) -> Div {
+pub fn chapters_bar(app: &SomeApp) -> Div {
     let film = &app.film;
     let chapters = film.chapters().iter();
     let mut starts: Vec<f32> = chapters
@@ -840,6 +869,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             texts::options(),
             |app, _| app.panel = Some(Panel::Options),
         ))
+        .child(shrink_button(ui).placement(gpui_base::Placement::Top))
         .child(if full {
             button(
                 "full-window",

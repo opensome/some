@@ -155,13 +155,15 @@ impl SomeApp {
         self.tell_news(cx);
     }
 
-    /// Tells the user of a new version, once, and not over what they watch.
+    /// Tells the user of a new version, once, and not over what they watch or while the window is too
+    /// small for it.
     fn tell_news(&mut self, cx: &mut Context<Self>) {
         let Some(news) = self.news().cloned() else {
             return;
         };
+        let has_room = !self.player_open && self.small.is_none();
         let known = &mut self.updates.known;
-        if self.player_open || known.said.as_ref() == Some(&news.version) {
+        if !has_room || known.said.as_ref() == Some(&news.version) {
             return;
         }
         known.said = Some(news.version.clone());

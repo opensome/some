@@ -91,6 +91,8 @@ the end of its section.
   songs. Shuffled from its start it is loaded whole first, or only its beginning would be shuffled.
 - **On an artist's page a music video plays as a song**, with its radio, as on the phone. In a search it
   opens as a video, as there too.
+- **A link that is pasted where one searches plays at once**, without Enter: one of YouTube Music as a song,
+  any other as a video. Only links to what plays count, as on the phone. The rest is searched for.
 - **A song that isn't available is passed**, with a message. A broken connection is waited for as with
   videos.
 - **Shuffling keeps the current song first.** On the phone the player's own order decides, and songs
@@ -147,6 +149,28 @@ the end of its section.
   Arabic or Hebrew put every text at the right while icons and pages stayed. `main.rs` holds it until the pages
   can be mirrored too.
 
+## Small window
+
+- **It is the app's own window, shrunk to what plays**, over all other windows and with nothing else in it.
+  A second one would need its own copy of what is drawn, and a video would have to move over to it. It
+  comes back as it was before, also maximized.
+- **Windows is asked for what GPUI doesn't have**, without a change to our fork: `frame.rs` hears Windows'
+  questions about the size before GPUI does. So the window keeps its shape and its limits, stays on top, and
+  isn't maximized when it is dragged to an edge.
+- **Its size changes between two tasks, together with what it shows.** Windows asks the window back at once,
+  which GPUI can't answer while it does something else.
+- **Only the picture grows with it.** Its buttons keep their size and show while the pointer is over it, or
+  while the keyboard is used in it. Whatever isn't a button drags it.
+- **It goes with what plays**: opening a video while it shows music gives it the shape of a video.
+- **It comes back where it was left, and as large**, for music and for videos each, which are of different
+  shapes. All of it is put on the screen, should that be another one by then. The first time it goes to the
+  corner at the bottom right.
+- **It grows back when another device asks for something**, as it has no room for the question, and when a
+  Short is opened, which has no small window.
+- **A video keeps its quality in it.** mpv draws it as small as it shows, which with a 1080p video halved
+  the processor's work and took a third off that of the graphics card. Decoding stays the same. A lower
+  quality would save that too, but would have to be loaded anew each time the window grows or shrinks.
+
 ## Files on the computer
 
 - **They are looked for in the folders of Windows' Music and Videos libraries, in the user's own Music
@@ -165,6 +189,13 @@ the end of its section.
   do so in the app's language, which may be another than Windows'. Android does it with the same library,
   so both apps say the same.
 - **Files that are only in OneDrive show by their name.** Reading them would download them.
+- **One Some is open at a time.** The Explorer starts the app once for each file that is opened with it, so
+  a second one hands its files over a named pipe to the first, which comes to the front, and ends. Files that
+  come within a fifth of a second of each other were picked together, and play in the order of their names.
+  A debug build has a pipe of its own, so it can be open beside the installed app.
+- **The installer registers what the app plays**, for "Open with" and Windows' own page of default apps. What
+  files are opened with stays as it was: only the user can change that. A test compares the installer's list
+  with the one in `local.rs`.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
 

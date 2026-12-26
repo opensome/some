@@ -10,6 +10,7 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   HLS lists, storyboards, a cache of files, and the store of what the user keeps.
 - YouTube search in the app: results of every kind and by filter, more on scrolling, suggestions, past
   searches, failure and retry. Tried with real answers at both window sizes and without a network.
+- Links to videos and songs play when they are pasted into the search. Tried with a real one of each.
 - YouTube playback: quality and Auto, speed, dubs, subtitles, chapters, live streams, Shorts, frames
   over the seek bar, holding down for 2x, playing on from where a video was left, and recovering from a
   lost connection. Tried with real videos at their start, middle, and end, on a slow connection, and
@@ -48,6 +49,10 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   Tried with files of 13 formats at their start, middle, and end, a broken one, and by deleting files
   made for it. The sound tracks and the subtitles in a video can be picked, tried with a Matroska file
   that has three and two.
+- Files that Windows opens with the app play in it, in the window that is open already if there is one. Tried
+  with a song, three songs at once while the window was minimized, a video, and a file that is neither. The
+  installer offers the app for them in "Open with": tried by installing it, asking Windows for that list,
+  opening files the way it registered, and uninstalling it.
 - SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
   back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
   of one, and undoing a skip.
@@ -59,6 +64,10 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Windows' media controls show what plays with its picture and its time, and it can be paused, moved, and
   skipped from there or by media keys. Tried with a real song and a real video by reading and pressing
   them through Windows' own interface to them.
+- The window shrinks to what plays and stays over the others, for music and videos, and grows back to what it was.
+  Tried with songs and a video from the computer and a video of YouTube: from a window, a maximized one,
+  and the full screen, at its smallest and largest, minimized, with a file opened meanwhile, and after
+  opening the app again. A second screen with another scale wasn't there to try it on.
 - On the full screen a video can fill it. Tried with a real video of another shape and its subtitles,
   while it played and while it was paused. The pinch itself was only tried in a test.
 - The Tools page, with a card for each tool.
