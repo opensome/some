@@ -171,6 +171,13 @@ the end of its section.
   the processor's work and took a third off that of the graphics card. Decoding stays the same. A lower
   quality would save that too, but would have to be loaded anew each time the window grows or shrinks.
 
+## Keyboard
+
+- **What is clicked doesn't keep the keyboard.** GPUI leaves the focus on it, so after a click on a song Space
+  started that song over instead of pausing it, and no single key did anything until a click on nothing.
+  Now the keys go back to the app once the button is let go of. What Tab leads to keeps them, as do a
+  text, a menu, a dialog, and an end of a part on the timeline, which the arrows move.
+
 ## Files on the computer
 
 - **They are looked for in the folders of Windows' Music and Videos libraries, in the user's own Music

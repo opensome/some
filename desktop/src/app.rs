@@ -460,6 +460,12 @@ pub struct SomeApp {
     ui: Ui,
 }
 
+/// Whether the keys go to a text.
+fn types(window: &Window) -> bool {
+    let within = window.context_stack();
+    within.iter().any(|context| context.contains("Input"))
+}
+
 impl SomeApp {
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut input =
@@ -1018,6 +1024,18 @@ impl SomeApp {
         cx.notify();
     }
 
+    /// Has what was pressed with the pointer not keep the keyboard, or Space would press it again.
+    /// What the keyboard itself has gone to keeps it, as does what is typed into, and an end of a
+    /// part, which the arrows move.
+    fn free_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = self.dialog.is_some() || self.is_addressed();
+        let mut ends = self.bench.focus.iter();
+        let at_end = ends.any(|end| end.is_focused(window));
+        if !(asked || self.open_menu.is_some() || at_end || types(window)) {
+            window.focus(&self.focus, cx);
+        }
+    }
+
     /// The keys that work wherever the focus is, but not while something is typed.
     fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let held = stroke.modifiers;
@@ -1028,6 +1046,7 @@ impl SomeApp {
         }
         let video = (self.player_open || small) && self.player == Some(Player::Video);
         let shorts = self.player_open && self.player == Some(Player::Shorts);
+        let asked = self.dialog.is_some() || self.is_addressed();
         match stroke.key.as_str() {
             "escape" => self.step_back(window, cx),
             "left" if held.alt => self.step_back(window, cx),
@@ -1043,7 +1062,9 @@ impl SomeApp {
                     selection.pick_all();
                 }
             }
-            _ if held.modified() || !self.focus.is_focused(window) => return,
+            _ if held.modified() || asked || self.open_menu.is_some() || types(window) => return,
+            // It presses what the keyboard has gone to.
+            "space" if !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
             "space" if self.cuts() => self.toggle_preview(cx),
             "i" if self.cuts() => self.cut_here(Grip::Start),
@@ -1423,7 +1444,8 @@ impl SomeApp {
     fn root(&self, cx: &mut Context<Self>) -> Div {
         // For the whole window, whatever the pointer is over.
         let app = cx.weak_entity();
-        let mouse_back = canvas(
+        let released = app.clone();
+        let mouse = canvas(
             |_, _, _| {},
             move |_, _, window, _| {
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
@@ -1431,6 +1453,12 @@ impl SomeApp {
                         && event.button == MouseButton::Navigate(NavigationDirection::Back)
                     {
                         let _ = app.update(cx, |app, cx| app.step_back(window, cx));
+                    }
+                });
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                    // Before the click itself, which may lead the keyboard somewhere.
+                    if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+                        let _ = released.update(cx, |app, cx| app.free_keys(window, cx));
                     }
                 });
             },
@@ -1446,7 +1474,7 @@ impl SomeApp {
             }))
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
-            .child(mouse_back)
+            .child(mouse)
     }
 
     /// The full-window player of a phone's layout, sliding up as it opens and down as it closes,
@@ -2859,6 +2887,23 @@ mod tests {
         assert!(app.read_with(cx, |app, _| !app.full && app.player_open));
         cx.simulate_keystrokes("escape");
         assert!(app.read_with(cx, |app, _| !app.player_open));
+    }
+
+    #[gpui_kit::test]
+    fn what_was_clicked_leaves_the_keys_alone(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let playing = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.playing);
+        click(cx, "mini-play");
+        assert!(!playing(cx));
+        cx.simulate_keystrokes("space");
+        assert!(playing(cx), "it plays once more, and isn't pressed too");
+        // What the keyboard goes to is pressed.
+        cx.update(|window, cx| window.focus_next(cx));
+        assert!(!cx.update(|window, cx| app.read(cx).focus.is_focused(window)));
+        cx.simulate_keystrokes("space");
+        assert!(playing(cx));
     }
 
     #[gpui_kit::test]
