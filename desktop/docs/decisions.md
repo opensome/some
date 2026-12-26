@@ -89,8 +89,8 @@ the end of its section.
   follows the song, and more of it once three songs are left. From an album, a playlist, or the library
   the rest of that list follows. A list starts with its first part while the others join, up to 200
   songs. Shuffled from its start it is loaded whole first, or only its beginning would be shuffled.
-- **On an artist's page a music video plays as a song**, with its radio, as on the phone. In a search it
-  opens as a video, as there too.
+- **On an artist's page a music video opens as a video**, as in a search and as on the phone. Whoever only
+  wants to listen has the songs.
 - **A link that is pasted where one searches plays at once**, without Enter: one of YouTube Music as a song,
   any other as a video. Only links to what plays count, as on the phone. The rest is searched for.
 - **A song that isn't available is passed**, with a message. A broken connection is waited for as with

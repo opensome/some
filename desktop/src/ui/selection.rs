@@ -46,8 +46,6 @@ pub enum Then {
     /// Songs like it
     #[default]
     Radio,
-    /// The same, after a music video, of which only the sound plays
-    Sound,
     /// The rest of its list, which can be an album or a playlist
     Rest(Option<Collection>),
 }

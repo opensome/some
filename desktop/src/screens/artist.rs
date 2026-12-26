@@ -35,7 +35,7 @@ pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
                 .children(page.map(|page| songs_and_words(app, ui, page, songs)))
                 .children(shelves.map(|(index, shelf)| {
                     let key = nth("artist-shelf", index);
-                    let tiles = music_shelf(ui, key, &shelf.items, &Then::Sound);
+                    let tiles = music_shelf(ui, key, &shelf.items, &Then::Radio);
                     titled(shelf.title.clone(), None, tiles)
                 }))
         }));

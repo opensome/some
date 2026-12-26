@@ -33,7 +33,7 @@ use crate::{
     library::{Library, positions},
     links::Linked,
     local::Device,
-    media::{self, Items, Media},
+    media::{Items, Media},
     pictures::{self, logo},
     recognition::Recognizing,
     screens,
@@ -788,12 +788,9 @@ impl SomeApp {
     pub fn run(&mut self, item: &Item, cx: &mut Context<Self>) {
         match item.media() {
             Media::Song(song) => match item.then.clone() {
-                Then::Radio | Then::Sound => self.play_song(song.clone(), cx),
+                Then::Radio => self.play_song(song.clone(), cx),
                 Then::Rest(from) => self.play_from(&item.items, item.index, from, cx),
             },
-            Media::Video(video) if matches!(item.then, Then::Sound) => {
-                self.play_song(media::sound_of(video), cx)
-            }
             Media::Video(video) => self.play_video(video.clone(), cx),
             media => {
                 if let Some(page) = media.page() {
@@ -2574,7 +2571,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn an_artists_page_plays_songs(cx: &mut TestAppContext) {
+    fn an_artists_page_plays_songs_and_videos(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         show(&app, Page::Artist(sample::an_artist(0)), cx);
         let queue = |app: &SomeApp| {
@@ -2593,16 +2590,10 @@ mod tests {
         app.read_with(cx, |app, _| {
             assert_eq!(queue(app), (Some("song-0".into()), 0, 19));
         });
-        // A music video plays as a song, with songs like it after it.
-        app.update(cx, |app, cx| {
-            let video = Item::new("artist-shelf-2", 0, &sample::videos(8)).then(Then::Sound);
-            app.run(&video, cx);
-        });
-        cx.run_until_parked();
-        app.read_with(cx, |app, _| {
-            assert_eq!(app.player, Some(Player::Music));
-            assert_eq!(queue(app), (Some("video-0".into()), 0, 21));
-        });
+        // High enough for the shelf of videos.
+        cx.simulate_resize(size(px(1280.), px(3000.)));
+        click(cx, "artist-shelf-2-0");
+        app.read_with(cx, |app, _| assert_eq!(app.player, Some(Player::Video)));
     }
 
     #[gpui_kit::test]
