@@ -13,6 +13,8 @@ mod downloads;
 mod feeds;
 mod film;
 mod gather;
+#[cfg(not(feature = "capture"))]
+mod handed;
 mod icu;
 mod language;
 mod library;
@@ -56,6 +58,11 @@ use crate::{app::SomeApp, settings::Settings};
 fn main() {
     // Pictures of the design say nothing of how the app does.
     logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
+    // Before anything of the user's is opened, which another Some may have.
+    #[cfg(not(feature = "capture"))]
+    let Some(files) = handed::claim(&handed::pipe(), handed::files()) else {
+        return;
+    };
     #[cfg(not(feature = "capture"))]
     let services = Services::new();
     #[cfg(feature = "capture")]
@@ -91,6 +98,8 @@ fn main() {
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
                 theme::init(settings.theme, cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
+                #[cfg(not(feature = "capture"))]
+                app.update(cx, |app, cx| app.follow_handed(files, cx));
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);
                 app

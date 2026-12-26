@@ -165,6 +165,10 @@ the end of its section.
   do so in the app's language, which may be another than Windows'. Android does it with the same library,
   so both apps say the same.
 - **Files that are only in OneDrive show by their name.** Reading them would download them.
+- **One Some is open at a time.** The Explorer starts the app once for each file that is opened with it, so
+  a second one hands its files over a named pipe to the first, which comes to the front, and ends. Files that
+  come within a fifth of a second of each other were picked together, and play in the order of their names.
+  A debug build has a pipe of its own, so it can be open beside the installed app.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
 
