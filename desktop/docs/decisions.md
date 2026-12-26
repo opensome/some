@@ -161,8 +161,12 @@ the end of its section.
   which GPUI can't answer while it does something else.
 - **Only the picture grows with it.** Its buttons keep their size and show while the pointer is over it, or
   while the keyboard is used in it. Whatever isn't a button drags it.
+- **It goes with what plays**: opening a video while it shows music gives it the shape of a video.
 - **It grows back when another device asks for something**, as it has no room for the question, and when a
   Short is opened, which has no small window.
+- **A video keeps its quality in it.** mpv draws it as small as it shows, which with a 1080p video halved
+  the processor's work and took a third off that of the graphics card. Decoding stays the same. A lower
+  quality would save that too, but would have to be loaded anew each time the window grows or shrinks.
 
 ## Files on the computer
 

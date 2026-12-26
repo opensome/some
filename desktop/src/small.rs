@@ -23,7 +23,8 @@ fn shape(player: Player) -> Option<(Shape, f32)> {
     };
     match player {
         Player::Music => shape(1., 148., 164., 320.),
-        Player::Video | Player::Shorts => None,
+        Player::Video => shape(9. / 16., 260., 320., 640.),
+        Player::Shorts => None,
     }
 }
 
@@ -192,6 +193,60 @@ mod tests {
         reach(&app, cx);
         click(cx, "grow");
         assert!(app.read_with(cx, |app, _| app.small.is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn a_video_has_one_too(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        shrink(&app, cx);
+        // Such as a file that is opened with the app.
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.small == Some(Player::Video)));
+        cx.simulate_resize(size(px(260.), px(146.)));
+        reach(&app, cx);
+        let window = Bounds::new(point(px(0.), px(0.)), size(px(260.), px(146.)));
+        let buttons = [
+            "grow",
+            "close-small",
+            "replay",
+            "play-video",
+            "forward",
+            "seek-bar",
+        ];
+        let places = buttons.map(|id| {
+            let bounds = cx.debug_bounds(id);
+            let bounds = bounds.unwrap_or_else(|| panic!("{id} is over the video"));
+            assert!(window.contains(&bounds.origin), "{id}: {bounds:?}");
+            assert!(window.contains(&bounds.bottom_right()), "{id}: {bounds:?}");
+            bounds
+        });
+        for (index, one) in places.iter().enumerate() {
+            for (other, two) in places.iter().enumerate().skip(index + 1) {
+                assert!(
+                    !one.intersects(two),
+                    "{} {}",
+                    buttons[index],
+                    buttons[other]
+                );
+            }
+        }
+        let at = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.film.time());
+        let start = at(cx);
+        cx.simulate_keystrokes("right");
+        assert_eq!(at(cx), start + crate::film::STEP);
+        click(cx, "replay");
+        assert_eq!(at(cx), start);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_resize(size(px(1280.), px(840.)));
+        assert!(
+            cx.debug_bounds("stage").is_some(),
+            "its page is there again"
+        );
     }
 
     #[gpui_kit::test]

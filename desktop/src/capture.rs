@@ -24,6 +24,7 @@ use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
     bench::{Grip, Tool, Trouble},
+    film::Phase,
     language::{self, Language, texts},
     media::{Items, Media},
     microphone::Failure,
@@ -353,6 +354,10 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "subtitles" => app.panel = Some(Panel::Subtitles),
         "close-player" => app.close_player(),
         "live-edge" => app.go_live(cx),
+        // These need the video to have loaded first.
+        "live-video" => (app.film.stream, app.film.video.live) = (None, true),
+        "loading-video" => app.film.phase = Phase::Loading,
+        "failed-video" => app.film.phase = Phase::Failed,
         "status" => eprintln!(
             "{}: {:?} {:?} of {:.0} s, {:?}, at {:.1} Mbit/s, {} more",
             app.film.video.id,
@@ -373,6 +378,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         }
         // In the window, which has the picture's size.
         "full" => (app.full, app.full_screen) = (true, true),
+        // The window takes its size by itself then.
+        "small" => app.shrink(window, cx),
         // As the user does it, which gives the picture the screen's size.
         "full-screen" => app.full = true,
         "rest-pointer" => app.film.rest_pointer(),

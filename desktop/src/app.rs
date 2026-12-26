@@ -1013,11 +1013,12 @@ impl SomeApp {
     /// The keys that work wherever the focus is, but not while something is typed.
     fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let held = stroke.modifiers;
-        if self.small.is_some() && !matches!(stroke.key.as_str(), "escape" | "space") {
+        let small = self.small.is_some();
+        if small && !matches!(stroke.key.as_str(), "escape" | "space" | "left" | "right") {
             // The rest is about pages, which it has none of.
             return;
         }
-        let video = self.player_open && self.player == Some(Player::Video);
+        let video = (self.player_open || small) && self.player == Some(Player::Video);
         let shorts = self.player_open && self.player == Some(Player::Shorts);
         match stroke.key.as_str() {
             "escape" => self.step_back(window, cx),
@@ -1237,9 +1238,9 @@ impl SomeApp {
         }
     }
 
-    /// Whether a video or a Short is the page.
+    /// Whether a video or a Short is the page, or what the small window shows.
     fn shows_video(&self) -> bool {
-        self.player_open && self.has_film()
+        (self.player_open || self.small.is_some()) && self.has_film()
     }
 
     /// The rail of a wide window, beside the page.
@@ -1546,7 +1547,8 @@ impl Render for SomeApp {
         let height = window.viewport_size().height / rem(1.).to_pixels(window.rem_size());
         if self.small.is_some() {
             // The pages stay laid out for the window that comes back.
-            let ui = self.ui.sized(width, height);
+            let mut ui = self.ui.sized(width, height);
+            ui.wide = self.is_wide();
             let small = screens::small_window::small_window(self, &ui, window, cx);
             return self.root(cx).child(small);
         }

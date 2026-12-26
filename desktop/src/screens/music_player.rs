@@ -309,8 +309,9 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .flex_shrink_0()
         .gap(rem(4.))
         .children(queue)
-        .when(!video, |end| {
-            end.child(song_options(app, ui)).child(shrink_button(ui))
+        .when(!video, |end| end.child(song_options(app, ui)))
+        .when(app.player != Some(Player::Shorts), |end| {
+            end.child(shrink_button(ui))
         })
         .child(tipped("open-player", label, open));
     let bar = row()
