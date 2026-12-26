@@ -137,6 +137,7 @@ import androidx.compose.ui.platform.LocalContext
 import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.YouTubeLink
 import dev.odest.some.transfer.Transfers
+import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -906,7 +907,9 @@ private fun TabsScaffold(
                                     isOnTop = isOnTop,
                                     onBack = onCloseMusicPage,
                                     onPlay = onPlayTracks,
-                                    onPlayTrack = onPlayTrack,
+                                    onOpenVideo = { video ->
+                                        onOpenVideo(VideoSource.YouTube(YouTube.videoUrl(video.videoId), video.title, isLive = false))
+                                    },
                                     onOpenCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                                     onOpenArtist = { onOpenMusicPage(MusicRoute.Artist(it)) },
                                     onArtwork = { artistArtwork = it },

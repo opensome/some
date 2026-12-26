@@ -145,13 +145,13 @@ internal class ArtistViewModel : ViewModel() {
 /**
  * A YouTube Music artist's page, laid out as the album and playlist pages are: the picture, cut
  * to the artist's own shape, over a blurred copy of it, the name and the monthly audience, Shuffle
- * and Mix, then YouTube Music's sections in its order. Songs and videos play as a tap in the
- * lists does; albums, playlists, and other artists open their own pages.
+ * and Mix, then YouTube Music's sections in its order. Songs play as a tap in the lists does, and
+ * videos open in the video player; albums, playlists, and other artists open their own pages.
  *
  * @param artistLink The artist, named so the page has a title before it loads.
  * @param isOnTop Whether this page is the one showing, which takes the back gesture.
  * @param onPlay Plays the songs from the one at the index, as an album page does.
- * @param onPlayTrack Plays a song followed by its radio, as on Home.
+ * @param onOpenVideo Opens a music video in the video player, as in a search.
  * @param onArtwork Gets the picture to blur behind the page, once it is known.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -163,7 +163,7 @@ internal fun ArtistScreen(
     isOnTop: Boolean,
     onBack: () -> Unit,
     onPlay: (List<MusicTrack>, Int) -> Unit,
-    onPlayTrack: (MusicTrack) -> Unit,
+    onOpenVideo: (MusicTrack) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
     onOpenArtist: (MusicArtistLink) -> Unit,
     onArtwork: (String?) -> Unit,
@@ -223,7 +223,7 @@ internal fun ArtistScreen(
                                 artist = artist,
                                 currentVideoId = currentVideoId,
                                 onPlay = onPlay,
-                                onPlayTrack = onPlayTrack,
+                                onOpenVideo = onOpenVideo,
                                 onLongClick = { menuTrack = it },
                                 onOpenCollection = onOpenCollection,
                                 onOpenArtist = onOpenArtist,
@@ -337,7 +337,7 @@ private fun Section(
     artist: MusicArtist,
     currentVideoId: String?,
     onPlay: (List<MusicTrack>, Int) -> Unit,
-    onPlayTrack: (MusicTrack) -> Unit,
+    onOpenVideo: (MusicTrack) -> Unit,
     onLongClick: (MusicTrack) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
     onOpenArtist: (MusicArtistLink) -> Unit,
@@ -381,7 +381,7 @@ private fun Section(
                 },
             )
         }
-        is ArtistSection.Videos -> VideoShelf(section.title, section.videos, onPlay = onPlayTrack, onLongClick = onLongClick)
+        is ArtistSection.Videos -> VideoShelf(section.title, section.videos, onPlay = onOpenVideo, onLongClick = onLongClick)
         is ArtistSection.Artists -> ArtistShelf(section.title, section.artists) {
             onOpenArtist(MusicArtistLink(it.browseId, it.name))
         }
