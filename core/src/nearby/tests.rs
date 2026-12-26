@@ -674,6 +674,30 @@ fn nobody_can_send_texts_without_end() {
 }
 
 #[test]
+fn one_that_only_sends_takes_nothing() {
+    let (one, other) = Test::pair();
+    other.nearby.only_send();
+    let device = one.nearby.state().1.devices.remove(0);
+    let text = vec![Outgoing::text("a text".into())];
+    one.nearby.send(&device.id, text).unwrap().answer();
+    assert_eq!(one.end().0, End::Refused);
+    one.nearby.forget(one.end().1.id);
+    one.send_all(&[one.file("a.txt", b"a file")]);
+    assert_eq!(one.end().0, End::Refused);
+    let (_, state) = other.nearby.state();
+    assert!(state.offer.is_none() && state.texts.is_empty());
+
+    // It still sends.
+    other.meet(&one);
+    let file = other.file("b.txt", b"another file");
+    thread::scope(|scope| {
+        scope.spawn(|| one.take_all());
+        other.send_all(&[file]);
+    });
+    assert_eq!(other.end().0, End::Done);
+}
+
+#[test]
 fn a_taken_port_is_left_to_who_has_it() {
     static PORTS: std::sync::OnceLock<[u16; 2]> = std::sync::OnceLock::new();
     let taken = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
