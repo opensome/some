@@ -119,9 +119,10 @@ fun PlayerSheetLayout(
                 },
             )
         }
-        // Nothing left to show, e.g. after the queue is cleared.
+        // Nothing left to show, e.g. after the queue is cleared. A sheet that is down is left alone:
+        // what the app was opened with may be about to raise it.
         LaunchedEffect(enabled) {
-            if (!enabled) state.collapse()
+            if (!enabled && state.draggable.settledValue != PlayerSheetValue.Collapsed) state.collapse()
         }
         content()
 
