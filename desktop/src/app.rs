@@ -1933,7 +1933,12 @@ mod tests {
         // Not over what is watched, but after it.
         app.update(cx, |app, _| app.player_open = true);
         assert!(!hear(false, cx));
-        app.update(cx, |app, _| app.player_open = false);
+        app.update(cx, |app, _| {
+            app.player_open = false;
+            app.small = Some(Player::Music);
+        });
+        assert!(!hear(false, cx), "it has no room for it");
+        app.update(cx, |app, _| app.small = None);
         assert!(hear(false, cx));
         assert!(!hear(false, cx));
 
