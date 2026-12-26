@@ -16,6 +16,7 @@ use gpui_kit_material::{
     prelude::*,
 };
 use some_core::{
+    Linked,
     library::Uuid,
     music::{Artist, Collection},
     nearby,
@@ -31,7 +32,6 @@ use crate::{
     feeds::{Feeds, away},
     film::{self, Film},
     library::{Library, positions},
-    links::Linked,
     local::Device,
     media::{Items, Media},
     pictures::{self, logo},

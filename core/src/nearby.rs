@@ -9,6 +9,7 @@
 mod board;
 mod engine;
 mod identity;
+mod local;
 mod names;
 mod networks;
 mod receiving;
@@ -24,6 +25,7 @@ use tokio::runtime::Runtime;
 use engine::Engine;
 use identity::Identity;
 
+pub use local::Local;
 pub use receiving::{Arriving, Receiving};
 pub use sending::Sending;
 pub(crate) use words::{Listener, Unheard};

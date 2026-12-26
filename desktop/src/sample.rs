@@ -8,7 +8,7 @@ use std::{
 
 use image::RgbaImage;
 use some_core::{
-    File, Page, Saving, Store, Subscription,
+    File, Origin, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     library::Library,
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
@@ -203,6 +203,90 @@ pub fn subscribe(app: &mut SomeApp, cx: &mut gpui_kit::Context<SomeApp>) {
     app.add_subscriptions(channels.collect(), cx);
 }
 
+impl Origin for Samples {
+    fn song(&self, id: &str) -> some_core::Result<Song> {
+        if id.starts_with("gone") {
+            return Err(some_core::Error::Status(404));
+        }
+        Ok(Song {
+            id: id.into(),
+            album: Some("Example album".into()),
+            ..a_song(number_in(id))
+        })
+    }
+
+    fn video_of(&self, id: &str) -> some_core::Result<Option<String>> {
+        // Every other song has one.
+        Ok(number_in(id)
+            .is_multiple_of(2)
+            .then(|| format!("video-{}", number_in(id))))
+    }
+
+    fn stream(&self, id: &str) -> some_core::Result<Stream> {
+        if id == REFUSED {
+            return Err(some_core::Error::Refused("not a bot".into()));
+        }
+        let sound = |name: &str, language: &str| {
+            format!(
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s/clen%3D12000000\"\n"
+            )
+        };
+        let subtitles = |name: &str, language: &str| {
+            format!(
+                "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"vtt\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"
+            )
+        };
+        let qualities = [(2160, 60), (1080, 60), (720, 30), (480, 30), (360, 30)].map(
+            |(lines, rate)| {
+                format!(
+                    "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"avc1.4D401F\",RESOLUTION={}x{lines},FRAME-RATE={rate},AUDIO=\"234\"\nq/clen%3D{}\n",
+                    lines * 3_000,
+                    lines * 16 / 9,
+                    lines * 197_000,
+                )
+            },
+        );
+        let list = [
+            sound("English (US) - original", "en-US"),
+            sound("Türkçe - dubbed-auto", "tr"),
+            subtitles("English", "en"),
+            subtitles("Türkçe", "tr"),
+        ]
+        .concat()
+            + &qualities.concat();
+        let live = id.starts_with("stream");
+        Ok(Stream {
+            id: id.into(),
+            title: "Example video title".into(),
+            channel: None,
+            channel_id: None,
+            live,
+            seconds: (!live).then_some(777),
+            storyboard: None,
+            list: String::new(),
+            tracks: Tracks::read(&list),
+        })
+    }
+
+    fn save(
+        &self,
+        _: &Stream,
+        _: Saving,
+        path: &Path,
+        _: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> some_core::Result<()> {
+        progress(0.5);
+        std::fs::write(path, include_bytes!("../../core/tests/data/song.m4a"))?;
+        progress(1.);
+        Ok(())
+    }
+
+    fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
+        Err(some_core::Error::Status(404))
+    }
+}
+
 impl Source for Samples {
     fn part(&self, query: &Query, after: Option<&str>) -> some_core::Result<Part> {
         use some_core::music::Search as Kind;
@@ -281,52 +365,6 @@ impl Source for Samples {
         Ok(ends.map(|end| format!("{words}{end}")).into())
     }
 
-    fn stream(&self, id: &str) -> some_core::Result<Stream> {
-        if id == REFUSED {
-            return Err(some_core::Error::Refused("not a bot".into()));
-        }
-        let sound = |name: &str, language: &str| {
-            format!(
-                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s/clen%3D12000000\"\n"
-            )
-        };
-        let subtitles = |name: &str, language: &str| {
-            format!(
-                "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"vtt\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"
-            )
-        };
-        let qualities = [(2160, 60), (1080, 60), (720, 30), (480, 30), (360, 30)].map(
-            |(lines, rate)| {
-                format!(
-                    "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"avc1.4D401F\",RESOLUTION={}x{lines},FRAME-RATE={rate},AUDIO=\"234\"\nq/clen%3D{}\n",
-                    lines * 3_000,
-                    lines * 16 / 9,
-                    lines * 197_000,
-                )
-            },
-        );
-        let list = [
-            sound("English (US) - original", "en-US"),
-            sound("Türkçe - dubbed-auto", "tr"),
-            subtitles("English", "en"),
-            subtitles("Türkçe", "tr"),
-        ]
-        .concat()
-            + &qualities.concat();
-        let live = id.starts_with("stream");
-        Ok(Stream {
-            id: id.into(),
-            title: "Example video title".into(),
-            channel: None,
-            channel_id: None,
-            live,
-            seconds: (!live).then_some(777),
-            storyboard: None,
-            list: String::new(),
-            tracks: Tracks::read(&list),
-        })
-    }
-
     fn details(&self, _: &str) -> some_core::Result<Details> {
         let chapters = [
             (0, "Introduction"),
@@ -361,48 +399,12 @@ impl Source for Samples {
         })
     }
 
-    fn song(&self, id: &str) -> some_core::Result<Song> {
-        if id.starts_with("gone") {
-            return Err(some_core::Error::Status(404));
-        }
-        Ok(Song {
-            id: id.into(),
-            album: Some("Example album".into()),
-            ..a_song(number_in(id))
-        })
-    }
-
-    fn video_of(&self, id: &str) -> some_core::Result<Option<String>> {
-        // Every other song has one.
-        Ok(number_in(id)
-            .is_multiple_of(2)
-            .then(|| format!("video-{}", number_in(id))))
-    }
-
-    fn save(
-        &self,
-        _: &Stream,
-        _: Saving,
-        path: &Path,
-        _: &AtomicBool,
-        progress: &dyn Fn(f32),
-    ) -> some_core::Result<()> {
-        progress(0.5);
-        std::fs::write(path, include_bytes!("../../core/tests/data/song.m4a"))?;
-        progress(1.);
-        Ok(())
-    }
-
     fn recognize(&self, listening: &Listening) -> some_core::Result<Option<Recognized>> {
         // Without waiting for anything to be heard, unless there is no use in that.
         if !listening.hear(&[]) {
             return Err(some_core::Error::Stopped);
         }
         Ok(Some(recognized()))
-    }
-
-    fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
-        Err(some_core::Error::Status(404))
     }
 
     fn newest(&self, id: &str) -> some_core::Result<Newest> {

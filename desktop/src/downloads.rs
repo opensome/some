@@ -10,33 +10,24 @@ use std::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    thread,
     time::Duration,
 };
 
 use async_channel::{Receiver, Sender};
 use gpui_kit::*;
-use some_core::{
-    Error, Saving, Tags,
-    music::{Song, names},
-    place, write_tags,
-    youtube::Stream,
-};
+use some_core::{Found, Saving, Unsaved, Wanted, youtube::Stream};
 
 use crate::{
     app::{Dialog, SomeApp},
     feeds::away,
     language::texts,
     media::{Items, Media},
-    pictures::largest,
     settings::QUALITIES,
     source::{Services, Source},
 };
 
 /// How many are saved at the same time. The others wait.
 const AT_ONCE: usize = 3;
-/// The seconds to wait before asking again what something is, or where its stream is
-const WAITS: [u64; 2] = [2, 5];
 
 /// What waits to be saved or is being saved, with how far it has come. Something is saved as the
 /// same thing only once at a time.
@@ -148,38 +139,18 @@ impl Choice {
     }
 }
 
-/// What is asked for.
-#[derive(Clone)]
-enum Wanted {
-    Song(Song),
-    /// The sound of a video, which is looked up as a song
-    SoundOf(String),
-    Video(String),
-    /// The video of a song, which not every one has
-    VideoOf(String),
-}
-
-impl Wanted {
-    /// `media` saved as `saving`, or `None` if it can't be.
-    fn of(media: &Media, saving: Saving) -> Option<Self> {
-        if !can_be_saved(media) {
-            return None;
-        }
-        Some(match (media, saving) {
-            (Media::Song(song), Saving::Sound) => Self::Song(song.clone()),
-            (Media::Song(song), Saving::Video) => Self::VideoOf(song.id.clone()),
-            (Media::Video(video), Saving::Sound) => Self::SoundOf(video.id.clone()),
-            (Media::Video(video), Saving::Video) => Self::Video(video.id.clone()),
-            _ => return None,
-        })
+/// `media` to be saved as `saving`, or `None` if it can't be.
+fn wanted(media: &Media, saving: Saving) -> Option<Wanted> {
+    if !can_be_saved(media) {
+        return None;
     }
-
-    fn saving(&self) -> Saving {
-        match self {
-            Self::Song(_) | Self::SoundOf(_) => Saving::Sound,
-            Self::Video(_) | Self::VideoOf(_) => Saving::Video,
-        }
-    }
+    Some(match (media, saving) {
+        (Media::Song(song), Saving::Sound) => Wanted::Song(song.clone()),
+        (Media::Song(song), Saving::Video) => Wanted::VideoOf(song.id.clone()),
+        (Media::Video(video), Saving::Sound) => Wanted::SoundOf(video.id.clone()),
+        (Media::Video(video), Saving::Video) => Wanted::Video(video.id.clone()),
+        _ => return None,
+    })
 }
 
 /// Whether `media` is a song or a video that isn't on this computer yet, and has an end.
@@ -188,25 +159,6 @@ pub fn can_be_saved(media: &Media) -> bool {
         Media::Song(song) => song.file.is_none(),
         Media::Video(video) => video.file.is_none() && !video.live,
         _ => false,
-    }
-}
-
-/// Why something wasn't saved.
-#[derive(Debug, PartialEq, Eq)]
-enum Failure {
-    Live,
-    NoSong,
-    NoVideo,
-    Stopped,
-    Other(String),
-}
-
-impl From<Error> for Failure {
-    fn from(error: Error) -> Self {
-        match error {
-            Error::Stopped => Self::Stopped,
-            error => Self::Other(error.to_string()),
-        }
     }
 }
 
@@ -289,77 +241,6 @@ impl Drop for PartFile {
     }
 }
 
-/// What `ask` answers, asked again if the connection or the server fails.
-fn patiently<T>(stop: &AtomicBool, ask: impl Fn() -> some_core::Result<T>) -> some_core::Result<T> {
-    for wait in WAITS {
-        match ask() {
-            Err(Error::Network(_) | Error::Status(429 | 500..)) => {}
-            answer => return answer,
-        }
-        for _ in 0..wait * 10 {
-            if stop.load(Ordering::Relaxed) {
-                return Err(Error::Stopped);
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
-    }
-    ask()
-}
-
-/// The song `wanted` with its album, and that album's cover, which not every list names.
-fn whole(source: &dyn Source, wanted: &Song, stop: &AtomicBool) -> Song {
-    if wanted.album.is_some() {
-        return wanted.clone();
-    }
-    match patiently(stop, || source.song(&wanted.id)) {
-        Ok(found) if found.album.is_some() => Song {
-            album: found.album,
-            cover: found.cover.or(wanted.cover.clone()),
-            ..wanted.clone()
-        },
-        Ok(_) => wanted.clone(),
-        Err(error) => {
-            log::warn!("couldn't find the album of {}: {error}", wanted.id);
-            wanted.clone()
-        }
-    }
-}
-
-/// What the file of `song` says, and its cover if there is one.
-fn about(source: &dyn Source, song: &Song) -> (Tags, Option<Vec<u8>>) {
-    // The ones an M4A file can have
-    let is_picture =
-        |bytes: &Vec<u8>| bytes.starts_with(b"\xff\xd8") || bytes.starts_with(b"\x89PNG");
-    let cover = song.cover.as_deref().and_then(|cover| {
-        let picture = source.file(&largest(cover));
-        let picture = picture.inspect_err(|error| log::warn!("no cover for {}: {error}", song.id));
-        picture.ok().filter(is_picture)
-    });
-    let tags = Tags {
-        title: Some(song.title.clone()),
-        artist: Some(names(&song.artists)).filter(|artists| !artists.is_empty()),
-        // One without an album is a single of its own, so that its cover stays its own.
-        album: song.album.clone().or(Some(song.title.clone())),
-        ..Tags::default()
-    };
-    (tags, cover)
-}
-
-/// The stream `wanted` is saved from.
-fn stream(source: &dyn Source, wanted: &Wanted, stop: &AtomicBool) -> Result<Stream, Failure> {
-    let id = match wanted {
-        Wanted::Song(Song { id, .. }) | Wanted::SoundOf(id) | Wanted::Video(id) => id.clone(),
-        Wanted::VideoOf(song) => {
-            patiently(stop, || source.video_of(song))?.ok_or(Failure::NoVideo)?
-        }
-    };
-    let stream = patiently(stop, || source.stream(&id))?;
-    if stream.live {
-        return Err(Failure::Live);
-    }
-    Ok(stream)
-}
-
 /// Saves `wanted` in `folder`, a video with at most `lines`, and says what it is called there.
 fn save(
     source: &dyn Source,
@@ -368,37 +249,11 @@ fn save(
     folder: &Path,
     stop: &AtomicBool,
     progress: &dyn Fn(f32),
-) -> Result<String, Failure> {
-    let song = match wanted {
-        Wanted::Song(song) => Some(whole(source, song, stop)),
-        Wanted::SoundOf(id) => Some(patiently(stop, || source.song(id)).map_err(|error| {
-            log::warn!("no song {id}: {error}");
-            match error {
-                Error::Stopped => Failure::Stopped,
-                _ => Failure::NoSong,
-            }
-        })?),
-        _ => None,
-    };
-    let mut stream = stream(source, wanted, stop)?;
-    stream.tracks.save_at_most(lines);
-    let failed = |error: std::io::Error| Failure::Other(error.to_string());
-    let file = PartFile::new().map_err(failed)?;
-    source.save(&stream, wanted.saving(), &file.0, stop, progress)?;
-    let (name, ending) = match &song {
-        Some(song) => {
-            let (tags, cover) = about(source, song);
-            write_tags(&file.0, &tags, cover.as_deref())?;
-            let by = tags.artist.map(|artist| format!("{artist} - "));
-            (by.unwrap_or_default() + &song.title, "m4a")
-        }
-        None => (stream.title, "mp4"),
-    };
-    if stop.load(Ordering::Relaxed) {
-        return Err(Failure::Stopped);
-    }
-    place(&file.0, folder, &name, ending).map_err(failed)?;
-    Ok(name)
+) -> Result<String, Unsaved> {
+    let found = Found::new(source, wanted, lines, stop)?;
+    let part = PartFile::new().map_err(|error| Unsaved::Other(error.to_string()))?;
+    found.save(source, part.path(), folder, stop, progress)?;
+    Ok(found.name())
 }
 
 impl SomeApp {
@@ -406,7 +261,7 @@ impl SomeApp {
     pub fn download(&mut self, items: &Items, saving: Saving, cx: &mut Context<Self>) {
         let wanted: Vec<_> = items
             .iter()
-            .filter_map(|media| Some((media, Wanted::of(media, saving)?)))
+            .filter_map(|media| Some((media, wanted(media, saving)?)))
             .collect();
         if wanted.is_empty() {
             return self.say(texts::download_live_unsupported(), cx);
@@ -450,10 +305,10 @@ impl SomeApp {
         cx.spawn(async move |app, cx| {
             let found = away(cx, {
                 let stop = stop.clone();
-                move || Ok(Choice::of(&stream(source.as_ref(), &wanted, &stop)?))
+                move || Ok(Choice::of(&wanted.stream(source.as_ref(), &stop)?))
             });
             let found = found.await.and_then(|choices| match choices[..] {
-                [] => Err(Failure::Other("nothing that can be saved".into())),
+                [] => Err(Unsaved::Other("nothing that can be saved".into())),
                 _ => Ok(choices),
             });
             let _ = app.update(cx, |app, cx| {
@@ -494,8 +349,8 @@ impl SomeApp {
         let Some(lines) = choice.map(|choice| choice.lines) else {
             return;
         };
-        let wanted = asking.items.iter();
-        let wanted = wanted.filter_map(|media| Some((media, Wanted::of(media, Saving::Video)?)));
+        let items = asking.items.iter();
+        let wanted = items.filter_map(|media| Some((media, wanted(media, Saving::Video)?)));
         self.start_downloads(wanted.collect(), lines, cx);
     }
 
@@ -555,10 +410,10 @@ impl SomeApp {
                 let stop = stop.clone();
                 move || {
                     if stop.load(Ordering::Relaxed) {
-                        return Err(Failure::Stopped);
+                        return Err(Unsaved::Stopped);
                     }
                     let folder = folder(saving);
-                    let folder = folder.ok_or_else(|| Failure::Other("no folder for it".into()))?;
+                    let folder = folder.ok_or_else(|| Unsaved::Other("no folder for it".into()))?;
                     let shown = std::cell::Cell::new(0);
                     let progress = |progress: f32| {
                         // Drawing every hundredth is enough.
@@ -597,7 +452,7 @@ impl SomeApp {
     fn finish_download(
         &mut self,
         title: &str,
-        result: Result<String, Failure>,
+        result: Result<String, Unsaved>,
         cx: &mut Context<Self>,
     ) {
         match result {
@@ -607,11 +462,11 @@ impl SomeApp {
                     self.look_through_device(cx);
                 }
             }
-            Err(Failure::Stopped) => {}
-            Err(Failure::Live) => self.say(texts::download_live_unsupported(), cx),
-            Err(Failure::NoSong) => self.say(texts::download_not_found(), cx),
-            Err(Failure::NoVideo) => self.say(texts::download_no_video(), cx),
-            Err(Failure::Other(reason)) => {
+            Err(Unsaved::Stopped) => {}
+            Err(Unsaved::Live) => self.say(texts::download_live_unsupported(), cx),
+            Err(Unsaved::NoSong) => self.say(texts::download_not_found(), cx),
+            Err(Unsaved::NoVideo) => self.say(texts::download_no_video(), cx),
+            Err(Unsaved::Other(reason)) => {
                 log::error!("couldn't download {title}: {reason}");
                 self.say(texts::download_failed(title), cx);
             }
@@ -639,7 +494,10 @@ mod tests {
     use super::*;
     use crate::{actions::Action, sample};
     use core::prelude::v1::test;
-    use some_core::read_tags;
+    use some_core::{
+        music::{Song, names},
+        read_tags,
+    };
     use std::sync::LazyLock;
 
     /// A folder of its own, which is gone with it.
@@ -667,7 +525,7 @@ mod tests {
         }
     }
 
-    fn save_in(folder: &Folder, wanted: &Wanted) -> Result<String, Failure> {
+    fn save_in(folder: &Folder, wanted: &Wanted) -> Result<String, Unsaved> {
         let source = sample::services().source;
         save(
             source.as_ref(),
@@ -721,9 +579,9 @@ mod tests {
     fn what_cant_be_saved_leaves_nothing() {
         let folder = Folder::new("nothing");
         let fails = |wanted| save_in(&folder, &wanted).unwrap_err();
-        assert_eq!(fails(Wanted::SoundOf("gone-1".into())), Failure::NoSong);
-        assert_eq!(fails(Wanted::VideoOf("song-1".into())), Failure::NoVideo);
-        assert_eq!(fails(Wanted::Video("stream-1".into())), Failure::Live);
+        assert_eq!(fails(Wanted::SoundOf("gone-1".into())), Unsaved::NoSong);
+        assert_eq!(fails(Wanted::VideoOf("song-1".into())), Unsaved::NoVideo);
+        assert_eq!(fails(Wanted::Video("stream-1".into())), Unsaved::Live);
         assert!(folder.files().is_empty());
 
         let part = PartFile::new().unwrap();

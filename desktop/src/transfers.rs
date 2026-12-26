@@ -2,7 +2,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    fs::{DirEntry, File},
+    fs::File,
     io, mem,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -12,7 +12,9 @@ use std::{
 use gpui_kit::*;
 use some_core::{
     Saving,
-    nearby::{Arriving, Device, End, Offer, Outgoing, Receiving, Sending, Stage, State, Transfer},
+    nearby::{
+        Arriving, Device, End, Local, Offer, Outgoing, Receiving, Sending, Stage, State, Transfer,
+    },
     place_file,
 };
 
@@ -100,13 +102,8 @@ impl Picked {
         if let What::Text(text) = &self.what {
             return Outgoing::text(text.to_string());
         }
-        let about = self.path().and_then(|path| path.metadata().ok());
-        Outgoing {
-            name: self.name.clone(),
-            size: about.as_ref().map_or(0, |about| about.len()),
-            modified: about.and_then(|about| about.modified().ok()),
-            text: None,
-        }
+        let path = self.path().unwrap_or(Path::new(""));
+        Outgoing::file(self.name.clone(), path)
     }
 
     /// What is in it. Nobody asks for that of a text.
@@ -258,38 +255,13 @@ pub fn status(transfer: &Transfer) -> (String, bool) {
 
 /// The files at `paths`, and all that are in the folders there.
 fn look_at(paths: &[PathBuf]) -> Vec<Picked> {
-    let mut found = Vec::new();
-    for path in paths {
-        if let Some(name) = path.file_name() {
-            look_into(path, name.to_string_lossy().into(), &mut found);
-        }
-    }
-    found
-}
-
-/// Puts the file at `path`, whose name is `name`, or those in the folder there into `found`.
-fn look_into(path: &Path, name: String, found: &mut Vec<Picked>) {
-    let Ok(about) = path.metadata() else {
-        return;
-    };
-    if !about.is_dir() {
-        return found.push(Picked {
-            name,
-            size: about.len(),
-            what: What::File(path.to_owned()),
-        });
-    }
-    let Ok(inside) = path.read_dir() else {
-        return;
-    };
-    // A link could lead back to where it is.
-    let is_link = |entry: &DirEntry| entry.file_type().is_ok_and(|it| it.is_symlink());
-    let mut inside: Vec<_> = inside.flatten().filter(|entry| !is_link(entry)).collect();
-    inside.sort_by_key(DirEntry::file_name);
-    for entry in inside {
-        let name = format!("{name}/{}", entry.file_name().to_string_lossy());
-        look_into(&entry.path(), name, found);
-    }
+    let found = paths.iter().flat_map(|path| Local::at(path));
+    let picked = found.map(|Local { name, path, size }| Picked {
+        name,
+        size,
+        what: What::File(path),
+    });
+    picked.collect()
 }
 
 impl Sent {
