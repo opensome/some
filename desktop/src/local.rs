@@ -26,10 +26,11 @@ use some_core::{
 
 use crate::{
     app::{Kept, Page, SomeApp, Tab},
+    computer::Shell,
     feeds::away,
     language::texts,
     media::{Items, Media, Own},
-    shell::{self, Shell},
+    shell,
 };
 
 /// What the files said is kept as this, so that they are only read again once they change.

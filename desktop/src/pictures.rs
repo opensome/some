@@ -23,9 +23,10 @@ use some_core::{FileCache, Http, read_cover};
 
 use crate::{
     app::SomeApp,
+    computer::Shell,
     local::{self, form},
     player::still,
-    shell::{Shell, thumbnail},
+    shell::thumbnail,
 };
 
 /// Curves become this many straight lines when a shape is cut out.

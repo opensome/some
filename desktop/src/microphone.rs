@@ -18,7 +18,7 @@ use windows::{
     core::{Error, Result},
 };
 
-use crate::shell::Shell;
+use crate::computer::Shell;
 
 /// How often what was recorded is taken over
 const PAUSE: Duration = Duration::from_millis(50);

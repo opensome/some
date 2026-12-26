@@ -5,6 +5,7 @@ mod app;
 mod bench;
 #[cfg(feature = "capture")]
 mod capture;
+mod computer;
 mod controls;
 mod deck;
 mod details;

@@ -23,10 +23,10 @@ use some_core::{
 };
 
 use crate::{
-    language,
+    computer, language,
     library::Keeper,
     media::{Items, Media},
-    microphone, shell, system, updates, words,
+    microphone, shell, updates, words,
 };
 
 /// What a list asks for.
@@ -191,7 +191,7 @@ impl Services {
             folder.map_or_else(Store::default, |folder| Store::new(folder.join("Some")))
         };
         let me = Me {
-            name: system::computer_name(),
+            name: computer::name(),
             model: "Windows".into(),
             kind: Kind::Computer,
         };
@@ -223,7 +223,7 @@ impl Services {
             cache,
             plays: true,
             folders: Some(shell::media_folders),
-            saved: Some(shell::save_folder),
+            saved: Some(computer::save_folder),
             nearby: None,
             sync: None,
             microphone: microphone::record,
@@ -302,7 +302,7 @@ struct Online {
 impl Online {
     fn new(cache: Store) -> Self {
         let http = Http::default();
-        let region = system::region();
+        let region = computer::region();
         Self {
             youtube: YouTube::new(http.clone(), &region),
             music: Music::new(http.clone(), &region),

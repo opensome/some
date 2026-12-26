@@ -20,12 +20,13 @@ use some_core::{
 
 use crate::{
     app::{Dialog, Page, Section, SomeApp, Tab},
+    computer,
     downloads::{PartFile, folder_of_parts},
     feeds::away,
     language::texts,
     local::{self, Form, form},
     media::Media,
-    shell, system, words,
+    system, words,
 };
 
 /// Something that was picked to be sent.
@@ -306,8 +307,8 @@ fn look_through(copied: Vec<ClipboardEntry>) -> Vec<Picked> {
 fn destination(name: &str) -> (Option<PathBuf>, Option<Section>) {
     let form = form(Path::new(name)).filter(|_| !name.contains('/'));
     match form {
-        Some(Form::Song) => (shell::save_folder(Saving::Sound), Some(Section::Music)),
-        Some(Form::Video) => (shell::save_folder(Saving::Video), Some(Section::Video)),
+        Some(Form::Song) => (computer::save_folder(Saving::Sound), Some(Section::Music)),
+        Some(Form::Video) => (computer::save_folder(Saving::Video), Some(Section::Video)),
         _ => (dirs::download_dir(), None),
     }
 }
