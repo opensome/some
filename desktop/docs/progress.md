@@ -81,6 +81,10 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
   details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
   page was only tried in tests.
+- Keyboard shortcuts for what plays, the pages, and the tools, which `?` lists. Tried in the app's window with a silent
+  video with two subtitles and silent songs, as a Turkish keyboard sends the keys: each new one, held down, after
+  a click, after Tab, while typing, with the list open, and in the small window. The keys were sent to the
+  window by a program, not pressed.
 - The command line, `some download` and `some send`. Tried in a real console: a video and its sound, a link that
   leads nowhere, sending files, a folder, and `*.txt` to made-up devices on this computer that accept, decline,
   stop, fail, or vanish, picking one of three, nobody being there, and Ctrl+C at every step. The installer's part

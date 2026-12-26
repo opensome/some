@@ -8,6 +8,7 @@ use crate::{
     app::{Section, SomeApp},
     bench::{Grip, Job, Made, Making, Tool},
     dimens::*,
+    keys::keyed,
     local,
     media::{Media, artists},
     ui::*,
@@ -402,11 +403,11 @@ fn timeline_card(app: &SomeApp, ui: &Ui, job: &Job, width: f32) -> Div {
         .button_size(ButtonSize::Medium)
         .width(IconButtonWidth::Wide)
         .on_click(ui.act(|app, _, cx| app.toggle_preview(cx)));
-    let play = tip(play, "play-preview", label);
+    let play = tip(play, "play-preview", keyed(label, "Space"));
     let here = |grip: Grip| {
-        let (id, symbol, label) = match grip {
-            Grip::Start => ("start-here", "line_start", texts::media_start_here()),
-            _ => ("end-here", "line_end", texts::media_end_here()),
+        let (id, symbol, label, key) = match grip {
+            Grip::Start => ("start-here", "line_start", texts::media_start_here(), "I"),
+            _ => ("end-here", "line_end", texts::media_end_here(), "O"),
         };
         let act = ui.act(move |app, _, _| app.cut_here(grip));
         let is_off = job.making.is_some();
@@ -421,7 +422,7 @@ fn timeline_card(app: &SomeApp, ui: &Ui, job: &Job, width: f32) -> Div {
         let button = big_icon_button(id, icon(symbol), label)
             .disabled(is_off)
             .on_click(act);
-        tip(button, id, label).into_any_element()
+        tip(button, id, keyed(label, key)).into_any_element()
     };
     let cuts = job.tool == Tool::Cut;
     let buttons = row()

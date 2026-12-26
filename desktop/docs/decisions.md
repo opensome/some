@@ -173,6 +173,25 @@ the end of its section.
 
 ## Keyboard
 
+- **The keys are those people know from elsewhere**: Space, C, F, and I as on YouTube, and Ctrl+Right for the
+  next song, which guides to Spotify and iTunes on Windows give, though Spotify's own list doesn't. Left and Right go by 10 seconds in music as in a video, like the buttons. F11
+  is Windows' own key for the full screen, and Ctrl with a number opens a tab as in browsers.
+- **Ctrl+B shows and hides the navigation's names**, as it does the side bar of VS Code. It makes text bold
+  elsewhere, of which there is none here.
+- **No key changes the theme.** No app was found with one that people would know, and Ctrl+D, which was thought
+  of, is Windows' key for deleting and browsers' for bookmarks. The theme is in Settings.
+- **`?` lists them all**, as on YouTube, and so does Settings, since a key alone is never the only way to
+  something. The tooltip of a button names its key too. `src/keys.rs` has the list, and what the keys do
+  is in `SomeApp::press_key`: a change goes into both.
+- **There is no setting for them, and no key for the volume**, as the app has no volume of its own.
+- **C shows the subtitles that showed last**, or those in the app's language, or else the first.
+- **Ctrl+2 leads to the search field on a wide window**, which has no tab for it. The numbers stay the same at
+  every size of the window that way.
+- **Single keys do nothing while something is typed or asked.** Those with Ctrl leave a text what it uses them
+  for, such as Ctrl+Right for the next word. AltGr isn't Ctrl, though Windows says so: it types.
+- **The I of a Turkish keyboard is two keys**, and both work. The one with the dot doesn't arrive as an "i".
+- **A key that is held down counts once**, so that the window doesn't flicker between small and large, other than
+  the arrows, which go on.
 - **What is clicked doesn't keep the keyboard.** GPUI leaves the focus on it, so after a click on a song Space
   started that song over instead of pausing it, and no single key did anything until a click on nothing.
   Now the keys go back to the app once the button is let go of. What Tab leads to keeps them, as do a

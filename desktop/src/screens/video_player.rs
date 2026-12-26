@@ -14,6 +14,7 @@ use crate::{
     app::{Panel, Player, SomeApp},
     dimens::*,
     film::{Phase, Place, SPEEDS, STEP},
+    keys::keyed,
     media::{self, By, Media},
     pictures::{Form, picture},
     player::{Track, TrackKind},
@@ -36,15 +37,23 @@ fn picture_button(
     id: &'static str,
     symbol: &'static str,
     label: &'static str,
+    keys: Option<&'static str>,
     act: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
 ) -> MaterialTooltip {
-    pressed_on_picture(id, symbol, label, ui.act(move |app, _, cx| act(app, cx)))
+    pressed_on_picture(
+        id,
+        symbol,
+        label,
+        keys,
+        ui.act(move |app, _, cx| act(app, cx)),
+    )
 }
 
 fn pressed_on_picture(
     id: &'static str,
     symbol: &'static str,
     label: &'static str,
+    keys: Option<&'static str>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> MaterialTooltip {
     let button = actions()
@@ -56,7 +65,10 @@ fn pressed_on_picture(
         .hover(|button| button.bg(white().opacity(0.1)))
         .child(icon(symbol).size(rem(24.)).color(white()))
         .child(tap(id, label, all(24.), on_click));
-    tip(button, id, label)
+    match keys {
+        Some(keys) => tip(button, id, keyed(label, keys)),
+        None => tip(button, id, label),
+    }
 }
 
 /// Shrinks the window to the video.
@@ -65,6 +77,7 @@ fn shrink_button(ui: &Ui) -> MaterialTooltip {
         "shrink",
         "picture_in_picture_alt",
         texts::player_shrink(),
+        Some("I"),
         ui.act(|app, window, cx| app.shrink(window, cx)),
     )
 }
@@ -76,7 +89,7 @@ fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> MaterialTo
         .button_size(ButtonSize::Large)
         .width(IconButtonWidth::Wide)
         .on_click(ui.act(|app, _, cx| app.toggle_play(cx)));
-    tip(play, "play-video", label)
+    tip(play, "play-video", keyed(label, "Space"))
 }
 
 /// The video itself in corners of `corner` dp, or `poster` until it is there.
@@ -279,7 +292,11 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
             .variant(IconButtonVariant::Tonal)
             .button_size(ButtonSize::Medium)
             .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)));
-        tip(button, id, label)
+        tip(
+            button,
+            id,
+            keyed(label, if seconds < 0. { "←" } else { "→" }),
+        )
     };
     let top = row()
         .absolute()
@@ -293,6 +310,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
             "close-video",
             "arrow_back",
             texts::back(),
+            Some("Esc"),
             |app, _| app.close_player(),
         ))
         .child(
@@ -306,6 +324,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
             "video-options",
             "more_vert",
             texts::options(),
+            None,
             |app, _| app.panel = Some(Panel::Options),
         ));
     let notice = notice(app, ui);
@@ -824,8 +843,9 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
     let button = |id: &'static str,
                   symbol: &'static str,
                   label: &'static str,
+                  keys: Option<&'static str>,
                   act: fn(&mut SomeApp, &mut Context<SomeApp>)| {
-        picture_button(ui, id, symbol, label, act).placement(gpui_base::Placement::Top)
+        picture_button(ui, id, symbol, label, keys, act).placement(gpui_base::Placement::Top)
     };
     let (symbol, label) = play_symbol(app);
     let full = app.full;
@@ -838,19 +858,25 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
     let foot = row()
         .w_full()
         .gap(rem(4.))
-        .child(button("play-video", symbol, label, |app, cx| {
-            app.toggle_play(cx)
-        }))
+        .child(button(
+            "play-video",
+            symbol,
+            label,
+            Some("Space"),
+            |app, cx| app.toggle_play(cx),
+        ))
         .child(button(
             "replay",
             "replay_10",
             texts::player_seek_back(),
+            Some("←"),
             |app, cx| app.step(-STEP, cx),
         ))
         .child(button(
             "forward",
             "forward_10",
             texts::player_seek_forward(),
+            Some("→"),
             |app, cx| app.step(STEP, cx),
         ))
         .map(|foot| {
@@ -867,6 +893,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             "video-options",
             "settings",
             texts::options(),
+            None,
             |app, _| app.panel = Some(Panel::Options),
         ))
         .child(shrink_button(ui).placement(gpui_base::Placement::Top))
@@ -875,6 +902,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
                 "full-window",
                 "fullscreen_exit",
                 texts::player_exit_full_screen(),
+                Some("F"),
                 |app, _| app.full = false,
             )
         } else {
@@ -882,6 +910,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
                 "full-window",
                 "fullscreen",
                 texts::player_full_screen(),
+                Some("F"),
                 |app, _| app.full = true,
             )
         });
@@ -944,6 +973,7 @@ pub fn full(app: &SomeApp, ui: &Ui) -> Div {
             "leave-full",
             "arrow_back",
             texts::back(),
+            Some("Esc"),
             |app, _| app.full = false,
         ))
         .child(
@@ -1428,6 +1458,7 @@ pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
                     "close-short",
                     "arrow_back",
                     texts::back(),
+                    Some("Esc"),
                     |app, _| app.close_player(),
                 ))
                 .child(picture_button(
@@ -1435,6 +1466,7 @@ pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
                     "short-options",
                     "more_vert",
                     texts::options(),
+                    None,
                     |app, _| app.panel = Some(Panel::Options),
                 )),
         )

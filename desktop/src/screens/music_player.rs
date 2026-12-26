@@ -10,6 +10,7 @@ use crate::{
     app::{Page, Player, SomeApp},
     dimens::*,
     film::STEP,
+    keys::keyed,
     media::{Kind, Media, artists},
     queue::Repeat,
     ui::*,
@@ -204,7 +205,7 @@ pub fn shrink_button(ui: &Ui) -> Div {
         .on_click(ui.act(|app, window, cx| app.shrink(window, cx)));
     div()
         .debug_selector(|| "shrink".into())
-        .child(tip(shrink, "shrink", label))
+        .child(tip(shrink, "shrink", keyed(label, "I")))
 }
 
 /// The room of the queue's handle at the bottom of the player.
@@ -243,11 +244,14 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
             ui.act(|app, _, _| app.toggle_player()),
         ));
     let tipped = |id: &'static str, label: &'static str, button: IconButton| tip(button, id, label);
+    let keyed = |id: &'static str, label: &str, keys, button: IconButton| {
+        tip(button, id, keyed(label, keys))
+    };
     // A video goes back and forward by a little, as in its player.
     let step = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
         let button = IconButton::new(id, icon(symbol), label)
             .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)));
-        tipped(id, label, button)
+        keyed(id, label, if seconds < 0. { "←" } else { "→" }, button)
     };
     let (before, after) = if video {
         (
@@ -256,8 +260,13 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         )
     } else {
         (
-            tipped("previous", texts::previous(), skip_button(app, ui, false)),
-            tipped("next", texts::next(), skip_button(app, ui, true)),
+            keyed(
+                "previous",
+                texts::previous(),
+                "Ctrl+←",
+                skip_button(app, ui, false),
+            ),
+            keyed("next", texts::next(), "Ctrl+→", skip_button(app, ui, true)),
         )
     };
     let (symbol, label) = play_symbol(app);
@@ -267,7 +276,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .on_click(ui.act(|app, _, cx| app.toggle_play(cx)));
     let play = div()
         .debug_selector(|| "mini-play".into())
-        .child(tipped("play", label, play));
+        .child(keyed("play", label, "Space", play));
     let controls = row()
         .flex_shrink_0()
         .gap(rem(4.))
@@ -787,9 +796,9 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
                 ButtonSize::Medium
             });
         if next {
-            tip(button, "next", texts::next())
+            tip(button, "next", keyed(texts::next(), "Ctrl+→"))
         } else {
-            tip(button, "previous", texts::previous())
+            tip(button, "previous", keyed(texts::previous(), "Ctrl+←"))
         }
     };
     let (symbol, label) = play_symbol(app);
@@ -813,7 +822,7 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
             row()
                 .gap(rem(ITEM_GAP))
                 .child(skip(false))
-                .child(tip(play, "play", label))
+                .child(tip(play, "play", keyed(label, "Space")))
                 .child(skip(true)),
         )
         .child(tip(repeat_button(app, ui), "repeat", repeat_way(app).1))

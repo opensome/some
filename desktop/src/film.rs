@@ -19,7 +19,8 @@ use some_core::{
 use crate::{
     app::{Player as Open, SomeApp},
     feeds::away,
-    language::texts,
+    icu,
+    language::{self, texts},
     media::{self, Items},
     player::{Media, Player, State, Status, Track, TrackKind},
 };
@@ -119,6 +120,8 @@ pub struct Film {
     pub sound: usize,
     /// Which of the subtitles show, if any do
     pub subtitles: Option<usize>,
+    /// Which showed before they were turned off with a key
+    hidden: Option<usize>,
     /// Their text
     text: Option<String>,
     pub speed: f32,
@@ -181,6 +184,7 @@ impl Film {
             playing_quality: 0,
             sound: 0,
             subtitles: None,
+            hidden: None,
             text: None,
             speed: 1.,
             repeats: false,
@@ -1121,6 +1125,45 @@ impl SomeApp {
         let track = picked.and_then(|index| self.film.inside(kind).nth(index));
         if let Some(player) = &self.film.player {
             player.pick(kind, track.map(|track| track.id));
+        }
+    }
+
+    /// Hides the subtitles, or shows those that showed before, those in the app's language, or else
+    /// the first.
+    pub fn toggle_subtitles(&mut self, cx: &mut Context<Self>) {
+        let film = &self.film;
+        let is_file = film.video.file.is_some();
+        let (shown, languages) = match film.tracks() {
+            Some(tracks) => {
+                let languages = tracks.subtitles.iter().map(|track| Some(&*track.language));
+                (film.subtitles, languages.collect::<Vec<_>>())
+            }
+            None => {
+                let inside = || film.inside(TrackKind::Sub);
+                let languages = inside().map(|track| track.language.as_deref());
+                (inside().position(|track| track.picked), languages.collect())
+            }
+        };
+        let name = |code: &str| icu::language_name(code, false);
+        let spoken = name(language::code());
+        let picked = match shown {
+            Some(_) => None,
+            None => film
+                .hidden
+                .or_else(|| {
+                    let is_spoken = |code: &Option<&str>| code.and_then(name) == spoken;
+                    languages.iter().position(is_spoken)
+                })
+                .or((!languages.is_empty()).then_some(0)),
+        };
+        if shown.is_none() && picked.is_none() {
+            return;
+        }
+        self.film.hidden = shown;
+        if is_file {
+            self.pick_inside(TrackKind::Sub, picked);
+        } else {
+            self.pick_subtitles(picked, cx);
         }
     }
 

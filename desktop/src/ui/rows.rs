@@ -228,7 +228,8 @@ impl Row {
     }
 }
 
-fn rounded(element: Div, corners: Corners<Pixels>) -> Div {
+/// `element` with `corners`.
+pub fn rounded(element: Div, corners: Corners<Pixels>) -> Div {
     element
         .rounded_tl(corners.top_left)
         .rounded_tr(corners.top_right)

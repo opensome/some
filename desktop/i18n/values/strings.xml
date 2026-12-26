@@ -89,6 +89,32 @@
     <!-- Gives the small window its size back -->
     <string name="player_grow">Back to full size</string>
 
+    <!-- The list of what the keys do -->
+    <string name="shortcuts">Keyboard shortcuts</string>
+    <!-- The bar on the keyboard, as its key is called -->
+    <string name="shortcuts_space">Space</string>
+    <!-- What works for all that plays -->
+    <string name="shortcuts_playing">Playback</string>
+    <string name="shortcuts_play">Play or pause</string>
+    <string name="shortcuts_previous_song">Previous song</string>
+    <string name="shortcuts_next_song">Next song</string>
+    <string name="shortcuts_previous_short">Previous Short</string>
+    <string name="shortcuts_next_short">Next Short</string>
+    <!-- What works for the app itself -->
+    <string name="shortcuts_app">App</string>
+    <string name="shortcuts_tabs">Open a tab</string>
+    <!-- Shows or hides the names beside the navigation's icons -->
+    <string name="shortcuts_navigation">Expand or collapse navigation</string>
+    <string name="shortcuts_choose_file">Choose a file</string>
+    <!-- Puts what was copied among what is sent to another device -->
+    <string name="shortcuts_paste">Paste files or text to send</string>
+    <string name="shortcuts_save">Save the new file</string>
+    <string name="shortcuts_second_back">Back 1 second</string>
+    <string name="shortcuts_second_forward">Forward 1 second</string>
+    <!-- The start of the part that is cut out of a song or a video -->
+    <string name="shortcuts_to_start">Go to the start of the part</string>
+    <string name="shortcuts_to_end">Go to the end of the part</string>
+
     <!-- Settings -->
     <string name="settings_video_quality_summary">Auto adapts to your connection</string>
     <string name="about_report_message">This opens a new report on GitHub. The log file isn\'t sent by itself: add it to the report if it helps.</string>

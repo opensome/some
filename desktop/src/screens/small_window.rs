@@ -15,6 +15,7 @@ use super::{
 use crate::{
     app::SomeApp,
     film::{Phase, STEP},
+    keys::keyed,
     language::texts,
     theme,
     ui::*,
@@ -37,7 +38,7 @@ fn small(id: &'static str, symbol: &'static str, label: &'static str) -> IconBut
 fn grow_button(ui: &Ui) -> Div {
     let label = texts::player_grow();
     let grow = small("grow", "open_in_full", label).on_click(ui.act(|app, _, cx| app.grow(cx)));
-    button(grow, "grow", format!("{label} (Esc)"))
+    button(grow, "grow", keyed(label, "Esc"))
 }
 
 fn close_button(ui: &Ui) -> Div {
@@ -51,9 +52,9 @@ fn close_button(ui: &Ui) -> Div {
 fn song_buttons(app: &SomeApp, ui: &Ui, playing: Playing) -> Div {
     let skip = |next: bool| {
         let (id, label) = if next {
-            ("next", texts::next())
+            ("next", keyed(texts::next(), "Ctrl+→"))
         } else {
-            ("previous", texts::previous())
+            ("previous", keyed(texts::previous(), "Ctrl+←"))
         };
         let skip = skip_button(app, ui, next)
             .button_size(ButtonSize::ExtraSmall)
@@ -100,7 +101,7 @@ fn video_buttons(app: &SomeApp, ui: &Ui, playing: Playing) -> Div {
         let step = IconButton::new(id, icon(symbol), label)
             .tone(ButtonTone::Neutral)
             .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)));
-        button(step, id, label)
+        button(step, id, keyed(label, if seconds < 0. { "←" } else { "→" }))
     };
     let (symbol, label) = play_symbol(app);
     let play = IconButton::new("play-video", filled(symbol), label)
@@ -125,7 +126,7 @@ fn video_buttons(app: &SomeApp, ui: &Ui, playing: Playing) -> Div {
                 -STEP,
             ))
         })
-        .child(button(play, "play-video", label))
+        .child(button(play, "play-video", keyed(label, "Space")))
         .when(!live, |middle| {
             middle.child(step(
                 "forward",

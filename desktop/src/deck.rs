@@ -564,6 +564,11 @@ impl SomeApp {
         }
     }
 
+    /// Goes back or forward in the song by `seconds`.
+    pub fn step_song(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        self.seek_song(self.deck.status.position + seconds, cx);
+    }
+
     /// Goes to `second` of the song.
     pub fn seek_song(&mut self, second: f64, cx: &mut Context<Self>) {
         let deck = &mut self.deck;

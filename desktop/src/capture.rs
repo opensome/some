@@ -445,6 +445,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "update" => app.hear(Ok(Some(sample::an_update())), false, cx),
         "no-update" => app.hear(Ok(None), true, cx),
         "report" => app.ask(Dialog::Report),
+        "shortcuts" => app.ask(Dialog::Shortcuts),
         "play-preview" => app.toggle_preview(cx),
         "make" => app.make(cx),
         "stop-making" => app.stop_making(),

@@ -31,6 +31,7 @@ use crate::{
     downloads::{Asking, Downloads},
     feeds::{Feeds, away},
     film::{self, Film},
+    keys::{self, keyed},
     library::{Library, positions},
     local::Device,
     media::{Items, Media},
@@ -259,6 +260,8 @@ pub enum Dialog {
     },
     /// Says how a problem with the app is reported
     Report,
+    /// Lists what the keys do
+    Shortcuts,
     /// Asks whether a paired device is to be forgotten
     Unpair,
 }
@@ -1036,15 +1039,34 @@ impl SomeApp {
         }
     }
 
-    /// The keys that work wherever the focus is, but not while something is typed.
-    fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+    /// The keys that work wherever the focus is, but not while something is typed. Those with Ctrl
+    /// do, unless a text has a use for them. `keys.rs` lists them for the user.
+    fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let stroke = &event.keystroke;
         let held = stroke.modifiers;
+        // The right Alt of many keyboards arrives with Ctrl, and types.
+        let ctrl = held.secondary(cx) && !held.alt;
         let small = self.small.is_some();
-        if small && !matches!(stroke.key.as_str(), "escape" | "space" | "left" | "right") {
+        if small
+            && !matches!(
+                stroke.key.as_str(),
+                "escape" | "space" | "left" | "right" | "c" | "i" | keys::DOTTED_I
+            )
+        {
             // The rest is about pages, which it has none of.
             return;
         }
-        let video = (self.player_open || small) && self.player == Some(Player::Video);
+        let goes_on = matches!(
+            stroke.key.as_str(),
+            "left" | "right" | "up" | "down" | "pageup" | "pagedown"
+        );
+        if event.is_held && (held.modified() || !goes_on) {
+            // Once is meant, however long it is held down.
+            return;
+        }
+        let video = self.player == Some(Player::Video);
+        let watched = video && (self.player_open || small);
+        let music = self.player == Some(Player::Music);
         let shorts = self.player_open && self.player == Some(Player::Shorts);
         let asked = self.dialog.is_some() || self.is_addressed();
         match stroke.key.as_str() {
@@ -1062,12 +1084,31 @@ impl SomeApp {
                     selection.pick_all();
                 }
             }
+            "right" if ctrl && music => self.skip(true, cx),
+            "left" if ctrl && music => self.skip(false, cx),
+            "b" if ctrl && !asked && self.can_toggle_rail() => self.toggle_rail(),
+            "1" | "2" | "3" | "4" | "5" if ctrl && !asked => {
+                let place = usize::from(stroke.key.as_bytes()[0] - b'1');
+                let (tab, ..) = Tab::ALL[place];
+                if self.searching {
+                    self.close_search(window, cx);
+                }
+                if tab == Tab::Search && self.is_wide() && self.query.is_none() {
+                    // A wide window has a field for it rather than a tab.
+                    self.close_player();
+                    self.focus_search(window, cx);
+                } else {
+                    self.press_tab(tab, window, cx);
+                }
+            }
+            "f11" if watched && !small && !asked && self.is_wide() => self.full = !self.full,
             _ if held.modified() || asked || self.open_menu.is_some() || types(window) => return,
             // It presses what the keyboard has gone to.
             "space" if !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
+            "?" => self.ask(Dialog::Shortcuts),
             "space" if self.cuts() => self.toggle_preview(cx),
-            "i" if self.cuts() => self.cut_here(Grip::Start),
+            "i" | keys::DOTTED_I if self.cuts() => self.cut_here(Grip::Start),
             "o" if self.cuts() => self.cut_here(Grip::End),
             "left" if self.cuts() => self.step_preview(-1.),
             "right" if self.cuts() => self.step_preview(1.),
@@ -1078,7 +1119,12 @@ impl SomeApp {
             "up" | "pageup" if shorts => self.turn_short(-1, cx),
             "left" if video => self.step(-film::STEP, cx),
             "right" if video => self.step(film::STEP, cx),
-            "f" if video && self.is_wide() => self.full = !self.full,
+            "left" if music => self.step_song(-film::STEP, cx),
+            "right" if music => self.step_song(film::STEP, cx),
+            "f" if watched && self.is_wide() => self.full = !self.full,
+            "c" if watched => self.toggle_subtitles(cx),
+            "i" | keys::DOTTED_I if small => self.grow(cx),
+            "i" | keys::DOTTED_I => self.shrink(window, cx),
             _ => return,
         }
         cx.stop_propagation();
@@ -1259,6 +1305,11 @@ impl SomeApp {
         }
     }
 
+    /// Whether there is a rail, with room to show its labels.
+    fn can_toggle_rail(&self) -> bool {
+        self.is_wide() && !self.full && self.fits_open_rail(self.width)
+    }
+
     fn toggle_rail(&mut self) {
         if self.has_open_rail(self.width) {
             self.rail_closed = !self.rail_closed;
@@ -1403,7 +1454,9 @@ impl SomeApp {
         };
         let menu = IconButton::new("menu", icon(symbol), label)
             .on_click(ui.act(|app, _, _| app.toggle_rail()));
-        let menu = self.fits_open_rail(width).then(|| tip(menu, "menu", label));
+        let menu = self
+            .fits_open_rail(width)
+            .then(|| tip(menu, "menu", keyed(label, "Ctrl+B")));
         let back = IconButton::new("back", icon("arrow_back"), texts::back())
             .disabled(!self.can_go_back())
             .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
@@ -1419,7 +1472,7 @@ impl SomeApp {
                     .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
             })
             .children(menu.map(|menu| title_bar_control(div()).child(menu)))
-            .child(title_bar_control(div()).child(tip(back, "back", texts::back())))
+            .child(title_bar_control(div()).child(tip(back, "back", keyed(texts::back(), "Esc"))))
             .child(title_bar_control(div()).child(self.refresh_button(ui)));
         let field = (width * 0.4).clamp(200., 520.);
         row()
@@ -1437,7 +1490,7 @@ impl SomeApp {
             .disabled(!self.can_refresh())
             .on_click(ui.act(|app, _, cx| app.refresh(cx)));
         let button = div().debug_selector(|| "refresh".into()).child(button);
-        tip(button, "refresh", format!("{} (F5)", texts::refresh()))
+        tip(button, "refresh", keyed(texts::refresh(), "F5"))
     }
 
     /// What holds all that the window shows, and hears the keys and the mouse's back button.
@@ -1470,7 +1523,7 @@ impl SomeApp {
             .overflow_hidden()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
-                app.press_key(&event.keystroke, window, cx);
+                app.press_key(event, window, cx);
             }))
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
@@ -2890,6 +2943,107 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn keys_go_through_the_songs(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let place = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.deck.time());
+        let song = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| app.playing_song().map(str::to_owned))
+        };
+        let first = song(cx);
+        cx.simulate_keystrokes("right right left");
+        assert_eq!(place(cx), film::STEP);
+        cx.simulate_keystrokes("ctrl-right");
+        assert_ne!(song(cx), first);
+        cx.simulate_keystrokes("ctrl-left");
+        assert_eq!(song(cx), first);
+        // In a text they are the text's own.
+        cx.simulate_keystrokes("ctrl-f");
+        cx.simulate_input("two words");
+        cx.simulate_keystrokes("ctrl-left ctrl-right left i c ?");
+        assert_eq!((song(cx), place(cx)), (first, 0.));
+        app.read_with(cx, |app, cx| {
+            assert_eq!(app.search.read(cx).value().as_ref(), "two wordic?s");
+            assert!(app.small.is_none() && app.dialog.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn keys_open_the_tabs_and_the_rail(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        for (place, (tab, ..)) in Tab::ALL.into_iter().enumerate().rev() {
+            // Also out of the search.
+            cx.simulate_keystrokes(&format!("ctrl-f ctrl-{}", place + 1));
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                // There is no tab for the search on a wide window, but a field.
+                let searches = tab == Tab::Search;
+                assert_eq!((app.tab == tab, app.searching), (!searches, searches));
+            });
+        }
+        let is_open =
+            |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.rail_open(app.width));
+        let was_open = is_open(cx);
+        cx.simulate_keystrokes("ctrl-b");
+        assert_ne!(is_open(cx), was_open);
+        // What is asked comes first, and what types something types it.
+        cx.simulate_keystrokes("?");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-b ctrl-3 ctrl-alt-3");
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.dialog, Some(Dialog::Shortcuts));
+            assert!(app.tab == Tab::Home);
+        });
+        assert_ne!(is_open(cx), was_open);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-alt-3");
+        app.read_with(cx, |app, _| {
+            assert!(app.dialog.is_none() && app.tab == Tab::Home)
+        });
+    }
+
+    #[gpui_kit::test]
+    fn keys_change_how_a_video_shows(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let subtitles = |cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.film.subtitles)
+        };
+        cx.simulate_keystrokes("c");
+        assert_eq!(subtitles(cx), Some(0), "those in the app's language");
+        cx.simulate_keystrokes("c");
+        assert_eq!(subtitles(cx), None);
+        app.update(cx, |app, cx| app.pick_subtitles(Some(1), cx));
+        cx.simulate_keystrokes("c c");
+        assert_eq!(subtitles(cx), Some(1), "those that showed before");
+        for keys in ["f11", "f"] {
+            cx.simulate_keystrokes(keys);
+            assert!(app.read_with(cx, |app, _| app.full));
+            cx.simulate_keystrokes("f11");
+            assert!(!app.read_with(cx, |app, _| app.full));
+        }
+        for keys in ["i", keys::DOTTED_I] {
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+            assert!(app.read_with(cx, |app, _| app.small.is_some()));
+            cx.simulate_keystrokes("c f i");
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                assert!(app.small.is_none() && !app.full && app.player_open);
+            });
+        }
+    }
+
+    #[gpui_kit::test]
     fn what_was_clicked_leaves_the_keys_alone(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
@@ -2897,13 +3051,35 @@ mod tests {
         let playing = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.playing);
         click(cx, "mini-play");
         assert!(!playing(cx));
-        cx.simulate_keystrokes("space");
+        cx.simulate_keystrokes("space right");
         assert!(playing(cx), "it plays once more, and isn't pressed too");
-        // What the keyboard goes to is pressed.
+        assert_eq!(app.read_with(cx, |app, _| app.deck.time()), film::STEP);
+        // What the keyboard goes to is pressed, and the other keys still work there.
         cx.update(|window, cx| window.focus_next(cx));
         assert!(!cx.update(|window, cx| app.read(cx).focus.is_focused(window)));
-        cx.simulate_keystrokes("space");
+        cx.simulate_keystrokes("space right");
         assert!(playing(cx));
+        assert_eq!(app.read_with(cx, |app, _| app.deck.time()), 2. * film::STEP);
+    }
+
+    #[gpui_kit::test]
+    fn a_key_held_down_counts_once(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let hold = |keys: &'static str, cx: &mut VisualTestContext| {
+            for is_held in [false, true, true] {
+                cx.simulate_event(KeyDownEvent {
+                    keystroke: Keystroke::parse(keys).unwrap(),
+                    is_held,
+                    prefer_character_input: false,
+                });
+            }
+        };
+        hold("space", cx);
+        assert!(!app.read_with(cx, |app, _| app.playing));
+        hold("right", cx);
+        assert_eq!(app.read_with(cx, |app, _| app.deck.time()), 3. * film::STEP);
     }
 
     #[gpui_kit::test]

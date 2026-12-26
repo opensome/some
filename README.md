@@ -43,6 +43,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
+- **Keyboard shortcuts (Windows):** for playback, tabs and tools. Press <kbd>?</kbd> to see them all.
 - **Command line (Windows):** `some download <link>` and `some send <file>` in a terminal, without opening the app.
 - **Privacy:** no account, no sign-in, no ads. Search history and downloads stay on your device, and your library goes only to the devices you pair with it.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
