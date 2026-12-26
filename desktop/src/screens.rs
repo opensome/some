@@ -12,6 +12,7 @@ pub mod library;
 pub mod music_player;
 pub mod search;
 pub mod settings;
+pub mod small_window;
 pub mod subscriptions;
 pub mod sync;
 pub mod tools;

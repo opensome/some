@@ -12,6 +12,7 @@ mod dimens;
 mod downloads;
 mod feeds;
 mod film;
+mod frame;
 mod gather;
 #[cfg(not(feature = "capture"))]
 mod handed;
@@ -32,6 +33,7 @@ mod sample;
 mod screens;
 mod settings;
 mod shell;
+mod small;
 mod source;
 mod subscriptions;
 mod sync;

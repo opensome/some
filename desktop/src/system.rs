@@ -48,15 +48,23 @@ pub fn show_pointer(shown: bool) {
     unsafe { ShowCursor(shown) };
 }
 
+/// What Windows knows `window` by. There is nothing in tests.
+pub fn handle(window: &Window) -> Option<HWND> {
+    let handle = HasWindowHandle::window_handle(window).map(|handle| handle.as_raw());
+    match handle {
+        Ok(RawWindowHandle::Win32(handle)) => Some(HWND(handle.hwnd.get() as _)),
+        _ => None,
+    }
+}
+
 /// Has the button of `window` in the taskbar flash until the user comes to it.
 pub fn call_attention(window: &Window) {
-    let handle = HasWindowHandle::window_handle(window).map(|handle| handle.as_raw());
-    let Ok(RawWindowHandle::Win32(handle)) = handle else {
+    let Some(hwnd) = handle(window) else {
         return;
     };
     let flash = FLASHWINFO {
         cbSize: size_of::<FLASHWINFO>() as u32,
-        hwnd: HWND(handle.hwnd.get() as _),
+        hwnd,
         dwFlags: FLASHW_TRAY | FLASHW_TIMERNOFG,
         uCount: u32::MAX,
         dwTimeout: 0,

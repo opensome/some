@@ -149,6 +149,21 @@ the end of its section.
   Arabic or Hebrew put every text at the right while icons and pages stayed. `main.rs` holds it until the pages
   can be mirrored too.
 
+## Small window
+
+- **It is the app's own window, shrunk to what plays**, over all other windows and with nothing else in it.
+  A second one would need its own copy of what is drawn, and a video would have to move over to it. It
+  comes back as it was before, also maximized.
+- **Windows is asked for what GPUI doesn't have**, without a change to our fork: `frame.rs` hears Windows'
+  questions about the size before GPUI does. So the window keeps its shape and its limits, stays on top, and
+  isn't maximized when it is dragged to an edge.
+- **Its size changes between two tasks, together with what it shows.** Windows asks the window back at once,
+  which GPUI can't answer while it does something else.
+- **Only the picture grows with it.** Its buttons keep their size and show while the pointer is over it, or
+  while the keyboard is used in it. Whatever isn't a button drags it.
+- **It grows back when another device asks for something**, as it has no room for the question, and when a
+  Short is opened, which has no small window.
+
 ## Files on the computer
 
 - **They are looked for in the folders of Windows' Music and Videos libraries, in the user's own Music

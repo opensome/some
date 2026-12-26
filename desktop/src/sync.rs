@@ -76,8 +76,10 @@ impl SomeApp {
         cx.notify();
     }
 
-    /// Flashes the taskbar's button while another window is in front.
-    pub fn call_attention(&self, cx: &mut Context<Self>) {
+    /// Flashes the taskbar's button while another window is in front. The small window has no room for
+    /// what is asked, so it grows back.
+    pub fn call_attention(&mut self, cx: &mut Context<Self>) {
+        self.grow(cx);
         let window = self.window;
         cx.defer(move |cx| {
             let _ = window.update(cx, |_, window, _| {
