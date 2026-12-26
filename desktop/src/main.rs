@@ -18,6 +18,7 @@ mod handed;
 mod icu;
 mod language;
 mod library;
+mod links;
 mod local;
 mod logging;
 mod media;

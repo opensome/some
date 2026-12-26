@@ -10,6 +10,7 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   HLS lists, storyboards, a cache of files, and the store of what the user keeps.
 - YouTube search in the app: results of every kind and by filter, more on scrolling, suggestions, past
   searches, failure and retry. Tried with real answers at both window sizes and without a network.
+- Links to videos and songs play when they are pasted into the search. Tried with a real one of each.
 - YouTube playback: quality and Auto, speed, dubs, subtitles, chapters, live streams, Shorts, frames
   over the seek bar, holding down for 2x, playing on from where a video was left, and recovering from a
   lost connection. Tried with real videos at their start, middle, and end, on a slow connection, and

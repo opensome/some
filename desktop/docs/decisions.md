@@ -91,6 +91,8 @@ the end of its section.
   songs. Shuffled from its start it is loaded whole first, or only its beginning would be shuffled.
 - **On an artist's page a music video plays as a song**, with its radio, as on the phone. In a search it
   opens as a video, as there too.
+- **A link that is pasted where one searches plays at once**, without Enter: one of YouTube Music as a song,
+  any other as a video. Only links to what plays count, as on the phone. The rest is searched for.
 - **A song that isn't available is passed**, with a message. A broken connection is waited for as with
   videos.
 - **Shuffling keeps the current song first.** On the phone the player's own order decides, and songs

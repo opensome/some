@@ -31,6 +31,7 @@ use crate::{
     feeds::{Feeds, away},
     film::{self, Film},
     library::{Library, positions},
+    links::Linked,
     local::Device,
     media::{self, Items, Media},
     pictures::{self, logo},
@@ -482,7 +483,10 @@ impl SomeApp {
                     app.suggest(cx);
                     cx.notify();
                 }
-                InputEvent::Change => app.suggest(cx),
+                InputEvent::Change => match Linked::read(&search.read(cx).value()) {
+                    Some(linked) => app.open_link(linked, window, cx),
+                    None => app.suggest(cx),
+                },
                 _ => {}
             },
         )
@@ -977,6 +981,7 @@ impl SomeApp {
         self.search.update(cx, |search, cx| {
             search.set_value(query.unwrap_or_default(), window, cx)
         });
+        self.suggesting = None;
         self.searching = false;
         window.focus(&self.focus, cx);
         cx.notify();
