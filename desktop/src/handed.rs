@@ -51,7 +51,7 @@ const TOGETHER: Duration = Duration::from_millis(200);
 const TRIES: u32 = 100;
 const REST: Duration = Duration::from_millis(20);
 
-/// What stands before that which is to be played rather than only opened.
+/// What stands before that which is to be played rather than only opened. Alone it asks for any music.
 const PLAY: &str = "--play";
 
 /// What the app was started with.
@@ -64,6 +64,9 @@ pub fn given() -> Vec<OsString> {
 pub fn starts(given: &[OsString]) -> Option<Player> {
     if !given.iter().any(|it| it == PLAY) {
         return None;
+    }
+    if given.iter().all(|it| it == PLAY) {
+        return Some(Player::Music);
     }
     let player = |music| if music { Player::Music } else { Player::Video };
     if let Some(linked) = given.iter().find_map(|it| link(it, Linked::read)) {
@@ -256,8 +259,10 @@ impl SomeApp {
     ) {
         let plays = given.iter().any(|it| it == PLAY);
         given.retain(|it| it != PLAY);
-        self.staged = plays && !given.is_empty();
-        if let Some(linked) = given.iter().find_map(|it| link(it, Linked::read)) {
+        self.staged = plays;
+        if plays && given.is_empty() {
+            self.play_something(cx);
+        } else if let Some(linked) = given.iter().find_map(|it| link(it, Linked::read)) {
             self.open_link(linked, window, cx);
         } else if let Some(listed) = given.iter().find_map(|it| link(it, Listed::read)) {
             self.open_listed(listed, window, cx);
@@ -370,9 +375,9 @@ mod tests {
         }
         assert_eq!(starts(&[PLAY, r"C:\b.mp4", r"C:\a.mp3"]), music);
         assert_eq!(starts(&[PLAY, r"C:\b.mp3", r"C:\a.mp4"]), video);
+        assert_eq!(starts(&[PLAY]), music);
         // It is opened as always.
         assert_eq!(starts(&[r"C:\a.mp3"]), None);
-        assert_eq!(starts(&[PLAY]), None);
         assert_eq!(starts(&[]), None);
     }
 
@@ -525,6 +530,44 @@ mod tests {
         assert_eq!(open(&[play, tune]), (music, false, music));
         assert_eq!(open(&[play]), (music, false, music));
         app.read_with(cx, |app, _| assert!(app.pages.is_empty()));
+    }
+
+    #[gpui_kit::test]
+    fn without_anything_a_song_is_picked(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+            theme::init(theme::Mode::Dark, cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        // Which song plays, and how many there are with those after it.
+        let picked = |cx: &mut VisualTestContext| {
+            app.update_in(cx, |app, window, cx| {
+                app.open_given(vec![PLAY.into()], window, cx);
+            });
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                let music = Some(Player::Music);
+                assert_eq!((app.player, app.small, &app.message), (music, music, &None));
+                let song = app.playing_song().unwrap().to_owned();
+                (song, app.deck.queue.len())
+            })
+        };
+        // Any of the home page, with the radio of it.
+        assert_eq!(picked(cx).1, 20);
+        let song = [Media::Song(sample::a_song(30))];
+        let files = sample::device_songs(3);
+        app.update(cx, |app, _| {
+            app.like(&song, true);
+            app.like(&files, true);
+        });
+        for _ in 0..5 {
+            // A file has no radio.
+            assert_eq!(picked(cx), ("song-30".into(), 21));
+        }
+        app.update(cx, |app, _| app.like(&song, false));
+        assert_eq!(picked(cx).1, 3);
     }
 
     #[test]

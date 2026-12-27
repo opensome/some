@@ -16,19 +16,68 @@ use windows::Win32::{
 use crate::{
     Trouble,
     files::{Form, form},
+    search,
+    terminal::{give, plain},
 };
 
-/// Opens `what` in the app, or only brings that to the front if there is nothing. If it `plays`, videos
-/// take the whole screen, and music the small window.
-pub fn run(what: Vec<PathBuf>, plays: bool) -> Result<(), Trouble> {
-    let mut what = check(what)?;
-    if plays {
-        // As the app's `handed.rs` knows it.
-        what.insert(0, "--play".into());
-    }
+/// Opens `what` in the app, or only brings that to the front if there is nothing.
+pub fn run(what: Vec<PathBuf>) -> Result<(), Trouble> {
+    hand(&check(what)?)
+}
+
+/// Plays `what` in the app: videos on the whole screen, and music in the small window. If there is nothing,
+/// the app picks a song, as it knows which ones the user likes. If it is a name, that is the first song that
+/// is found for it, or the first `video`. Files and links say themselves which they are.
+pub fn play(what: Vec<PathBuf>, video: bool) -> Result<(), Trouble> {
+    // As the app's `handed.rs` knows it.
+    let staged = |what: Vec<PathBuf>| [vec!["--play".into()], what].concat();
+    let Some(name) = name(&what) else {
+        let what = check(what)?;
+        if video && what.iter().any(|what| is_music(what)) {
+            let why = "this is music, not a video. Its video can be found by its name";
+            return Err(Trouble::Misused(why.into()));
+        }
+        return hand(&staged(what));
+    };
+    let found = search::first(name, video)?;
+    hand(&staged(vec![found.link.into()]))?;
+    let by = found.by.map(|by| format!(" by {by}")).unwrap_or_default();
+    give(plain(format!("Playing {}{by}", found.title)));
+    Ok(())
+}
+
+/// The name of something to look for that `what` is, word by word, unless it is links or files. A file that
+/// isn't there is no name either: something else would play in its place.
+fn name(what: &[PathBuf]) -> Option<String> {
+    let words: Option<Vec<_>> = what.iter().map(|word| word.to_str()).collect();
+    let name = words?.join(" ");
+    // A slash can be in a name.
+    let is_file = |what: &PathBuf| form(what).is_some() || what.is_file();
+    let is_other = name.contains("://") || name.contains('\\');
+    let is_other = is_other || what.iter().any(|what| is_link(what) || is_file(what));
+    (!is_other && !name.trim().is_empty()).then_some(name)
+}
+
+/// Whether the app can open `what` as a link.
+fn is_link(what: &Path) -> bool {
+    let read = |typed| Linked::read(typed).is_some() || Listed::read(typed).is_some();
+    what.to_str().is_some_and(read)
+}
+
+/// Whether `what`, which the app can open, is music.
+fn is_music(what: &Path) -> bool {
+    let link = what.to_str().and_then(|typed| {
+        let linked = Linked::read(typed).map(|linked| matches!(linked, Linked::Song(_)));
+        linked.or_else(|| Listed::read(typed).map(|listed| listed.music))
+    });
+    link.unwrap_or_else(|| form(what) == Some(Form::Song))
+}
+
+/// Has the app take `what`.
+fn hand(what: &[PathBuf]) -> Result<(), Trouble> {
     let app = env::current_exe().ok().and_then(|own| app(&own));
     let app = app.ok_or_else(|| Trouble::Failed("the app isn't beside this program".into()))?;
-    start(&app, &what).map_err(|error| {
+    start(&app, what).map_err(|error| {
         Trouble::Failed(match error.kind() {
             // Windows starts a program with only so many letters.
             io::ErrorKind::InvalidFilename => "these are too many files to open at once".into(),
@@ -39,10 +88,6 @@ pub fn run(what: Vec<PathBuf>, plays: bool) -> Result<(), Trouble> {
 
 /// `what` as the app can be told it from anywhere, if that is what it opens.
 fn check(what: Vec<PathBuf>) -> Result<Vec<PathBuf>, Trouble> {
-    let is_link = |what: &Path| {
-        let read = |typed| Linked::read(typed).is_some() || Listed::read(typed).is_some();
-        what.to_str().is_some_and(read)
-    };
     if what.iter().any(|what| is_link(what)) {
         return if what.len() == 1 {
             Ok(what)
@@ -130,6 +175,54 @@ mod tests {
         assert_eq!(gone, Err(Trouble::Failed("gone.mp3 doesn't exist".into())));
         let text_isnt = "Cargo.toml isn't a song or a video";
         assert_eq!(text, Err(Trouble::Failed(text_isnt.into())));
+    }
+
+    #[test]
+    fn what_is_neither_a_file_nor_a_link_is_a_name() {
+        let name = |what: &[&str]| name(&what.iter().map(PathBuf::from).collect::<Vec<_>>());
+        for words in [
+            &["an", "example", "song"][..],
+            &["an example song"],
+            &["one/two"],
+            &["song", "no.", "5"],
+            &["v2.0"],
+            // A folder, as it is where the tests run.
+            &["src"],
+        ] {
+            assert_eq!(name(words), Some(words.join(" ")));
+        }
+        for other in [
+            // It isn't there.
+            &["gone.mp3"][..],
+            &["example", "gone.MP4"],
+            &[r"music\example"],
+            &["Cargo.toml"],
+            &["https://example.com/a-Video_123"],
+            &["youtu.be/a-Video_123"],
+            &["example", "https://youtu.be/a-Video_123"],
+            &[" "],
+        ] {
+            assert_eq!(name(other), None, "{other:?}");
+        }
+    }
+
+    #[test]
+    fn files_and_links_say_whether_they_are_music() {
+        for (what, music) in [
+            ("song.mp3", true),
+            ("film.mp4", false),
+            ("https://music.youtube.com/watch?v=a-Video_123", true),
+            ("https://music.youtube.com/playlist?list=PLa", true),
+            ("https://youtu.be/a-Video_123", false),
+            ("https://www.youtube.com/playlist?list=PLa", false),
+        ] {
+            assert_eq!(is_music(Path::new(what)), music, "{what}");
+        }
+        let song = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core/tests/data/song.mp3");
+        assert!(matches!(play(vec![song], true), Err(Trouble::Misused(_))));
+        // That it isn't there matters more.
+        let gone = play(vec!["gone.mp3".into()], true);
+        assert_eq!(gone, Err(Trouble::Failed("gone.mp3 doesn't exist".into())));
     }
 
     #[test]

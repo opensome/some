@@ -82,7 +82,9 @@ It also adds the command `some` for terminals opened after the installation:
 
 ```sh
 some open film.mp4                                      # open files or a link in the app
-some play film.mp4                                      # play them at once: videos full screen, music in the small window
+some play                                               # play a song you like, and others like it
+some play example song                                  # find a song and play it, or a video with --video
+some play film.mp4                                      # play files or a link at once: videos full screen, music in the small window
 some download "https://www.youtube.com/watch?v=VIDEO"   # save a video, a song, an album or a playlist
 some download --music "https://youtu.be/VIDEO"          # save only its sound, as music
 some search --music example song                        # find songs, and pick which to download

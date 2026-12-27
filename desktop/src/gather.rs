@@ -9,7 +9,7 @@ use some_core::{
 };
 
 use crate::{
-    app::SomeApp,
+    app::{Kept, SomeApp},
     deck::queued,
     feeds::away,
     language::texts,
@@ -84,6 +84,43 @@ impl SomeApp {
                             app.join_rest(list, query, next, cx);
                         }
                     }
+                    answer => app.failed_to_gather(answer.err(), cx),
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Plays any of the songs the user likes, or if there are none, any that the home page of YouTube
+    /// Music has. Songs like it come after it.
+    #[cfg_attr(feature = "capture", allow(dead_code))]
+    pub fn play_something(&mut self, cx: &mut Context<Self>) {
+        let liked = self.kept_items(Kept::LikedSongs);
+        let songs = liked.iter().filter_map(Media::song);
+        // Nobody knows what is like a file.
+        let known: Vec<_> = songs.filter(|song| song.file.is_none()).collect();
+        if let Some(song) = fastrand::choice(known) {
+            return self.play_song(song.clone(), cx);
+        }
+        if !liked.is_empty() {
+            return self.play_all(&liked, true, cx);
+        }
+        let source = self.services.source.clone();
+        self.gathering = Some(cx.spawn(async move |app, cx| {
+            let home = Query::MusicHome(None);
+            let answer = away(cx, move || match source.kept(&home) {
+                Some((part, false)) => Ok(part),
+                _ => source.part(&home, None),
+            });
+            let answer = answer.await;
+            let _ = app.update(cx, |app, cx| {
+                let song = answer.map(|part| {
+                    let items = part.shelves.iter().flat_map(|shelf| &shelf.items);
+                    let songs: Vec<_> = items.filter_map(Media::song).collect();
+                    fastrand::choice(songs).cloned()
+                });
+                match song {
+                    Ok(Some(song)) => app.play_song(song, cx),
                     answer => app.failed_to_gather(answer.err(), cx),
                 }
                 cx.notify();

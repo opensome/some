@@ -96,9 +96,11 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   tried with the app closed, open, minimized, and behind Windows Terminal and the old console, with its output
   read by another program, with the folder deleted that it was called from, and with 400 files, which are too
   many for Windows, as it was built and as it is installed; `some play` with a film, songs, a playlist, and an
-  album, from the closed app, the small window, the full screen, and a narrow window. The installer's part was
-  tried with a copy that has another ID and another place for the path. What wasn't tried is a real phone, and
-  `identify` with music: it was only stopped while it listened.
+  album, from the closed app, the small window, the full screen, and a narrow window, and with names of songs
+  and of a video, a name with a slash, files that are gone, and without an answer; and alone, with songs that are
+  liked, with none, and without a connection. The installer's part was tried with a copy that has another ID and
+  another place for the path. What wasn't tried is a real phone, and `identify` with music: it was only stopped
+  while it listened.
 
 ## Next
 
