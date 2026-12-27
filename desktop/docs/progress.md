@@ -80,6 +80,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   that is missing or not allowed, were only tried in tests and pictures.
 - File transfer, from its card in Tools, with the devices nearby that have Some or LocalSend. What was tried is
   in [Tools](../../docs/tools.md#done).
+- The downloader, from its card in Tools, and the browser extension. What was tried is in
+  [Downloader](../../docs/downloader.md#done).
 - Syncing what the user keeps with the phone or another computer, from Settings. How it works is in
   [Features](../../docs/features.md#syncing-devices).
 - The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
@@ -116,8 +118,8 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   it. The phone's don't show it either.
 - Shorts of a channel that uploads nothing else come last on Home if YouTube refused its feed: the list
   that stands in for it doesn't say when they came out.
-- A download ends with the app. On the phone it goes on without it. What was written until then is
-  deleted when the app is opened again.
+- A download of a song or a video from YouTube ends with the app. On the phone it goes on without it. What was
+  written until then is deleted when the app is opened again. Those of the downloader go on then.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
 - Windows' firewall asks about the command line, too, the first time it goes on the network. Sending works

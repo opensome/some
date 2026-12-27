@@ -11,10 +11,14 @@ built, what was decided on the way, and how far the work is.
 | A card, and a row of the list | `ui/tools/ToolCard.kt` | `src/screens/tools.rs` |
 | Music recognition | `ui/tools/RecognitionSheet.kt`, `recognition/` | `src/screens/dialogs.rs`, `src/recognition.rs` |
 | File transfer | `ui/tools/`, `transfer/` | `src/screens/transfer.rs`, `src/transfers.rs` |
+| Downloader | | `src/screens/downloader.rs`, `src/downloader.rs` |
 | Media tools | `ui/tools/MediaToolScreen.kt`, `ui/tools/SongDetailsScreen.kt`, `media/` | `src/screens/bench.rs`, `src/screens/details.rs` |
 
 The media tools cut songs and videos, take the sound out of a video or remove it, and correct what a song says
 about itself. [Media tools](media-tools.md) is about them.
+
+The downloader fetches large files and videos from links, on the desktop also from the browser.
+[Downloader](downloader.md) is about it.
 
 What happens on the network is in the core for both: `core/src/nearby.rs` and its folder, over the copy of
 LocalSend's core in `core/localsend/`.
@@ -25,12 +29,13 @@ LocalSend's core in `core/localsend/`.
 
 - **Tools is the fourth of five tabs**: Home, Search, Library, Tools, Settings. Its icon is a toolbox. A
   wrench beside Settings' gear would look like more settings.
-- **Music recognition and file transfer have large cards, the other tools small ones under them.** These two are
-  used for their own sake and in a hurry, the others once there is a file to change. All have the icon on a
-  Material shape of its own, the name, and what the tool does.
-- **The page's width decides, on both apps.** The large cards are side by side from 220 dp each on, so also on a
-  phone that is held sideways. The small ones are a list, and from 320 dp each on cards in two columns or in
-  four, never three: none is alone in a row, and their edges are those of the large ones.
+- **Music recognition, file transfer, and the downloader have large cards, the other tools small ones under
+  them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
+  have the icon on a Material shape of its own, the name, and what the tool does.
+- **The page's width decides, on both apps.** The large cards are side by side from 220 dp each on, so also on
+  a phone that is held sideways. The desktop's three are so from 200 on, and one below the other in less. The
+  small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
+  in a row, and their edges are those of the large ones.
 - **A tool opens over the page, not in the card.** Going back from it returns to the cards, however it was
   opened.
 - **A tool the device can't run has no card**, as music recognition without a microphone. There is no
@@ -122,6 +127,8 @@ LocalSend's flow, in the apps' own look.
   pictures of a narrow, a medium, and a wide window, in both themes and both languages.
 
 - The media tools on both. [What was tried](media-tools.md#done) is with their decisions.
+
+- The downloader on the desktop. [What was tried](downloader.md#done) is with its decisions.
 
 - The core's file exchange, over a copy of LocalSend's core, and its bridge to Kotlin. Tried between the
   emulator and a computer both ways, with files of 30 and 25 MB that came out the same.

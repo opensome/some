@@ -291,6 +291,16 @@ the end of its section.
   Windows would need the app to be registered for them.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
 
+## Downloader
+
+How it works, with the browser extension, is in [Downloader](../../docs/downloader.md#decisions). Here is what only
+concerns the app.
+
+- **The computer stays awake while something is downloaded** with this tool, though its screen may turn off.
+- **The app comes to the front only when it has to ask something**, such as a video's quality. A file from the
+  browser just begins.
+- **A pressed row opens what was downloaded.** Clearing the finished ones leaves the files where they are.
+
 ## Command line
 
 `some` does from a terminal what the app does, whether that is open or not.

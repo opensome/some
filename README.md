@@ -39,6 +39,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library. Videos come in the quality you set, up to 4K, or the app asks each time.
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
 - **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
+- **Downloader (Windows):** download large files and videos from links, and go on after the connection was lost or the app was closed. A browser extension finds the videos on a page and hands large downloads over.
 - **Song and video tools:** cut out the part you want, save a video's sound as a song, remove the sound of a video, and correct a song's title, artist, album and cover.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.

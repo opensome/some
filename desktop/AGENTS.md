@@ -17,6 +17,7 @@ src/screens/    Its pages, players, and dialogs
 src/ui/         What pages are made of: cards, lists, menus
 src/player/     mpv
 cli/            `some`, the program for the terminal
+extension/      The browser extension that hands links to the app
 build/          Build script: writes a function for each text, and the program's icon
 i18n/           The texts only this app has
 docs/           Decisions and progress
@@ -37,6 +38,7 @@ cargo fmt -p some-desktop -p some-cli -p some-core   # format
 
 ## Conventions
 
+- Read [Downloader](../docs/downloader.md) before changing the extension or what it says to the app.
 - Read [Decisions](docs/decisions.md) before changing how something works, and add new ones there. [Progress](docs/progress.md) says what is done and what the known limits are.
 - Texts are never written in the code. Those the Android app has too are in `../i18n/`, the others in `i18n/`. Write each one in English and translate it into every language there, then call it by its name: `texts::cancel()`. [The texts of the apps](../docs/i18n.md) has the rules.
 - A keyboard shortcut is heard in `SomeApp::press_key` and listed for the user in `src/keys.rs`.
