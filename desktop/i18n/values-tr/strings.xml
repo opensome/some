@@ -33,44 +33,13 @@
     <string name="transfer_drop">Dosyaları buraya bırak</string>
     <string name="transfer_choose">Dosya seç</string>
 
-    <!-- The tool that downloads what links lead to -->
-    <string name="downloader_title">İndirici</string>
-    <string name="downloader_summary">Büyük dosyaları ve videoları bağlantısıyla indir.</string>
-    <string name="downloader_link">Bağlantı</string>
-    <string name="downloader_no_link">Bu bir bağlantı değil</string>
     <string name="downloader_extension">Tarayıcı eklentisi</string>
     <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve büyük indirmeleri Some\'a verir.</string>
     <string name="downloader_extension_open">Tarayıcında brave://extensions ya da chrome://extensions sayfasını aç.</string>
     <string name="downloader_extension_mode">Geliştirici modunu aç.</string>
     <string name="downloader_extension_load">“Paketlenmemiş öğe yükle”ye bas ve bu klasörü seç:</string>
     <string name="downloader_extension_copy">Yolu kopyala</string>
-    <string name="downloader_going">İndirilenler</string>
-    <string name="downloader_finished">Tamamlananlar</string>
-    <string name="downloader_empty">Henüz indirme yok</string>
     <string name="downloader_empty_message">Bir bağlantı yapıştır ya da tarayıcı eklentisi bulsun.</string>
-    <string name="downloader_looking">Bağlantıya bakılıyor…</string>
-    <string name="downloader_choosing">Ne indirileceğini seç</string>
-    <string name="downloader_reconnecting">Yeniden bağlanıyor…</string>
-    <string name="downloader_joining">Birleştiriliyor…</string>
-    <string name="downloader_paused">Duraklatıldı</string>
-    <string name="downloader_resume">Sürdür</string>
-    <string name="downloader_remove">Listeden kaldır</string>
-    <string name="downloader_gone">Dosya artık yerinde değil</string>
-    <string name="downloader_format">Biçim</string>
-    <string name="downloader_quality">Kalite</string>
-    <string name="downloader_sound">Ses</string>
-    <string name="downloader_audio">Ses parçası</string>
-    <string name="downloader_stop_title">İndirme iptal edilsin mi?</string>
-    <string name="downloader_stop_message">%1$s dosyasının inen kısmı silinir.</string>
-    <string name="downloader_stop_continue">Devam et</string>
-    <string name="downloader_error_page">Bu bağlantı bir dosyaya değil, sayfaya gidiyor</string>
-    <string name="downloader_error_protected">Korumalı olduğu için indirilemez</string>
-    <string name="downloader_error_live">Canlı olduğu için henüz indirilemez</string>
-    <string name="downloader_error_unsupported">Bu video türü desteklenmiyor</string>
-    <string name="downloader_error_refused">Site dosyayı vermiyor. Bağlantının süresi dolmuş olabilir.</string>
-    <string name="downloader_error_unreachable">Siteye ulaşılamıyor</string>
-    <string name="downloader_error_unreadable">Gelen dosya bozuk</string>
-    <string name="downloader_error_unwritable">Klasörüne kaydedilemiyor</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <string name="media_drop">Şarkıyı ya da videoyu buraya bırak</string>
@@ -84,7 +53,6 @@
     <string name="playlists_all">Tüm oynatma listeleri</string>
     <string name="subscriptions_import">İçe aktar</string>
     <string name="open_page">%1$s sayfasına git</string>
-    <string name="download_cancel">İndirmeyi iptal et</string>
 
     <!-- Short messages after something was done -->
     <string name="track_playing_next">Sıradaki olarak eklendi</string>
