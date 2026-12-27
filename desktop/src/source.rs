@@ -11,6 +11,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use some_core::{
     Error, Http, Origin, Page, Result, Saving, Store,
+    downloader::Downloader,
     hls::Subtitles,
     library::Library,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
@@ -26,7 +27,7 @@ use some_core::{
 };
 
 use crate::{
-    computer, language,
+    computer, downloader, language,
     library::Keeper,
     media::{Items, Media},
     microphone, shell, updates, words,
@@ -211,6 +212,8 @@ pub struct Services {
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
     /// This computer among the devices nearby, if it can be
     pub nearby: Option<Arc<Nearby>>,
+    /// Downloads what links lead to, if that is really done
+    pub downloader: Option<Arc<Downloader>>,
     /// Keeps the library the same on the user's other devices, if this one can be among them
     pub sync: Option<Arc<DeviceSync>>,
     /// Lets something hear the room until it has heard enough
@@ -246,6 +249,7 @@ impl Services {
         Self {
             nearby,
             sync: sync.map(Arc::new),
+            downloader: Some(Arc::new(downloader::open())),
             ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library)
         }
     }
@@ -261,6 +265,7 @@ impl Services {
             folders: Some(shell::media_folders),
             saved: Some(computer::save_folder),
             nearby: None,
+            downloader: None,
             sync: None,
             microphone: microphone::record,
         }

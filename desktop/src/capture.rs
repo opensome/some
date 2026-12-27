@@ -433,6 +433,17 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             state.addresses = vec![[192, 0, 2, 20].into()];
             state.port = 53317;
         }
+        "downloader" => {
+            app.tab = Tab::Tools;
+            app.open(Page::Downloader);
+        }
+        "linked" => app.downloader.state = sample::downloads(),
+        "type-link" => app.link_input.update(cx, |input, cx| {
+            input.set_value("https://example.com/files/example.zip", window, cx)
+        }),
+        "choose-video" => app.choose_download("download-0", window, cx),
+        "only-sound" => app.pick_choice(|choosing| choosing.saving = Saving::Sound),
+        "drop-download" => app.drop_download("download-1"),
         "picked-files" => app.open(Page::PickedFiles),
         "add-files" => app.ask(Dialog::AddFiles),
         "write-text" => app.write_text(None, window, cx),

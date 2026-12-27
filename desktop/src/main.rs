@@ -11,6 +11,7 @@ mod controls;
 mod deck;
 mod details;
 mod dimens;
+mod downloader;
 mod downloads;
 mod feeds;
 mod files;
@@ -81,6 +82,7 @@ fn main() {
     let services = capture::services();
     let stores = [services.store.clone(), services.cache.clone()];
     let library = services.library.clone();
+    let downloader = services.downloader.clone();
     if services.saved.is_some() {
         std::thread::spawn(downloads::clear_parts);
     }
@@ -133,6 +135,9 @@ fn main() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
+    if let Some(downloader) = downloader {
+        downloader.close();
+    }
     stores.iter().for_each(Store::flush);
     library.flush();
 }

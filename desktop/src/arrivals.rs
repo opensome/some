@@ -31,7 +31,7 @@ pub struct Saved {
 
 /// Where a file with this `name` goes, unless the user wants all of them in one folder: songs and videos
 /// to the user's others, as `form`, and the rest to the downloads.
-fn destination(name: &str) -> (Option<PathBuf>, Option<Form>) {
+pub fn destination(name: &str) -> (Option<PathBuf>, Option<Form>) {
     let form = form(Path::new(name)).filter(|_| !name.contains('/'));
     match form {
         Some(Form::Song) => (computer::save_folder(Saving::Sound), form),

@@ -28,6 +28,7 @@ use crate::{
     controls::Controls,
     deck::{self, Deck},
     dimens::*,
+    downloader::LinkDownloads,
     downloads::{Asking, Downloads},
     feeds::{Feeds, away},
     film::{self, Film},
@@ -114,6 +115,8 @@ pub enum Page {
     PickedFiles,
     /// The transfer with this ID, from here or to here.
     Moving(u64),
+    /// Downloading what links lead to.
+    Downloader,
     /// Making a new file of a song or a video.
     Bench(Tool),
 }
@@ -134,6 +137,7 @@ impl Page {
             Self::Transfer => texts::transfer_title(),
             Self::PickedFiles => texts::transfer_picked(),
             Self::Moving(_) => texts::transfer_title(),
+            Self::Downloader => texts::downloader_title(),
             Self::Bench(tool) => tool.name(),
         }
     }
@@ -243,6 +247,10 @@ pub enum Dialog {
     AddToPlaylist,
     /// Asks in which quality videos are downloaded
     Quality,
+    /// Asks what the video from a link is to be called and in which form it is downloaded
+    DownloadVideo,
+    /// Asks whether a download is to be canceled
+    DropDownload,
     DeleteFiles,
     Unsubscribe,
     RemoveSubscriptions,
@@ -276,6 +284,8 @@ pub enum Dialog {
 pub enum Lead {
     /// To the transfer with this ID
     Transfer(u64),
+    /// To the page of the downloader
+    Downloads,
     /// To the page of a new version, at this address
     Page(String),
 }
@@ -351,6 +361,7 @@ pub struct SomeApp {
     /// What the dialog about their quality is asked for
     pub asking: Option<Asking>,
     pub transfers: Transfers,
+    pub downloader: LinkDownloads,
     pub bench: Bench,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
@@ -464,6 +475,8 @@ pub struct SomeApp {
     pub search: Entity<InputState>,
     pub channel_search: Entity<InputState>,
     pub name_input: Entity<InputState>,
+    /// The link of what is to be downloaded
+    pub link_input: Entity<InputState>,
     /// A text that is written to be sent
     pub text_input: Entity<TextareaState>,
     pub music_position: Entity<SliderState>,
@@ -492,12 +505,13 @@ impl SomeApp {
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut input =
             |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let (search, channel_search, name_input) = (
+        let (search, channel_search, name_input, link_input) = (
             input(texts::search_hint()),
             input(texts::search_hint()),
             input(""),
+            input(""),
         );
-        for state in [&search, &channel_search, &name_input] {
+        for state in [&search, &channel_search, &name_input, &link_input] {
             // What is typed decides what can be pressed beside it.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
         }
@@ -527,6 +541,12 @@ impl SomeApp {
         cx.subscribe(&name_input, |app, _, event, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 app.finish_name(cx);
+            }
+        })
+        .detach();
+        cx.subscribe_in(&link_input, window, |app, _, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                app.download_typed(window, cx);
             }
         })
         .detach();
@@ -566,6 +586,7 @@ impl SomeApp {
             downloads: Downloads::default(),
             asking: None,
             transfers: Transfers::default(),
+            downloader: LinkDownloads::default(),
             bench: Bench::new(window, cx),
             views: Views::new(&services.store),
             services,
@@ -631,6 +652,7 @@ impl SomeApp {
             search,
             channel_search,
             name_input,
+            link_input,
             text_input,
             music_position: deck::seek_slider(cx),
             video_position: film::seek_slider(cx),
@@ -643,6 +665,7 @@ impl SomeApp {
             app.use_controls(window, cx);
         }
         app.rejoin_nearby(cx);
+        app.follow_downloads(cx);
         app.follow_sync(cx);
         app.look_for_updates(cx);
         app
@@ -1151,6 +1174,9 @@ impl SomeApp {
             "r" if held.secondary(cx) => self.refresh(cx),
             "o" if held.secondary(cx) && self.picks_files() => self.pick_files(false, cx),
             "v" if held.secondary(cx) && self.picks_files() => self.paste(cx),
+            "v" if held.secondary(cx) && self.shows_downloads() && !asked => {
+                self.download_copied(cx)
+            }
             "o" if held.secondary(cx) && self.shows_bench() => self.pick_media(cx),
             "s" if held.secondary(cx) && self.shows_bench() => self.make(cx),
             "a" if held.secondary(cx) => {
@@ -1306,6 +1332,7 @@ impl SomeApp {
                 self.make_playlist(videos, name, &items);
             }
             Some(Dialog::RenamePlaylist(kept)) => self.rename_playlist(kept, name),
+            Some(Dialog::DownloadVideo) => self.download_chosen(cx),
             other => self.dialog = other,
         }
         cx.notify();
@@ -1455,6 +1482,7 @@ impl SomeApp {
             Some(Page::Transfer) => screens::transfer::page(self, ui),
             Some(Page::PickedFiles) => screens::transfer::picked(self, ui),
             Some(Page::Moving(id)) => screens::transfer::moving(self, ui, *id),
+            Some(Page::Downloader) => screens::downloader::page(self, ui, cx),
             Some(Page::Bench(_)) => screens::bench::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
@@ -1870,6 +1898,7 @@ impl Render for SomeApp {
         });
         self.load_feeds(cx);
         self.look_nearby();
+        self.look_at_choice();
         self.look_synced();
         self.watch_subscriptions(cx);
         // After the page, which says what there is to refresh.
@@ -1988,6 +2017,13 @@ impl Render for SomeApp {
                     Some(Lead::Transfer(id)) => {
                         let open = ui.act(move |app, _, cx| {
                             app.open_transfer(id, cx);
+                            app.message = None;
+                        });
+                        snackbar.action(texts::transfer_show(), open)
+                    }
+                    Some(Lead::Downloads) => {
+                        let open = ui.act(|app, _, _| {
+                            app.open_downloads();
                             app.message = None;
                         });
                         snackbar.action(texts::transfer_show(), open)

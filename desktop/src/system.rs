@@ -15,6 +15,7 @@ use windows::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_HDROP,
+            Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
         },
         UI::{
             Shell::DROPFILES,
@@ -58,6 +59,16 @@ pub fn call_attention(window: &Window) {
     };
     // SAFETY: the window is open.
     let _ = unsafe { FlashWindowEx(&flash) };
+}
+
+/// Keeps the computer from going to sleep by itself, or lets it again. The screen still turns off.
+pub fn keep_awake(awake: bool) {
+    let state = match awake {
+        true => ES_CONTINUOUS | ES_SYSTEM_REQUIRED,
+        false => ES_CONTINUOUS,
+    };
+    // SAFETY: it only takes what to do.
+    unsafe { SetThreadExecutionState(state) };
 }
 
 /// The language the user has Windows in, such as "tr-TR".
