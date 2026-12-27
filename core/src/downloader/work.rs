@@ -13,8 +13,8 @@ use std::{
 
 use ureq::Agent;
 
-use super::{Engine, Entry, Failure, file, web::Web};
-use crate::http;
+use super::{Engine, Entry, Failure, Kind, Stage, file, stream, web::Web};
+use crate::{Saving, http};
 
 /// How much the last speed counts for the one that is shown, which would jump about otherwise
 const NEWEST: f64 = 0.12;
@@ -38,6 +38,8 @@ pub(super) struct Work {
     came: AtomicU64,
     /// What there is of the file
     got: AtomicU64,
+    /// How large it becomes, as far as that can be told, or 0
+    size: AtomicU64,
     /// Whether nothing comes, and it isn't known when something will
     troubled: AtomicBool,
     /// What had come when the speed was last measured
@@ -52,6 +54,7 @@ impl Work {
             agent: http::patient(),
             came: AtomicU64::new(0),
             got: AtomicU64::new(got),
+            size: AtomicU64::new(0),
             troubled: AtomicBool::new(false),
             measured: AtomicU64::new(0),
             speed: AtomicU64::new(0),
@@ -85,6 +88,14 @@ impl Work {
 
     pub fn got(&self) -> u64 {
         self.got.load(Relaxed)
+    }
+
+    pub fn set_size(&self, bytes: u64) {
+        self.size.store(bytes, Relaxed);
+    }
+
+    pub fn size(&self) -> Option<u64> {
+        Some(self.size.load(Relaxed)).filter(|size| *size > 0)
     }
 
     pub fn set_troubled(&self) {
@@ -144,10 +155,12 @@ impl Job {
     }
 
     pub fn run(&self) -> End {
-        let done = if self.entry.is_file {
-            file::save(self)
-        } else {
-            file::look(self)
+        let is_looking = self.entry.stage == Stage::Looking;
+        let done = match self.entry.kind {
+            Some(Kind::File) => file::save(self),
+            Some(Kind::Stream) if is_looking => stream::look(self, None),
+            Some(Kind::Stream) => stream::save(self),
+            None => file::look(self),
         };
         match done {
             _ if self.work.is_stopped() && !matches!(done, Ok(End::Placed(_))) => End::Stopped,
@@ -161,9 +174,19 @@ impl Job {
         self.engine.keep(&self.entry.id);
     }
 
-    /// Moves the whole file `part` to where the user finds it.
-    pub fn place(&self, part: &Path, name: &str) -> Result<End, End> {
-        let placed = self.engine.home.place(part, name);
+    /// Has the download shown at `stage`, unless it was stopped.
+    pub fn stage(&self, stage: Stage) {
+        self.engine.change_entry(&self.entry.id, |entry| {
+            if entry.stage.is_active() {
+                entry.stage = stage;
+            }
+        });
+    }
+
+    /// Moves the whole file `part` to where the user finds it. It is a video or a song if it was put
+    /// together here.
+    pub fn place(&self, part: &Path, name: &str, made: Option<Saving>) -> Result<End, End> {
+        let placed = self.engine.home.place(part, name, made);
         placed.map(End::Placed).map_err(End::from)
     }
 }

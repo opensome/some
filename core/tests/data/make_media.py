@@ -1,4 +1,5 @@
-"""Makes the files that the tests of `src/media.rs` and `src/segments.rs` work on. Requires ffmpeg on PATH.
+"""Makes the files that the tests of `src/media.rs`, `src/segments.rs`, and
+`src/downloader/` work on. Requires ffmpeg on PATH.
 
 Run it in this folder: python make_media.py
 """
@@ -61,6 +62,14 @@ def main() -> None:
     subtitles.unlink()
     ffmpeg("-f lavfi -i sine=f=440:d=2 -c:a libopus -b:a 12k -metadata title=Example song.opus")
     ffmpeg("-f lavfi -i sine=f=440:r=22050:d=2 -c:a flac -metadata title=Example song.flac")
+    # As the parts of streams: with pictures and sound together, and with each in pieces of its own
+    Path("stream").mkdir(exist_ok=True)
+    hls = "-c copy -f hls -hls_time 2 -hls_playlist_type vod"
+    ffmpeg(f"-i film.mp4 -map 0:v -map 0:a:0 {hls} -hls_segment_filename stream/%d.ts list.m3u8")
+    for name, track in [("pictures", "0:v"), ("sound", "0:a:0")]:
+        files = f"-hls_fmp4_init_filename stream/{name}.mp4 -hls_segment_filename stream/{name}%d.m4s"
+        ffmpeg(f"-i film.mp4 -map {track} {hls} -hls_segment_type fmp4 {files} list.m3u8")
+    Path("list.m3u8").unlink()
 
 
 main()

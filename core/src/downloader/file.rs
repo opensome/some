@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use super::{
-    Failure, names,
+    Failure, Kind, lists, names, stream,
     web::{Answer, Trouble, Wanted},
     work::{End, Job},
 };
@@ -39,9 +39,12 @@ const KEPT: Duration = Duration::from_secs(4);
 const WAITS: [u64; 5] = [1, 2, 4, 8, 15];
 /// How many times the first bytes are asked for, and how many times a server may refuse the last
 /// connection
-const TRIES: usize = 4;
+pub(super) const TRIES: usize = 4;
 /// How many times a file may turn out to be another one on the way
 const CHANGES: usize = 3;
+
+/// The largest list of a video that is looked for in a text
+const LARGEST_LIST: u64 = 4 * MB;
 
 /// Bytes of a file that one connection fetches.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,13 +106,6 @@ impl Plan {
     }
 }
 
-fn is_list(kind: &str, url: &Url) -> bool {
-    kind.contains("mpegurl") || kind.contains("dash+xml") || {
-        let path = url.path().to_ascii_lowercase();
-        path.ends_with(".m3u8") || path.ends_with(".mpd")
-    }
-}
-
 /// What the first answer says about the file.
 struct Found {
     name: String,
@@ -130,9 +126,6 @@ impl Found {
         let is_page = kind.starts_with("text/html") || kind.starts_with("application/xhtml");
         if is_page && !is_attached {
             return Err(End::Failed(Failure::Page));
-        }
-        if is_list(&kind, &answer.url) {
-            return Err(End::Failed(Failure::Unreadable));
         }
         let range = answer.range().filter(|_| answer.status == 206);
         let size = match range {
@@ -195,7 +188,7 @@ fn first(job: &Job, patient: bool) -> Result<Answer, End> {
 }
 
 /// Waits before it is tried again after `tries` times, or as long as the server wants.
-fn rest(job: &Job, tries: usize, wanted: Option<Duration>) -> Result<(), End> {
+pub(super) fn rest(job: &Job, tries: usize, wanted: Option<Duration>) -> Result<(), End> {
     let wait = Duration::from_secs(WAITS[tries.min(WAITS.len() - 1)]);
     let wait = wanted.map_or(wait, |wanted| wanted.clamp(wait, Duration::from_secs(60)));
     if job.work.sleep(wait) {
@@ -205,12 +198,52 @@ fn rest(job: &Job, tries: usize, wanted: Option<Duration>) -> Result<(), End> {
     }
 }
 
+/// The list of a video that `answer` turns out to be, if it is one.
+fn list(answer: &mut Answer) -> Result<Option<(Url, String)>, End> {
+    let kind = answer.kind();
+    let is_named = stream::is_list(&kind, &answer.url);
+    if kind.contains("dash+xml") || answer.url.path().to_ascii_lowercase().ends_with(".mpd") {
+        return Err(End::Failed(Failure::Unsupported));
+    }
+    // Some servers call it a text, or nothing at all.
+    let is_plain =
+        kind.is_empty() || kind.starts_with("text/plain") || kind.contains("octet-stream");
+    let is_small = answer.length().is_none_or(|length| length <= LARGEST_LIST);
+    if !is_named && !(is_plain && is_small) {
+        return Ok(None);
+    }
+    let mut start = Vec::new();
+    let mut body = answer.body().take(LARGEST_LIST);
+    let lost = |_| End::Failed(Failure::Unreachable);
+    body.by_ref()
+        .take(16)
+        .read_to_end(&mut start)
+        .map_err(lost)?;
+    if !lists::is_list(&String::from_utf8_lossy(&start)) {
+        return if is_named {
+            Err(End::Failed(Failure::Unreadable))
+        } else {
+            Ok(None)
+        };
+    }
+    body.read_to_end(&mut start).map_err(lost)?;
+    drop(body);
+    Ok(Some((
+        answer.url.clone(),
+        String::from_utf8_lossy(&start).into_owned(),
+    )))
+}
+
 /// Finds out what a link leads to that somebody has typed in.
 pub(super) fn look(job: &Job) -> Result<End, End> {
-    let answer = first(job, false)?;
-    let found = Found::new(&answer, job.entry.given.as_deref())?;
+    let mut answer = first(job, false)?;
+    let found = Found::new(&answer, job.entry.given.as_deref());
+    if let Some(list) = list(&mut answer)? {
+        return stream::look(job, Some(list));
+    }
+    let found = found?;
     job.note(|entry| {
-        entry.is_file = true;
+        entry.kind = Some(Kind::File);
         entry.name = found.name;
         entry.size = found.size;
     });
@@ -255,7 +288,7 @@ pub(super) fn save(job: &Job) -> Result<End, End> {
             Ok(()) => {
                 file.sync_all()?;
                 drop(file);
-                return job.place(part, &name);
+                return job.place(part, &name, None);
             }
             Err(Halt::End(end)) => return Err(end),
             // From the start, then

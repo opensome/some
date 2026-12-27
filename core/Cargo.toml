@@ -10,6 +10,9 @@ publish = false
 workspace = "../desktop"
 
 [dependencies]
+# Encrypted streams, whose keys everybody is given. MIT or Apache-2.0.
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc", "block-padding"] }
 # What recognizing a song is made of, as in Audile. All are MIT or Apache-2.0.
 base64 = "0.23"
 byteorder = "1.5"

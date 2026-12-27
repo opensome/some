@@ -6,7 +6,10 @@
 
 mod entry;
 mod file;
+mod join;
+mod lists;
 mod names;
+mod stream;
 mod web;
 mod work;
 
@@ -22,7 +25,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use crate::Saving;
 use entry::Entry;
+pub use stream::{Choice, Quality, Video};
 pub use web::{Asked, Cookies};
 use work::{End, Job, Work};
 
@@ -30,6 +35,15 @@ use work::{End, Job, Work};
 const AT_ONCE: usize = 3;
 /// How often what has come is shown
 const PACE: Duration = Duration::from_millis(250);
+
+/// What a link leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    File,
+    /// A video in parts, by the lists of HLS
+    Stream,
+}
 
 /// Something to download, as the browser extension says it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -45,9 +59,15 @@ pub struct Wish {
     pub size: Option<u64>,
     #[serde(flatten)]
     pub asked: Asked,
-    /// Whether it is known to be a file, so that it isn't looked at first
+    /// If it is known. Otherwise it is looked at first.
     #[serde(default)]
-    pub is_file: bool,
+    pub kind: Option<Kind>,
+    /// The page it was found on
+    #[serde(default)]
+    pub page: Option<String>,
+    /// The list of a video, as the page got it. Some servers give it out only once.
+    #[serde(default)]
+    pub list: Option<String>,
 }
 
 /// Why something isn't downloaded.
@@ -55,6 +75,12 @@ pub struct Wish {
 pub enum Failure {
     /// The link leads to a page, not to a file.
     Page,
+    /// Only the browser may play it.
+    Protected,
+    /// It has no end yet.
+    Live,
+    /// It is a video that comes in a way we don't know.
+    Unsupported,
     /// The server doesn't give it out, or not anymore. Its link may have run out.
     Refused,
     /// The server can't be reached.
@@ -71,11 +97,15 @@ pub enum Failure {
 pub enum Stage {
     /// Finding out what the link leads to
     Looking,
+    /// Until it is [chosen](Downloader::choose) what of the video to download
+    Choosing,
     /// Until others are done
     Waiting,
     Running,
     /// The connection was lost, and is tried again and again.
     Reconnecting,
+    /// Everything has come, and becomes one file.
+    Joining,
     Paused,
     Failed(Failure),
     /// It is there now.
@@ -85,9 +115,9 @@ pub enum Stage {
 impl Stage {
     /// Whether something is being done, or will be without anybody asking for it.
     pub fn is_active(&self) -> bool {
-        matches!(
+        !matches!(
             self,
-            Self::Looking | Self::Waiting | Self::Running | Self::Reconnecting
+            Self::Choosing | Self::Paused | Self::Failed(_) | Self::Done(_)
         )
     }
 }
@@ -99,7 +129,7 @@ pub struct Download {
     /// The name of its file, as far as it is known
     pub name: String,
     pub stage: Stage,
-    /// In bytes, if it is known
+    /// In bytes, if it is known. Of a video it is about right.
     pub size: Option<u64>,
     /// How many of them have come
     pub got: u64,
@@ -107,6 +137,8 @@ pub struct Download {
     pub speed: u64,
     /// Whether it goes on where it was after a pause. Not every server can do that.
     pub resumes: bool,
+    /// What there is to choose from
+    pub video: Option<Video>,
 }
 
 impl Download {
@@ -135,8 +167,8 @@ pub trait Home: Send + Sync {
     fn parts(&self) -> PathBuf;
 
     /// Moves the whole file `part` to where the user finds it, called `name` or something like it, and
-    /// says where that is.
-    fn place(&self, part: &Path, name: &str) -> io::Result<PathBuf>;
+    /// says where that is. It is a video or a song if it was `made` here.
+    fn place(&self, part: &Path, name: &str, made: Option<Saving>) -> io::Result<PathBuf>;
 }
 
 struct Inner {
@@ -218,6 +250,23 @@ impl Downloader {
         self.0.keep(&id);
         self.0.clone().start();
         Some(id)
+    }
+
+    /// Downloads what was chosen of the video that the download `id` is.
+    pub fn choose(&self, id: &str, choice: Choice) {
+        self.0.change_entry(id, |entry| {
+            if entry.stage == Stage::Choosing {
+                let ending = match choice.saving {
+                    Saving::Video => "mp4",
+                    Saving::Sound => "m4a",
+                };
+                entry.name = names::whole(&choice.name, ending);
+                entry.choice = Some(choice);
+                entry.stage = Stage::Waiting;
+            }
+        });
+        self.0.keep(id);
+        self.0.clone().start();
     }
 
     /// Stops the download `id` until it is [resumed](Self::resume).
@@ -340,8 +389,12 @@ impl Engine {
             if inner.closed {
                 return;
             }
-            let running =
-                |entry: &Entry| matches!(entry.stage, Stage::Running | Stage::Reconnecting);
+            let running = |entry: &Entry| {
+                matches!(
+                    entry.stage,
+                    Stage::Running | Stage::Reconnecting | Stage::Joining
+                )
+            };
             let mut free =
                 AT_ONCE.saturating_sub(inner.entries.iter().filter(|it| running(it)).count());
             for entry in &mut inner.entries {
@@ -390,18 +443,14 @@ impl Engine {
             // Whoever stopped it has said already how it goes on.
             if entry.stage.is_active() && !job.work.is_stopped() {
                 entry.stage = match end {
-                    End::Found => Stage::Waiting,
+                    End::Found => entry.next(),
                     End::Stopped => Stage::Paused,
                     End::Failed(failure) => Stage::Failed(failure),
-                    End::Placed(path) => {
-                        entry.settle();
-                        Stage::Done(path)
-                    }
+                    End::Placed(path) => entry.settle(path),
                 };
             } else if let End::Placed(path) = end {
                 // It was too late to stop it.
-                entry.settle();
-                entry.stage = Stage::Done(path);
+                entry.stage = entry.settle(path);
             } else if closed && entry.stage != Stage::Looking {
                 entry.stage = Stage::Waiting;
             }

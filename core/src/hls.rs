@@ -129,7 +129,7 @@ pub(crate) fn parts(list: &str) -> Vec<Part> {
 }
 
 /// The value of `name` among the attributes of a line. Values may be in quotes, with commas inside.
-fn attribute<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn attribute<'a>(line: &'a str, name: &str) -> Option<&'a str> {
     let mut rest = line.split_once(':')?.1;
     while !rest.is_empty() {
         let (key, after) = rest.split_once('=')?;

@@ -21,7 +21,7 @@ use std::{
 };
 
 pub use details::{Cover, Details, correct, cover};
-pub(crate) use mp4::pictures;
+pub(crate) use mp4::{pictures, tracks};
 
 /// Why a file couldn't be worked on.
 #[derive(Debug)]

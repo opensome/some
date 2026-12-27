@@ -13,6 +13,8 @@ use super::*;
 #[derive(Clone)]
 struct Manners {
     content: Vec<u8>,
+    /// What is at other addresses than that, if they aren't all the same
+    files: Vec<(&'static str, Vec<u8>)>,
     ranges: bool,
     /// Ends each connection after so many bytes
     breaks_after: usize,
@@ -35,6 +37,7 @@ impl Default for Manners {
     fn default() -> Self {
         Self {
             content: Vec::new(),
+            files: Vec::new(),
             ranges: true,
             breaks_after: usize::MAX,
             most: usize::MAX,
@@ -101,10 +104,18 @@ impl Server {
         }
         let is_again = {
             let mut heard = heard.lock().unwrap();
+            let line = asked.lines().next()?;
+            let is_again = heard.iter().any(|it| it.lines().next() == Some(line));
             heard.push(asked.clone());
-            heard.len() > 1
+            is_again
         };
-        let (now, manners) = (manners, manners.lock().unwrap().clone());
+        let (now, mut manners) = (manners, manners.lock().unwrap().clone());
+        if !manners.files.is_empty() {
+            let path = asked.split([' ', '?']).nth(1)?;
+            let mut files = manners.files.iter();
+            let file = files.find(|(name, _)| path.strip_prefix('/') == Some(name));
+            manners.content = file.map(|(_, bytes)| bytes.clone()).unwrap_or_default();
+        }
         if manners.away {
             return None;
         }
@@ -228,7 +239,7 @@ impl Home for Rooms {
         self.0.join("parts")
     }
 
-    fn place(&self, part: &Path, name: &str) -> io::Result<PathBuf> {
+    fn place(&self, part: &Path, name: &str, _: Option<Saving>) -> io::Result<PathBuf> {
         crate::place_file(part, &self.0.join("files"), name)
     }
 }
@@ -309,7 +320,7 @@ fn a_lost_connection_costs_nothing() {
     let folder = Folder::new();
     let downloader = folder.downloader();
     let mut wish = link(server.url("a.zip"));
-    wish.is_file = true;
+    wish.kind = Some(Kind::File);
     downloader.add(wish).unwrap();
     assert!(fs::read(done(&downloader)).unwrap() == content);
     // The first answer has all of the file, and may have more on the way than is wanted of it.
@@ -403,7 +414,7 @@ fn servers_may_be_as_strict_as_they_like() {
         let folder = Folder::new();
         let downloader = folder.downloader();
         let mut wish = link(server.url("a.zip"));
-        wish.is_file = true;
+        wish.kind = Some(Kind::File);
         downloader.add(wish).unwrap();
         assert!(fs::read(done(&downloader)).unwrap() == content);
     };
@@ -437,7 +448,7 @@ fn a_link_that_ran_out_is_replaced_by_the_next_one() {
     let downloader = folder.downloader();
     let wish = |key: &str| Wish {
         size: Some(20 * MB as u64),
-        is_file: true,
+        kind: Some(Kind::File),
         ..link(server.url(&format!("a.zip?key={key}")))
     };
     let id = downloader.add(wish("1")).unwrap();
@@ -535,4 +546,219 @@ fn a_removed_download_leaves_nothing_behind() {
         assert!(started.elapsed() < Duration::from_secs(5));
         thread::sleep(Duration::from_millis(50));
     }
+}
+
+fn data(name: &str) -> Vec<u8> {
+    let path = format!("{}/tests/data/stream/{name}", env!("CARGO_MANIFEST_DIR"));
+    fs::read(path).unwrap()
+}
+
+/// The list of two parts of two seconds, with `head` before them and `between` them.
+fn list(head: &str, first: &str, between: &str, second: &str) -> Vec<u8> {
+    let list = format!(
+        "#EXTM3U\n#EXT-X-TARGETDURATION:2\n{head}#EXTINF:2,\n{first}\n{between}#EXTINF:2,\n{second}\n#EXT-X-ENDLIST\n"
+    );
+    list.into_bytes()
+}
+
+/// How the video in the parts `0.ts` and `1.ts` is served.
+fn packed() -> Manners {
+    let list = list("", "0.ts", "", "1.ts");
+    Manners {
+        files: vec![
+            ("list.m3u8", list),
+            ("0.ts", data("0.ts")),
+            ("1.ts", data("1.ts")),
+        ],
+        more: "",
+        ..Manners::default()
+    }
+}
+
+/// Downloads the list `name` of a server with `manners`, choosing the last quality.
+fn watch(manners: Manners, name: &str, saving: Saving) -> (Folder, PathBuf) {
+    let server = Server::new(manners);
+    let folder = Folder::new();
+    let downloader = folder.downloader();
+    let id = downloader.add(link(server.url(name))).unwrap();
+    let found = wait(&downloader, |it| !it.stage.is_active());
+    let video = found.video.unwrap_or_else(|| panic!("{:?}", found.stage));
+    assert_eq!(video.seconds, 4.);
+    let choice = Choice {
+        name: "Example: film".to_owned(),
+        quality: video.qualities.len() - 1,
+        sound: 0,
+        saving,
+    };
+    downloader.choose(&id, choice);
+    let path = done(&downloader);
+    assert!(folder.files("parts").is_empty());
+    (folder, path)
+}
+
+/// Whether the file at `path` is the whole video.
+fn is_whole(path: &Path, saving: Saving) {
+    let media = crate::media::Media::read(&mut fs::File::open(path).unwrap()).unwrap();
+    let about = media.about();
+    assert!((about.seconds - 4.).abs() < 0.25, "{}", about.seconds);
+    assert_eq!(
+        (about.pictures, about.sounds.len()),
+        (saving == Saving::Video, 1)
+    );
+    if saving == Saving::Video {
+        // Each second starts with a picture that needs no other. All are shown a little later than
+        // they are decoded, and the sound as well.
+        let starts = media.starts();
+        assert_eq!(starts.len(), 4);
+        for (second, start) in starts.into_iter().enumerate() {
+            assert!((start - second as f64).abs() < 0.25, "{start}");
+        }
+    }
+}
+
+#[test]
+fn a_video_becomes_one_file() {
+    let (_folder, path) = watch(packed(), "list.m3u8", Saving::Video);
+    assert_eq!(path.file_name().unwrap(), "Example_ film.mp4");
+    is_whole(&path, Saving::Video);
+    let (_folder, path) = watch(packed(), "list.m3u8", Saving::Sound);
+    assert_eq!(path.extension().unwrap(), "m4a");
+    is_whole(&path, Saving::Sound);
+}
+
+#[test]
+fn a_video_may_be_disguised() {
+    let mut manners = packed();
+    // As some film sites do
+    for (_, bytes) in &mut manners.files[1..] {
+        *bytes = [&b"\x89PNG\r\n\x1a\n G G"[..], bytes].concat();
+    }
+    manners.files[0].0 = "list.txt";
+    manners.more = "Content-Type: text/plain\r\n";
+    let (_folder, path) = watch(manners, "list.txt", Saving::Video);
+    is_whole(&path, Saving::Video);
+}
+
+#[test]
+fn a_video_may_be_encrypted() {
+    use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
+    let key = *b"0123456789abcdef";
+    let encrypted = |bytes: Vec<u8>, start: u128| {
+        let cipher = cbc::Encryptor::<aes::Aes128>::new(&key.into(), &start.to_be_bytes().into());
+        cipher.encrypt_padded_vec::<Pkcs7>(&bytes)
+    };
+    let mut manners = packed();
+    let head = "#EXT-X-MEDIA-SEQUENCE:5\n#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\n";
+    let next = "#EXT-X-KEY:METHOD=AES-128,URI=\"key\",IV=0x1F\n";
+    manners.files = vec![
+        ("list.m3u8", list(head, "0.ts", next, "1.ts")),
+        ("0.ts", encrypted(data("0.ts"), 5)),
+        ("1.ts", encrypted(data("1.ts"), 0x1f)),
+        ("key", key.to_vec()),
+    ];
+    let (_folder, path) = watch(manners, "list.m3u8", Saving::Video);
+    is_whole(&path, Saving::Video);
+}
+
+#[test]
+fn pictures_and_sound_may_come_apart() {
+    let main = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"b\",URI=\"sound.m3u8\"\n\
+        #EXT-X-STREAM-INF:BANDWIDTH=9000,RESOLUTION=1920x1080,AUDIO=\"a\"\npictures.m3u8\n\
+        #EXT-X-STREAM-INF:BANDWIDTH=900,RESOLUTION=640x360,AUDIO=\"a\"\npictures.m3u8\n";
+    let list = |name: &str| {
+        let head = format!("#EXT-X-MAP:URI=\"{name}.mp4\"\n");
+        list(&head, &format!("{name}0.m4s"), "", &format!("{name}1.m4s"))
+    };
+    let mut files = vec![
+        ("main.m3u8", main.as_bytes().to_vec()),
+        ("pictures.m3u8", list("pictures")),
+        ("sound.m3u8", list("sound")),
+    ];
+    let names = ["pictures.mp4", "pictures0.m4s", "pictures1.m4s"];
+    files.extend(names.map(|name| (name, data(name))));
+    files.extend(["sound.mp4", "sound0.m4s", "sound1.m4s"].map(|name| (name, data(name))));
+    let manners = Manners {
+        files,
+        more: "",
+        ..Manners::default()
+    };
+    for saving in [Saving::Video, Saving::Sound] {
+        let (_folder, path) = watch(manners.clone(), "main.m3u8", saving);
+        is_whole(&path, saving);
+    }
+}
+
+#[test]
+fn a_clock_may_start_anew() {
+    // The same part twice, as in a video with an ad in it
+    let mut manners = packed();
+    for between in ["#EXT-X-DISCONTINUITY\n", ""] {
+        manners.files[0].1 = list("", "0.ts", between, "0.ts?again");
+        let (_folder, path) = watch(manners.clone(), "list.m3u8", Saving::Video);
+        if !between.is_empty() {
+            is_whole(&path, Saving::Video);
+        }
+    }
+}
+
+#[test]
+fn a_video_goes_on_with_another_address() {
+    let mut manners = packed();
+    manners.files[2].1.clear();
+    let list = String::from_utf8(manners.files[0].1.clone()).unwrap();
+    let server = Server::new(manners);
+    let folder = Folder::new();
+    let downloader = folder.downloader();
+    let wish = |path: &str| Wish {
+        kind: Some(Kind::Stream),
+        page: Some("https://example.com/film".to_owned()),
+        name: Some("Example film".to_owned()),
+        list: Some(list.clone()),
+        ..link(server.url(path))
+    };
+    let id = downloader.add(wish("list.m3u8?1")).unwrap();
+    wait(&downloader, |it| it.stage == Stage::Choosing);
+    // The page had it already.
+    assert!(server.heard.lock().unwrap().is_empty());
+    let choice = Choice {
+        name: "Example film".to_owned(),
+        quality: 0,
+        sound: 0,
+        saving: Saving::Video,
+    };
+    downloader.choose(&id, choice);
+    let failed = wait(&downloader, |it| !it.stage.is_active());
+    assert_eq!(failed.stage, Stage::Failed(Failure::Unreadable));
+    assert_eq!(failed.got, data("0.ts").len() as u64);
+
+    server.change(|manners| {
+        manners
+            .files
+            .push(("new/list.m3u8", manners.files[0].1.clone()));
+        manners.files.push(("new/1.ts", data("1.ts")));
+    });
+    server.heard.lock().unwrap().clear();
+    assert_eq!(downloader.add(wish("new/list.m3u8")).unwrap(), id);
+    is_whole(&done(&downloader), Saving::Video);
+    let heard = server.heard.lock().unwrap();
+    assert!(!heard.iter().any(|it| it.contains("0.ts")));
+}
+
+#[test]
+fn some_videos_cannot_be_downloaded() {
+    let fails = |change: &dyn Fn(String) -> String, expected| {
+        let mut manners = packed();
+        let list = String::from_utf8(manners.files[0].1.clone()).unwrap();
+        manners.files[0].1 = change(list).into_bytes();
+        let server = Server::new(manners);
+        let folder = Folder::new();
+        let downloader = folder.downloader();
+        downloader.add(link(server.url("list.m3u8"))).unwrap();
+        let ended = wait(&downloader, |it| !it.stage.is_active());
+        assert_eq!(ended.stage, Stage::Failed(expected));
+    };
+    fails(&|list| list.replace("#EXT-X-ENDLIST", ""), Failure::Live);
+    let key = "#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://a\"\n#EXTINF";
+    fails(&|list| list.replacen("#EXTINF", key, 1), Failure::Protected);
+    fails(&|_| "<html>".to_owned(), Failure::Unreadable);
 }

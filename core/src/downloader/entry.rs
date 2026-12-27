@@ -10,7 +10,13 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
 
-use super::{Asked, Download, Stage, Wish, file::Plan, names, work::Work};
+use super::{
+    Asked, Choice, Download, Kind, Stage, Video, Wish,
+    file::Plan,
+    names,
+    stream::{self, Reel},
+    work::Work,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Entry {
@@ -24,13 +30,21 @@ pub(super) struct Entry {
     /// The name of its file, as far as it is known
     pub name: String,
     pub stage: Stage,
-    /// Whether it was looked at, or is known to be a file
-    pub is_file: bool,
+    /// What it is, once it was looked at
+    pub kind: Option<Kind>,
+    /// The page it was found on
+    pub page: Option<String>,
+    /// The list of a video, as the page got it
+    pub list: Option<String>,
     pub size: Option<u64>,
     /// The file it is put together in
     pub part: Option<PathBuf>,
-    /// What of it has come
+    /// What of a file has come
     pub plan: Option<Plan>,
+    /// What there is to choose from of a video, what was chosen, and what of that has come
+    pub video: Option<Video>,
+    pub choice: Option<Choice>,
+    pub reel: Option<Reel>,
 }
 
 /// Where the download `id` is written down.
@@ -49,7 +63,10 @@ pub(super) fn kept(folder: &Path) -> Vec<Entry> {
         let mut entry = entry
             .inspect_err(|error| log::warn!("couldn't read a download: {error}"))
             .ok()?;
-        if matches!(entry.stage, Stage::Running | Stage::Reconnecting) {
+        if matches!(
+            entry.stage,
+            Stage::Running | Stage::Reconnecting | Stage::Joining
+        ) {
             entry.stage = Stage::Waiting;
         }
         Some(entry)
@@ -77,10 +94,15 @@ impl Entry {
             asked: wish.asked,
             given: wish.name,
             stage: Stage::Paused,
-            is_file: wish.is_file,
+            kind: wish.kind,
+            page: wish.page,
+            list: wish.list,
             size: wish.size.filter(|size| *size > 0),
             part: None,
             plan: None,
+            video: None,
+            choice: None,
+            reel: None,
         };
         entry.stage = entry.next();
         entry
@@ -88,10 +110,13 @@ impl Entry {
 
     /// What is done next for it if nothing keeps it from going on.
     pub fn next(&self) -> Stage {
-        if self.is_file {
-            Stage::Waiting
-        } else {
-            Stage::Looking
+        match self.kind {
+            Some(Kind::File) => Stage::Waiting,
+            Some(Kind::Stream) if self.video.is_some() => match self.choice {
+                Some(_) => Stage::Waiting,
+                None => Stage::Choosing,
+            },
+            _ => Stage::Looking,
         }
     }
 
@@ -99,6 +124,13 @@ impl Entry {
     pub fn is(&self, url: &Url, wish: &Wish) -> bool {
         if matches!(self.stage, Stage::Done(_)) {
             return false;
+        }
+        // Its address is another one each time. A page can have several videos, but they aren't all
+        // stopped and called the same.
+        let is_stream = self.kind == Some(Kind::Stream) && wish.kind == Some(Kind::Stream);
+        let has_stopped = matches!(self.stage, Stage::Paused | Stage::Failed(_));
+        if is_stream && has_stopped && self.page.is_some() {
+            return self.page == wish.page && self.given == wish.name;
         }
         let same_size = wish.size.is_none() || self.size.is_none() || self.size == wish.size;
         let same_query = self.url.query() == url.query();
@@ -112,25 +144,44 @@ impl Entry {
     pub fn renew(&mut self, url: Url, wish: &Wish) {
         self.url = url;
         self.asked = wish.asked.clone();
-        self.stage = self.next();
+        if self.kind == Some(Kind::Stream) {
+            // What was chosen of it stays, and is looked for among what there is now.
+            self.list = wish.list.clone();
+            self.reel.iter_mut().for_each(Reel::renew);
+            self.stage = Stage::Looking;
+        } else {
+            self.stage = self.next();
+        }
     }
 
     /// How many of its bytes have come.
     pub fn got(&self) -> u64 {
-        self.plan.as_ref().map_or(0, Plan::got)
+        let file = self.plan.as_ref().map(Plan::got);
+        file.or(self.reel.as_ref().map(Reel::got)).unwrap_or(0)
     }
 
-    /// Forgets what is only needed until it is there, such as the user's cookies.
-    pub fn settle(&mut self) {
+    /// Notes that it is at `path`, and forgets and deletes what is only needed until then, such as the user's cookies.
+    pub fn settle(&mut self, path: PathBuf) -> Stage {
+        self.delete_parts();
         self.size = self.size.or(Some(self.got()));
+        (self.list, self.video, self.choice, self.reel) = (None, None, None, None);
+        // It may have got a number, or another ending. On Android it is no path that names it.
+        let name = path.file_name().filter(|_| path.is_absolute());
+        if let Some(name) = name.and_then(|name| name.to_str()) {
+            self.name = name.to_owned();
+        }
         self.asked = Asked::default();
         self.plan = None;
         self.part = None;
+        Stage::Done(path)
     }
 
     pub fn delete_parts(&self) {
         if let Some(part) = &self.part {
             _ = fs::remove_file(part);
+            for other in stream::others(part) {
+                _ = fs::remove_file(other);
+            }
         }
     }
 
@@ -145,6 +196,9 @@ impl Entry {
 
     pub fn shown(&self, work: Option<&Work>) -> Download {
         let is_done = matches!(self.stage, Stage::Done(_));
+        let told = || Some((self.got() as f64 / f64::from(self.reel.as_ref()?.share)) as u64);
+        let told = || told().filter(|size| *size > 0 && *size < u64::MAX);
+        let size = self.size.or_else(|| work?.size()).or_else(told);
         let got = work.map_or_else(|| self.got(), Work::got);
         let speed = work
             .filter(|_| self.stage == Stage::Running)
@@ -153,14 +207,11 @@ impl Entry {
             id: self.id.clone(),
             name: self.name.clone(),
             stage: self.stage.clone(),
-            size: self.size,
-            got: if is_done {
-                self.size.unwrap_or(got)
-            } else {
-                got
-            },
+            size,
+            got: if is_done { size.unwrap_or(got) } else { got },
             speed,
             resumes: self.plan.as_ref().is_none_or(|plan| plan.ranged),
+            video: self.video.clone().filter(|_| self.stage == Stage::Choosing),
         }
     }
 }

@@ -765,31 +765,53 @@ fn add(
 pub(crate) fn pictures(file: &[u8]) -> Result<(Format, Pictures)> {
     let movie = Movie::read(&mut Cursor::new(file))?;
     let track = movie.pictures().ok_or(Error::Nothing)?;
+    let (format, _, pictures) = frames(track, file)?;
+    Ok((format, pictures))
+}
+
+/// The pictures and the first sound in `file`, each with how it is coded and the time at which the file
+/// starts for it.
+pub(crate) fn tracks(file: &[u8]) -> Result<Vec<(Format, i64, Pictures)>> {
+    let movie = Movie::read(&mut Cursor::new(file))?;
+    let tracks = movie.pictures().into_iter().chain(movie.sounds().next());
+    tracks.map(|track| frames(track, file)).collect()
+}
+
+/// What `track` holds, which is a part of `file`.
+fn frames(track: &Track, file: &[u8]) -> Result<(Format, i64, Pictures)> {
     let (kind, about) = track.formats().next().ok_or(TABLES)?;
-    let mut fields = Fields(about);
-    // What is the same in the description of all pictures
-    fields.bytes(24)?;
-    let format = Format::Described {
-        width: fields.number(2)? as u16,
-        height: fields.number(2)? as u16,
-        units: track.units,
-        entry: boxed(kind, &[about]),
+    let entry = boxed(kind, &[about]);
+    let format = if track.kind == Kind::Pictures {
+        let mut fields = Fields(about);
+        // What is the same in the description of all pictures
+        fields.bytes(24)?;
+        Format::Described {
+            width: fields.number(2)? as u16,
+            height: fields.number(2)? as u16,
+            units: track.units,
+            entry,
+        }
+    } else {
+        Format::DescribedSound {
+            units: track.units,
+            entry,
+        }
     };
-    let mut pictures = Pictures::default();
+    let mut frames = Pictures::default();
     for sample in &track.samples {
         let start = usize::try_from(sample.at).map_err(|_| TABLES)?;
         let bytes = file
             .get(start..)
             .and_then(|it| it.get(..sample.size as usize));
-        pictures.bytes.extend(bytes.ok_or(SHORT)?);
-        pictures.frames.push(Frame {
+        frames.bytes.extend(bytes.ok_or(SHORT)?);
+        frames.frames.push(Frame {
             size: sample.size,
             time: sample.time.try_into().map_err(|_| TABLES)?,
-            delay: sample.delay.try_into().map_err(|_| TABLES)?,
+            delay: sample.delay,
             key: sample.key,
         });
     }
-    Ok((format, pictures))
+    Ok((format, track.zero, frames))
 }
 
 /// What of a track goes into a new file.
