@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr5zc8hHJ/QARvL8r0KzU7ZCVwnx4KpAoK0tuQnX6WqYLivrA2NQi0tT0edz0/ohtmQbL+CL2Pxnz6E0NoAvi7c2d67bXtI50scjjgm4zpMcn8lwE1r95i2UH4OL09s+aVL4+HMLGdYvDlSbatmC/B+d1VpBvBlLIV2FAi9CaRhTH60OC0Lp53C3aeWLCcgqDVZ40E6oasYWAlvPxqlAaN/rnbPW1frmJ0tt8uqk+WHBX/zrrQSY1vnQHWzzAKZ6l0CuM5WFbHwNEr9UVXtTdLuvjIsyTdUe0HUqNGBGRgPFuo29N4Fwl28Peylnlod5FuaMfRpuq+YI1afNdrP9p8QIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "contextMenus",
+    "cookies",
+    "downloads",
+    "nativeMessaging",
+    "storage",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/page.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
+}

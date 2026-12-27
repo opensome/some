@@ -1,0 +1,23 @@
+{
+  "name": { "message": "Some İndirici" },
+  "description": { "message": "Sayfadaki videoları bulur; onları ve büyük indirmeleri Some'a verir." },
+  "menu": { "message": "Some ile indir" },
+  "found": { "message": "Bu sayfada" },
+  "download": { "message": "Some ile indir" },
+  "sent": { "message": "Some'a gönderildi" },
+  "failed": { "message": "Some bunu almadı. Tekrar dene." },
+  "none": { "message": "Henüz bir şey bulunamadı" },
+  "none_message": { "message": "Videoyu başlatıp biraz bekle." },
+  "protected": { "message": "Bu video korumalı" },
+  "protected_message": { "message": "Sitesi yalnızca tarayıcıda oynatılmasına izin veriyor, bu yüzden indirilemez." },
+  "missing": { "message": "Some bağlı değil" },
+  "missing_message": { "message": "Some'ı açıp Araçlar'dan İndirici'ye bir kez gir." },
+  "taken": { "message": "Some ile indiriliyor" },
+  "back": { "message": "Tarayıcıyla indir" },
+  "open": { "message": "Some'ı aç" },
+  "takes": { "message": "Büyük indirmeleri devret" },
+  "takes_message": { "message": "50 MB üstü dosyalar" },
+  "live": { "message": "Canlı yayın, indirilemez" },
+  "video": { "message": "Video" },
+  "sound": { "message": "Ses" }
+}
