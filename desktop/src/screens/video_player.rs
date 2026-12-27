@@ -8,7 +8,7 @@ use some_core::{
     youtube::Storyboard,
 };
 
-use super::music_player::play_symbol;
+use super::music_player::{play_symbol, volume_bar, volume_symbol};
 use crate::{
     actions::Action,
     app::{Panel, Player, SomeApp},
@@ -80,6 +80,13 @@ fn shrink_button(ui: &Ui) -> MaterialTooltip {
         Some("I"),
         ui.act(|app, window, cx| app.shrink(window, cx)),
     )
+}
+
+/// Mutes the video.
+fn mute_button(app: &SomeApp, ui: &Ui) -> MaterialTooltip {
+    let (symbol, label) = volume_symbol(app);
+    let mute = ui.act(|app, window, cx| app.toggle_mute(window, cx));
+    pressed_on_picture("mute", symbol, label, Some("M"), mute)
 }
 
 fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> MaterialTooltip {
@@ -197,13 +204,15 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
                     .child(filled("fast_forward").size(rem(20.)).color(white())),
             )
         }))
-        .children(
-            film.told()
-                .map(|told| word(white_text(TypeRole::LabelLarge, told))),
-        )
 }
 
-/// A word on what was just done, over the top of the picture.
+/// What was just done to the video, for a moment.
+fn told(app: &SomeApp) -> Option<Div> {
+    let told = app.film.told()?;
+    Some(word(white_text(TypeRole::LabelLarge, told)))
+}
+
+/// A word over the top of the picture.
 fn word(word: Div) -> Div {
     row()
         .absolute()
@@ -317,6 +326,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
                 .flex_1()
                 .truncate(),
         )
+        .child(mute_button(app, ui))
         .child(shrink_button(ui))
         .child(picture_button(
             ui,
@@ -374,6 +384,8 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
             // Above the timeline and the chapter's name.
             player.child(skip_notice(ui, &skip).bottom(rem(108.)).right(rem(16.)))
         })
+        // Under the title.
+        .children(told(app).map(|word| word.top(rem(TITLE_BAR + 64.))))
 }
 
 /// The seconds the video is in, in minutes and hours.
@@ -479,6 +491,12 @@ fn timeline(app: &SomeApp, ui: &Ui) -> Div {
         )
 }
 
+/// What the bars over a video are drawn in, up to where they are and after that.
+fn inks() -> [Hsla; 2] {
+    let primary = theme::color_over_video(ColorRole::PRIMARY);
+    [primary, white().opacity(0.3)]
+}
+
 /// The seek bar, cut at the chapters, with the frame it is dragged to over it.
 pub fn chapters_bar(app: &SomeApp) -> Div {
     let film = &app.film;
@@ -498,14 +516,14 @@ pub fn chapters_bar(app: &SomeApp) -> Div {
         .and_then(|at| Some(above(at, storyboard_frame(board?, film.time()))));
     seek_bar(
         &app.video_position,
+        texts::player_position(),
         film.at(),
         film.percent(film.status.loaded),
         starts,
         film.skips
             .iter()
             .map(|skip| (film.percent(skip.start), film.percent(skip.end))),
-        theme::color_over_video(ColorRole::PRIMARY),
-        white().opacity(0.3),
+        inks(),
     )
     .children(preview)
 }
@@ -827,6 +845,9 @@ fn panel_card(app: &SomeApp, ui: &Ui, room: f32, actions: bool, bottom: f32) -> 
 /// From the picture's foot to a panel over it, which leaves the controls clear.
 const PANEL_FOOT: f32 = 72.;
 
+/// The width of a video from which there is room at its foot for how loud it plays.
+const VOLUME_FITS: f32 = 640.;
+
 /// The video with its controls over its foot, which show while the pointer moves over it and while
 /// it is paused. `height` is how high it is drawn.
 fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
@@ -869,6 +890,10 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             Some("→"),
             |app, cx| app.step(STEP, cx),
         ))
+        .child(mute_button(app, ui).placement(gpui_base::Placement::Top))
+        .when(full || height * 16. / 9. >= VOLUME_FITS, |foot| {
+            foot.child(volume_bar(app, inks()).mr(rem(4.)))
+        })
         .map(|foot| {
             if app.film.is_live() {
                 foot.child(time(elapsed(app)))
@@ -944,6 +969,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             // Above the seek bar, whether that shows or not, so that it can be pressed.
             stage.child(skip_notice(ui, &skip).bottom(rem(88.)).right(rem(16.)))
         })
+        .children(told(app))
         .when(full, |stage| {
             // Below the window's buttons.
             stage.children(panel_card(app, ui, height - TOP_BAR, true, PANEL_FOOT))
@@ -1409,7 +1435,7 @@ fn short(app: &SomeApp, ui: &Ui, index: usize, height: f32) -> Div {
                     .justify_center()
                     .child(play_button(app, ui, IconButtonVariant::Tonal))
             });
-            short.children(notice).children(paused)
+            short.children(notice).children(paused).children(told(app))
         })
 }
 
@@ -1451,6 +1477,8 @@ pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
                     Some("Esc"),
                     |app, _| app.close_player(),
                 ))
+                .child(div().flex_1())
+                .child(mute_button(app, ui))
                 .child(picture_button(
                     ui,
                     "short-options",
@@ -1494,6 +1522,12 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
         .selected(liked)
         .on_click(ui.act(move |app, _, cx| app.act(action, short.clone(), cx)));
     let like = tip(like, "like-short", action.label()).placement(gpui_base::Placement::Right);
+    let (symbol, label) = volume_symbol(app);
+    let mute = IconButton::new("mute", icon(symbol), label)
+        .variant(IconButtonVariant::Tonal)
+        .button_size(ButtonSize::Medium)
+        .on_click(ui.act(|app, window, cx| app.toggle_mute(window, cx)));
+    let mute = tip(mute, "mute", keyed(label, "M")).placement(gpui_base::Placement::Right);
     let buttons = column()
         .h_full()
         .justify_between()
@@ -1516,6 +1550,7 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
         .child(
             column()
                 .gap(rem(8.))
+                .child(mute)
                 .child(like)
                 .child(button(
                     "add-short",

@@ -75,6 +75,10 @@
     <string name="player_grow">Geri büyüt</string>
 
     <!-- The list of what the keys do -->
+    <string name="player_mute">Sesi kapat</string>
+    <string name="player_unmute">Sesi aç</string>
+    <string name="player_muted">Ses kapalı</string>
+    <string name="player_volume">Ses düzeyi</string>
     <string name="shortcuts">Klavye kısayolları</string>
     <string name="shortcuts_space">Boşluk</string>
     <string name="shortcuts_playing">Oynatma</string>
@@ -85,6 +89,8 @@
     <string name="shortcuts_repeat">Tekrarla</string>
     <string name="shortcuts_previous_chapter">Önceki bölüm</string>
     <string name="shortcuts_next_chapter">Sonraki bölüm</string>
+    <string name="shortcuts_louder">Sesi yükselt</string>
+    <string name="shortcuts_quieter">Sesi azalt</string>
     <string name="shortcuts_slower">Yavaşlat</string>
     <string name="shortcuts_faster">Hızlandır</string>
     <string name="shortcuts_previous_short">Önceki Short</string>

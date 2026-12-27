@@ -198,6 +198,42 @@ pub fn play_symbol(app: &SomeApp) -> (&'static str, &'static str) {
     }
 }
 
+/// The symbol of how loud it plays, and what a press on it does.
+pub fn volume_symbol(app: &SomeApp) -> (&'static str, &'static str) {
+    match app.volume() {
+        0 => ("volume_off", texts::player_unmute()),
+        volume if volume < 50 => ("volume_down", texts::player_mute()),
+        _ => ("volume_up", texts::player_mute()),
+    }
+}
+
+fn mute_button(app: &SomeApp, ui: &Ui) -> Div {
+    let (symbol, label) = volume_symbol(app);
+    let mute = IconButton::new("mute", icon(symbol), label)
+        .on_click(ui.act(|app, window, cx| app.toggle_mute(window, cx)));
+    div()
+        .debug_selector(|| "mute".into())
+        .child(tip(mute, "mute", keyed(label, "M")))
+}
+
+/// The width from which there is room beside the controls for how loud it plays.
+const VOLUME_FITS: f32 = 1160.;
+
+/// How loud it plays, as a small seek bar.
+pub fn volume_bar(app: &SomeApp, inks: [Hsla; 2]) -> Div {
+    let at = app.volume() as f32;
+    let label = texts::player_volume();
+    row().w(rem(80.)).flex_shrink_0().child(seek_bar(
+        &app.volume_slider,
+        label,
+        at,
+        0.,
+        [0.],
+        [],
+        inks,
+    ))
+}
+
 /// Shrinks the window to what plays.
 pub fn shrink_button(ui: &Ui) -> Div {
     let label = texts::player_shrink();
@@ -304,8 +340,8 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
     } else {
         &app.music_position
     };
-    let ink = color(ColorRole::PRIMARY).into();
-    let track = color(ColorRole::OUTLINE_VARIANT).into();
+    let position = texts::player_position();
+    let inks = [ColorRole::PRIMARY, ColorRole::OUTLINE_VARIANT].map(|role| color(role).into());
     let queue = (!video).then(|| {
         let button = IconButton::new("show-queue", icon("queue_music"), texts::music_up_next())
             .toggle(true)
@@ -323,6 +359,10 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
     let end = row()
         .flex_shrink_0()
         .gap(rem(4.))
+        .child(mute_button(app, ui))
+        .when(ui.width >= VOLUME_FITS, |end| {
+            end.child(volume_bar(app, inks).mr(rem(8.)))
+        })
         .children(queue)
         .when(!video, |end| end.child(song_options(app, ui)))
         .when(app.player != Some(Player::Shorts), |end| {
@@ -348,7 +388,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
                     .top(rem(-4.))
                     .left(rem(16.))
                     .right(rem(16.))
-                    .child(seek_bar(slider, at, 0., [0.], [], ink, track)),
+                    .child(seek_bar(slider, position, at, 0., [0.], [], inks)),
             );
     }
     let time = |time: String| {
@@ -375,7 +415,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
                     .w_full()
                     .gap(rem(8.))
                     .child(time(words::length(elapsed as u64)).text_right())
-                    .child(seek_bar(slider, at, 0., [0.], [], ink, track))
+                    .child(seek_bar(slider, position, at, 0., [0.], [], inks))
                     .child(if video && app.film.is_live() {
                         live_button(app, ui, color(ColorRole::ON_SURFACE).into())
                     } else {
@@ -603,6 +643,7 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
                 .justify_center()
                 .children(source(app, ui)),
         )
+        .child(mute_button(app, ui))
         .child(shrink_button(ui))
         .child(song_options(app, ui))
 }

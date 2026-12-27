@@ -328,6 +328,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "video-player" => app.play_video(sample::a_video(1), cx),
         "shorts-player" => app.play_short(&Item::new("short", 0, &sample::shorts(16)), cx),
         "paused" => app.toggle_play(cx),
+        "muted" => app.toggle_mute(window, cx),
+        "quiet" => app.settings.volume = 30,
         "queue" => app.queue_open = true,
         "play-song" => app.play_songs(&sample::songs(24), 2, None, cx),
         "open-player" => app.open_player(),

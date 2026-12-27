@@ -289,7 +289,7 @@ enum Seen {
 /// What plays of the open file.
 #[derive(Default)]
 pub struct Preview {
-    player: Option<Player>,
+    pub player: Option<Player>,
     changes: Option<Task<()>>,
     /// The frame it is at
     pub frame: Option<Picture>,
@@ -812,6 +812,7 @@ impl SomeApp {
     }
 
     fn open_preview(&mut self, cx: &mut Context<Self>) {
+        let volume = self.volume();
         let Some(job) = &mut self.bench.job else {
             return;
         };
@@ -823,6 +824,7 @@ impl SomeApp {
                 return;
             }
         };
+        player.volume(volume);
         player.open(player::Media {
             source: job.path.to_string_lossy().into_owned(),
             start: Some(job.preview.at),

@@ -168,7 +168,7 @@ pub struct Film {
     held: bool,
     /// Whether the press that ended last held it down
     was_held: bool,
-    player: Option<Player>,
+    pub player: Option<Player>,
     changes: Option<Task<()>>,
     loading: Option<Task<()>>,
     /// Asks for what is around it, or for the Shorts beside it
@@ -815,6 +815,7 @@ impl SomeApp {
         };
         if self.film.player.is_none() {
             let player = Player::video(adapter);
+            self.tune(&player);
             if let Some(place) = self.film.shown.get() {
                 place.tell(&player);
             }

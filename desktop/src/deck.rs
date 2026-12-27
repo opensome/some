@@ -56,7 +56,7 @@ pub struct Deck {
     pub joining: Option<Task<()>>,
     /// Where the songs' sound is, by their IDs, and when that was asked. The last one is first.
     addresses: Vec<(String, Instant, String)>,
-    player: Option<Player>,
+    pub player: Option<Player>,
     changes: Option<Task<()>>,
     loading: Option<Task<()>>,
     /// Asks for the address of the next song
@@ -393,6 +393,7 @@ impl SomeApp {
         }
         if self.deck.player.is_none() {
             let player = Player::sound();
+            self.tune(&player);
             let changes = player.changes.clone();
             let window = self.window;
             self.deck.player = Some(player);

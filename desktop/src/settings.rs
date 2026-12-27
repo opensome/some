@@ -31,6 +31,8 @@ pub struct Settings {
     pub download_quality: u32,
     /// Whether videos skip what SponsorBlock marks
     pub skips: bool,
+    /// How loud the app plays, in percent
+    pub volume: u32,
     /// Whether the app looks for its new versions by itself, and says so
     pub updates: bool,
 }
@@ -45,6 +47,7 @@ impl Default for Settings {
             // YouTube has no more in H.264, which plays everywhere.
             download_quality: 1080,
             skips: true,
+            volume: 100,
             updates: true,
         }
     }

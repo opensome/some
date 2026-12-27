@@ -179,8 +179,8 @@ the end of its section.
   Left and Right go by 10 seconds in music as in a video, like the buttons. F11 is Windows' own key for the
   full screen, and Ctrl with a number opens a tab as in browsers.
 - **Ctrl+, opens the settings and F1 the list of keys**, as in most apps on Windows, beside Ctrl+5 and `?`.
-- **Only what the app has a button for has a key**, so there is none for going on by one frame. Liking has none,
-  since every app has another: `+` in YouTube Music, Alt+Shift+B in Spotify.
+- **Only what the app has a button for has a key**, so there is none for going on by one frame. Liking has none
+  yet, since every app has another: `+` in YouTube Music, Alt+Shift+B in Spotify.
 - **Ctrl+B shows and hides the navigation's names**, as it does the side bar of VS Code. It makes text bold
   elsewhere, of which there is none here.
 - **No key changes the theme.** No app was found with one that people would know, and Ctrl+D, which was thought
@@ -188,9 +188,13 @@ the end of its section.
 - **`?` lists them all**, as on YouTube, and so does Settings, since a key alone is never the only way to
   something. The tooltip of a button names its key too. `src/keys.rs` has the list, and what the keys do
   is in `SomeApp::press_key`: a change goes into both.
-- **There is no setting for them, and no key for the volume**, as the app has no volume of its own.
-- **A new speed shows over the video for a moment**, since nothing else says it. The keys for it only work where
-  the video is seen.
+- **There is no setting for them.**
+- **The app has a volume of its own**, as other players do: Windows' keys turn everything down, and its mixer is
+  far away. It is one for all that plays and is kept. M mutes, Up and Down turn it over an open video by 5%, as
+  on YouTube, and Ctrl with them always, as in Apple Music, since they turn the Shorts. Every player has a button
+  for it, and a slider where there is room. That it was muted isn't kept: the app would start silent.
+- **A new speed or volume shows over the video for a moment**, as the controls may be hidden. The keys for the
+  speed only work where the video is seen.
 - **C shows the subtitles that showed last**, or those in the app's language, or else the first.
 - **Ctrl+2 leads to the search field on a wide window**, which has no tab for it. The numbers stay the same at
   every size of the window that way.

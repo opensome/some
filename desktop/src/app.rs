@@ -48,6 +48,7 @@ use crate::{
     ui::*,
     updates::Updates,
     views::Views,
+    volume,
     zoom::Zoom,
 };
 
@@ -458,6 +459,9 @@ pub struct SomeApp {
     pub text_input: Entity<TextareaState>,
     pub music_position: Entity<SliderState>,
     pub video_position: Entity<SliderState>,
+    pub volume_slider: Entity<SliderState>,
+    /// Whether it plays without a sound. Isn't kept: the app would start silent, and not say why.
+    pub muted: bool,
     /// Has the keyboard while nothing else does.
     focus: FocusHandle,
     ui: Ui,
@@ -619,6 +623,8 @@ impl SomeApp {
             text_input,
             music_position: deck::seek_slider(cx),
             video_position: film::seek_slider(cx),
+            volume_slider: volume::slider(settings.volume, cx),
+            muted: false,
             focus,
             ui: Ui::new(cx.weak_entity()),
         };
@@ -1064,6 +1070,9 @@ impl SomeApp {
                     | "right"
                     | "l"
                     | "c"
+                    | "m"
+                    | "up"
+                    | "down"
                     | "i"
                     | keys::DOTTED_I
             )
@@ -1104,6 +1113,8 @@ impl SomeApp {
             "left" if ctrl && music => self.skip(false, cx),
             "right" if ctrl && video => self.turn_chapter(true, cx),
             "left" if ctrl && video => self.turn_chapter(false, cx),
+            "up" if ctrl && self.player.is_some() => self.turn_volume(true, window, cx),
+            "down" if ctrl && self.player.is_some() => self.turn_volume(false, window, cx),
             "b" if ctrl && !asked && self.can_toggle_rail() => self.toggle_rail(),
             "1" | "2" | "3" | "4" | "5" if ctrl && !asked => {
                 let place = usize::from(stroke.key.as_bytes()[0] - b'1');
@@ -1141,6 +1152,9 @@ impl SomeApp {
                     self.seek_song(self.deck.length() * part, cx);
                 }
             }
+            "up" if watched => self.turn_volume(true, window, cx),
+            "down" if watched => self.turn_volume(false, window, cx),
+            "m" if self.player.is_some() => self.toggle_mute(window, cx),
             "s" if music => self.shuffle_queue(cx),
             "r" if music => self.turn_repeat(cx),
             "<" if watched => self.turn_speed(false, cx),

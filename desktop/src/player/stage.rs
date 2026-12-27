@@ -57,6 +57,7 @@ pub struct Stage<'a> {
     leaving: Vec<(Engine, Instant)>,
     paused: bool,
     speed: f32,
+    volume: u32,
     fills: bool,
 }
 
@@ -80,6 +81,7 @@ impl<'a> Stage<'a> {
             leaving: Vec::new(),
             paused: false,
             speed: 1.,
+            volume: 100,
             fills: false,
         })
     }
@@ -95,6 +97,7 @@ impl<'a> Stage<'a> {
             Order::Close => self.dismiss()?,
             Order::Pause(paused) => self.paused = *paused,
             Order::Speed(speed) => self.speed = *speed,
+            Order::Volume(volume) => self.volume = *volume,
             Order::Fill(fills) => self.fills = *fills,
             Order::Show(size) => {
                 if let Some(screen) = &mut self.screen {
@@ -111,7 +114,7 @@ impl<'a> Stage<'a> {
                     }
                     next.send(*position)?;
                 }
-                Order::Speed(_) | Order::Fill(_) | Order::Subtitles(_) => {
+                Order::Speed(_) | Order::Volume(_) | Order::Fill(_) | Order::Subtitles(_) => {
                     next.engine.follow(order.clone())?;
                 }
                 _ => {}
@@ -132,6 +135,7 @@ impl<'a> Stage<'a> {
         let start = (!is_live).then(|| self.after(here, ahead, &media));
         let mut engine = Engine::new(&self.options, self.shared, self.screen.as_ref())?;
         engine.follow(Order::Fill(self.fills))?;
+        engine.follow(Order::Volume(self.volume))?;
         engine.follow(Order::Open(Media {
             start,
             paused: true,

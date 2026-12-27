@@ -48,6 +48,7 @@ mod transfers;
 mod ui;
 mod updates;
 mod views;
+mod volume;
 mod words;
 mod zoom;
 
