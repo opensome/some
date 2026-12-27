@@ -4,14 +4,12 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import kotlin.time.Duration.Companion.hours
+import dev.odest.some.download.KeepAwake
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +30,7 @@ class TransferService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var following: Job? = null
-    private var wakeLock: PowerManager.WakeLock? = null
-    private var wifiLock: WifiManager.WifiLock? = null
+    private val awake by lazy { KeepAwake(this, "transfer") }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,7 +46,8 @@ class TransferService : Service() {
             // The app has left the screen just now. The files go on for as long as Android lets them.
             Log.w("Some", "The transfer can't stay in the foreground", e)
         }
-        if (following == null) stayAwake() else following?.cancel()
+        awake.hold()
+        following?.cancel()
         following = scope.launch { follow(notifications, startId) }
         return START_NOT_STICKY
     }
@@ -73,30 +71,15 @@ class TransferService : Service() {
             }
     }
 
-    /** Keeps the processor and the Wi-Fi from sleeping with the screen. */
-    private fun stayAwake() {
-        wakeLock = getSystemService(PowerManager::class.java)
-            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "some:transfer")
-            // Lets go by itself, should anything keep the service from it.
-            ?.apply { acquire(LongestTime.inWholeMilliseconds) }
-        // The mode that came after it only counts while the screen is on.
-        @Suppress("DEPRECATION")
-        wifiLock = applicationContext.getSystemService(WifiManager::class.java)
-            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "some:transfer")
-            ?.apply { acquire() }
-    }
-
     override fun onDestroy() {
         scope.cancel()
-        wakeLock?.takeIf { it.isHeld }?.release()
-        wifiLock?.takeIf { it.isHeld }?.release()
+        awake.release()
         super.onDestroy()
     }
 
     companion object {
         private const val ACTION_STOP = "dev.odest.some.action.STOP_TRANSFERS"
         private val UpdateTime = 500.milliseconds
-        private val LongestTime = 12.hours
 
         /** Stays with the transfer that has just begun. */
         fun start(context: Context) = try {
