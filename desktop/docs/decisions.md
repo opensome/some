@@ -192,7 +192,8 @@ the end of its section.
 - **The app has a volume of its own**, as other players do: Windows' keys turn everything down, and its mixer is
   far away. It is one for all that plays and is kept. M mutes, Up and Down turn it over an open video by 5%, as
   on YouTube, and Ctrl with them always, as in Apple Music, since they turn the Shorts. Every player has a button
-  for it, the preview of the media tools too, and a slider where there is room. That it was muted isn't kept: the app would start silent.
+  for it, the preview of the media tools too, and a slider where there is room. That it was muted isn't kept:
+  the app would start silent.
 - **A new speed or volume shows over the video for a moment**, as the controls may be hidden. The keys for the
   speed only work where the video is seen.
 - **C shows the subtitles that showed last**, or those in the app's language, or else the first.
