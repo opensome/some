@@ -268,6 +268,10 @@ the end of its section.
 
 `some` does from a terminal what the app does, whether that is open or not.
 
+- **It has what the app does that ends by itself**: downloading, searching for that, sending and receiving, the
+  media tools, and identifying a song. Playing, the library, and settings need a window, and stay there. There
+  is nothing the app doesn't have, such as other formats, and no completions, for which PowerShell's profile
+  would have to be changed.
 - **It is a program of its own**, in `cli/`, that uses the core, does one thing, and ends. Nothing stays in
   the background. The app is made for a window: Windows gives such a program no terminal to write to.
 - **It is `some-cli.exe` when it is built and `bin\some.exe` where it is installed.** The installer adds that
@@ -306,6 +310,7 @@ the end of its section.
 - **`tags` shows what songs say and corrects it**, as the app's page for that, but in several files at once: an
   album is set for all of its songs with one line. What goes is named with `--remove`, since the old PowerShell
   leaves an empty text such as `--title ""` out, and the next word would become the title.
+- **`identify` listens through the microphone**, as the app does, and asks whether to download the song.
 - **Several files are worked on one after the other**, and one that fails doesn't keep the rest from being done.
 - **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
   With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it

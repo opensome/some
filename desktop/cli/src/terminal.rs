@@ -49,6 +49,11 @@ pub fn ask(question: &str) -> Result<String, Trouble> {
     Ok(line.trim().to_owned())
 }
 
+/// Whether `line` answers a question with yes. Anything else is a no.
+pub fn agrees(line: &str) -> bool {
+    ["y", "yes"].contains(&&*line.to_lowercase())
+}
+
 /// Something that turns while `what` is waited for. It is gone at the end, and not there at all where
 /// nobody could see it.
 pub fn waiting(what: String) -> ProgressBar {
@@ -154,6 +159,12 @@ mod tests {
         assert_eq!(read, r#"["\u011f \"quoted\"","\ud83c\udfb5"]"#);
         let back: Vec<String> = serde_json::from_str(&read).unwrap();
         assert_eq!(back, ["ğ \"quoted\"", "🎵"]);
+    }
+
+    #[test]
+    fn only_a_yes_is_one() {
+        assert!(["y", "Y", "yes"].into_iter().all(agrees));
+        assert!(!["", "n", "no", "yep"].into_iter().any(agrees));
     }
 
     #[test]

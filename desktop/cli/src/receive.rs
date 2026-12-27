@@ -17,7 +17,7 @@ use crate::{
     arrivals::{self, room_for},
     is_stopped,
     nearby::{follow, join},
-    terminal::{EVERY, ask, complain, counted, give, is_attended, plain, waiting},
+    terminal::{EVERY, agrees, ask, complain, counted, give, is_attended, plain, waiting},
 };
 
 /// The most files of an offer that are named
@@ -128,10 +128,6 @@ fn wants(nearby: &Nearby, offer: &Offer, dir: Option<&Path>, yes: bool) -> Resul
     Ok(takes)
 }
 
-fn agrees(line: &str) -> bool {
-    ["y", "yes"].contains(&&*line.to_lowercase())
-}
-
 /// Saves what comes with `receiving` and gives where each file is.
 fn save(
     nearby: &Nearby,
@@ -191,16 +187,5 @@ fn conclude(transfer: &Transfer) -> Result<(), Trouble> {
             eprintln!("Received {arrived} of {all} from {name}");
             Err(Trouble::Said)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_yes_is_one() {
-        assert!(["y", "Y", "yes"].into_iter().all(agrees));
-        assert!(!["", "n", "no", "yep"].into_iter().any(agrees));
     }
 }

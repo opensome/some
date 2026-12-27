@@ -44,7 +44,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
 - **Keyboard shortcuts (Windows):** for playback, tabs and tools. Press <kbd>?</kbd> to see them all.
-- **Command line (Windows):** `some download <link>` and `some send <file>` in a terminal, without opening the app.
+- **Command line (Windows):** download, search, send, receive, cut, correct tags and identify a song from a terminal, without opening the app.
 - **Privacy:** no account, no sign-in, no ads. Search history and downloads stay on your device, and your library goes only to the devices you pair with it.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
 
@@ -81,12 +81,20 @@ Requires 64-bit Windows 10 or 11.
 It also adds the command `some` for terminals opened after the installation:
 
 ```sh
-some download "https://www.youtube.com/watch?v=VIDEO"           # save a video
-some download --music "https://youtu.be/VIDEO"                  # save only its sound, as music
-some send photo.jpg "My folder" --to "My phone"                 # send to a device with Some or LocalSend
+some download "https://www.youtube.com/watch?v=VIDEO"   # save a video, a song, an album or a playlist
+some download --music "https://youtu.be/VIDEO"          # save only its sound, as music
+some search --music example song                        # find songs, and pick which to download
+some send photo.jpg "My folder" --to "My phone"         # send to a device with Some or LocalSend
+some receive                                            # take what such a device sends
+some devices                                            # list them
+some cut film.mp4 --from 1:02 --to 2:30                 # keep only a part, as a new file
+some extract-sound film.mp4                             # save the sound of a video as a song
+some remove-sound film.mp4                              # save a copy of it without its sound
+some tags song.mp3 --title "Example song"               # show or correct what a song says about itself
+some identify                                           # find out which song is playing nearby
 ```
 
-`some help` lists what each can do.
+`some help download` says more about one of them.
 
 ## Tech stack
 

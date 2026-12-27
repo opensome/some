@@ -85,10 +85,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   video with two subtitles and silent songs, as a Turkish keyboard sends the keys: each new one, held down, after
   a click, after Tab, while typing, with the list open, and in the small window. The keys were sent to the
   window by a program, not pressed.
-- The command line, `some download` and `some send`. Tried in a real console: a video and its sound, a link that
-  leads nowhere, sending files, a folder, and `*.txt` to made-up devices on this computer that accept, decline,
-  stop, fail, or vanish, picking one of three, nobody being there, and Ctrl+C at every step. The installer's part
-  was tried with a copy that has another ID and another place for the path. Sending from it to a phone was not.
+- The command line, `some`. Tried in a real console: a video and its sound, an album, a playlist that was stopped
+  and went on, links that lead nowhere, every kind of search, and downloading what was picked from one; sending
+  files, a folder, `*.txt`, and a text to made-up devices on this computer that accept, decline, stop, fail, or
+  vanish; receiving from one that takes its offer back, vanishes, or sends all of it; nobody being there; cutting
+  a film, both its sounds, and tags, also through the old PowerShell; and Ctrl+C at every step. The installer's
+  part was tried with a copy that has another ID and another place for the path. What wasn't tried is a real
+  phone, and `identify` with music: it was only stopped while it listened.
 
 ## Next
 

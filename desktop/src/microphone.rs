@@ -1,4 +1,5 @@
-//! The sound of the room, through the computer's microphone.
+//! The sound of the room, through the computer's microphone. Both programs listen through this, as with
+//! `computer.rs`.
 
 use std::{ptr, slice, thread, time::Duration};
 

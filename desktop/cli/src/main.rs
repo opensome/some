@@ -8,7 +8,10 @@ mod computer;
 mod download;
 #[path = "../../src/files.rs"]
 mod files;
+mod identify;
 mod media;
+#[path = "../../src/microphone.rs"]
+mod microphone;
 mod nearby;
 mod online;
 mod receive;
@@ -178,6 +181,12 @@ enum Command {
     /// Show or correct what songs say about themselves
     #[command(arg_required_else_help = true, after_help = SONGS)]
     Tags(tags::Tags),
+    /// Find out which song is playing nearby, through the microphone
+    Identify {
+        /// Give it as JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn track(typed: &str) -> Result<usize, &'static str> {
@@ -227,6 +236,7 @@ fn main() -> ExitCode {
         Command::ExtractSound { files, track } => media::sound(&files, Sound::Alone(track)),
         Command::RemoveSound { files } => media::sound(&files, Sound::Gone),
         Command::Tags(tags) => tags::run(&tags),
+        Command::Identify { json } => identify::run(json),
         Command::Devices { json } => nearby::list(json),
     };
     let (what, code) = match done {

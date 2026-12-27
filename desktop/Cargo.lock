@@ -8366,6 +8366,7 @@ dependencies = [
  "ctrlc",
  "dirs 6.0.0",
  "indicatif",
+ "log",
  "serde",
  "serde_json",
  "some-core",
