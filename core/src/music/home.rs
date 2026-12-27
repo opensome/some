@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{Item, Music, rows};
+use super::{Item, Music, Whole, rows};
 use crate::json::Json;
 use crate::{Error, Result};
 
@@ -22,6 +22,9 @@ pub struct Mood {
 pub struct Shelf {
     pub title: String,
     pub items: Vec<Item>,
+    /// What asks for all of it, where an artist has more than fits here
+    #[serde(default)]
+    pub whole: Option<Whole>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -108,6 +111,7 @@ pub(super) fn shelf(section: &Value) -> Option<Shelf> {
     Some(Shelf {
         title: shelf.words("header.musicCarouselShelfBasicHeaderRenderer.title")?,
         items,
+        whole: None,
     })
     .filter(|shelf| !shelf.items.is_empty())
 }

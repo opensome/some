@@ -1,11 +1,13 @@
 use std::collections::HashSet;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::home::{page, shelf};
 use super::{Artist, Item, Link, Music, Shelf, Song, Watch, rows};
 use crate::json::Json;
-use crate::{Error, Result};
+use crate::youtube::following_list;
+use crate::{Error, Page, Result};
 
 /// The page of an artist. What it has none of is left out.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +32,15 @@ pub struct TopSongs {
     pub list: Option<String>,
 }
 
+/// What asks for all of a shelf on an artist's page.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Whole {
+    /// Whose it is, which albums don't say there
+    pub artist: Link,
+    pub id: String,
+    pub params: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Biography {
     pub title: String,
@@ -42,6 +53,15 @@ impl Music {
     /// The page of the artist `id`.
     pub fn artist(&self, id: &str) -> Result<ArtistPage> {
         artist(&self.ask("browse", json!({"browseId": id}))?, id)
+    }
+
+    /// All albums or videos of a shelf on an artist's page, or what follows `after` among them.
+    pub fn whole(&self, whole: &Whole, after: Option<&str>) -> Result<Page<Item>> {
+        let fields = match after {
+            Some(after) => json!({"continuation": after}),
+            None => json!({"browseId": whole.id, "params": whole.params}),
+        };
+        everything(&self.ask("browse", fields)?, &whole.artist)
     }
 }
 
@@ -76,7 +96,12 @@ fn artist(answer: &Value, id: &str) -> Result<ArtistPage> {
             .find_map(|section| top_songs(section.at("musicShelfRenderer"))),
         shelves: sections
             .iter()
-            .filter_map(|section| Some(by_artist(shelf(section)?, &by)))
+            .filter_map(|section| {
+                let mut shelf = shelf(section)?;
+                name_artist(&mut shelf.items, &by);
+                shelf.whole = whole(section, &by);
+                Some(shelf)
+            })
             .collect(),
         about: sections
             .iter()
@@ -103,9 +128,64 @@ fn watch(button: &Value) -> Option<Watch> {
     })
 }
 
+/// What the button beside a shelf's title leads to.
+fn whole(section: &Value, artist: &Link) -> Option<Whole> {
+    let header = "musicCarouselShelfRenderer.header.musicCarouselShelfBasicHeaderRenderer";
+    let button = section
+        .at(header)
+        .at("moreContentButton.buttonRenderer.navigationEndpoint.browseEndpoint");
+    let id = button.string("browseId")?;
+    // Those of live performances and of the artist's own playlists lead to a page that is empty for
+    // whoever isn't signed in. The others lead to albums, or to a playlist.
+    ["MPAD", "VL"]
+        .iter()
+        .any(|start| id.starts_with(start))
+        .then(|| Whole {
+            artist: artist.clone(),
+            id,
+            params: button.string("params"),
+        })
+}
+
+/// The albums or the videos in `answer`, which are `artist`'s.
+fn everything(answer: &Value, artist: &Link) -> Result<Page<Item>> {
+    let list = match following_list(answer) {
+        Some(list) => list.as_slice(),
+        None => page(answer)?
+            .list("contents")
+            .iter()
+            .flat_map(|section| {
+                [
+                    section.list("gridRenderer.items"),
+                    section.list("musicPlaylistShelfRenderer.contents"),
+                ]
+            })
+            .find(|list| !list.is_empty())
+            .unwrap_or_default(),
+    };
+    let read = |entry: &Value| {
+        let row = entry.at("musicResponsiveListItemRenderer");
+        if row.is_null() {
+            rows::tile(entry.at("musicTwoRowItemRenderer"))
+        } else {
+            rows::found(row, false)
+        }
+    };
+    let mut items: Vec<Item> = list
+        .iter()
+        .filter_map(read)
+        .filter(|item| matches!(item, Item::Collection(_) | Item::Video(_)))
+        .collect();
+    name_artist(&mut items, artist);
+    let next = list.iter().find_map(|entry| {
+        entry.string("continuationItemRenderer.continuationEndpoint.continuationCommand.token")
+    });
+    Ok(Page { items, next })
+}
+
 /// Albums on the page of `artist` don't name whose they are.
-fn by_artist(mut shelf: Shelf, artist: &Link) -> Shelf {
-    for item in &mut shelf.items {
+fn name_artist(items: &mut [Item], artist: &Link) {
+    for item in items {
         if let Item::Collection(album) = item
             && album.is_album()
             && album.artists.is_empty()
@@ -113,7 +193,6 @@ fn by_artist(mut shelf: Shelf, artist: &Link) -> Shelf {
             album.artists.push(artist.clone());
         }
     }
-    shelf
 }
 
 fn top_songs(shelf: &Value) -> Option<TopSongs> {
@@ -149,6 +228,80 @@ mod tests {
     use super::*;
 
     const DAFT_PUNK: &str = "UCRr1xG_2WIDs18a6cIiCxeA";
+
+    #[test]
+    fn a_shelf_leads_to_all_of_it() {
+        let by = Link {
+            id: Some("UCa".into()),
+            name: "Example".into(),
+        };
+        let shelf = |id: &str| {
+            let button = json!({"buttonRenderer": {"navigationEndpoint": {
+                "browseEndpoint": {"browseId": id, "params": "p"},
+            }}});
+            json!({"musicCarouselShelfRenderer": {"header": {
+                "musicCarouselShelfBasicHeaderRenderer": {"moreContentButton": button},
+            }}})
+        };
+        let albums = whole(&shelf("MPADUCa"), &by).unwrap();
+        assert_eq!(
+            (albums.id.as_str(), albums.params.as_deref()),
+            ("MPADUCa", Some("p"))
+        );
+        assert!(whole(&shelf("VLPLa"), &by).is_some());
+        // The empty page.
+        assert!(whole(&shelf("UCa"), &by).is_none());
+
+        let sections = |section: Value| {
+            json!({"contents": {"singleColumnBrowseResultsRenderer": {"tabs": [
+                {"tabRenderer": {"content": {"sectionListRenderer": {"contents": [section]}}}},
+            ]}}})
+        };
+        let grid = sections(
+            json!({"gridRenderer": {"items": [{"musicTwoRowItemRenderer": {
+                "title": {"runs": [{"text": "Cubes"}]},
+                "subtitle": {"runs": [{"text": "Album"}, {"text": " • "}, {"text": "2023"}]},
+                "thumbnailOverlay": {"musicItemThumbnailOverlayRenderer": {"content": {
+                    "musicPlayButtonRenderer": {"playNavigationEndpoint": {
+                        "watchPlaylistEndpoint": {"playlistId": "OLAK5uy_a"},
+                    }},
+                }}},
+            }}]}}),
+        );
+        let page = everything(&grid, &by).unwrap();
+        let [Item::Collection(album)] = &page.items[..] else {
+            panic!("not an album: {page:?}")
+        };
+        assert_eq!((&album.artists[0], page.next), (&by, None));
+
+        let video = json!({"musicResponsiveListItemRenderer": {
+            "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {
+                "musicPlayButtonRenderer": {"playNavigationEndpoint": {"watchEndpoint": {
+                    "videoId": "a",
+                    "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {
+                        "musicVideoType": "MUSIC_VIDEO_TYPE_OMV",
+                    }},
+                }}},
+            }}},
+            "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                "text": {"runs": [{"text": "Cubes"}]},
+            }}],
+        }});
+        let more = json!({"continuationItemRenderer": {
+            "continuationEndpoint": {"continuationCommand": {"token": "the rest"}},
+        }});
+        let list = json!([video, more]);
+        for answer in [
+            sections(json!({"musicPlaylistShelfRenderer": {"contents": list}})),
+            json!({"onResponseReceivedActions": [
+                {"appendContinuationItemsAction": {"continuationItems": list}},
+            ]}),
+        ] {
+            let page = everything(&answer, &by).unwrap();
+            assert!(matches!(&page.items[..], [Item::Video(_)]), "{page:?}");
+            assert_eq!(page.next.as_deref(), Some("the rest"));
+        }
+    }
 
     #[test]
     fn an_artists_page_has_songs_and_shelves() {
