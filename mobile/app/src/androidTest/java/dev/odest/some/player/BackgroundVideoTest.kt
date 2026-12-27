@@ -1,6 +1,9 @@
 package dev.odest.some.player
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelStore
 import androidx.media3.common.C
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,15 +15,30 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** How a video goes on while the app is away, without a sound. */
 @RunWith(AndroidJUnit4::class)
 class BackgroundVideoTest {
+
+    private lateinit var activity: Activity
+
+    /** Since Android 15 nothing may be heard of an app that has neither a screen nor a notification. */
+    @Before
+    fun openAScreen() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val empty = Intent(instrumentation.targetContext, ComponentActivity::class.java)
+        activity = instrumentation.startActivitySync(empty.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    @After
+    fun closeTheScreen() = activity.finish()
 
     private fun withVideo(test: suspend (VideoViewModel) -> Unit) = runBlocking(Dispatchers.Main) {
         val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
