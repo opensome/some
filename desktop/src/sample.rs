@@ -11,12 +11,14 @@ use some_core::{
     File, Origin, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     library::Library,
-    music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
+    music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch, Whole},
     nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
     releases::Release,
     sponsorblock::{self, Skip},
-    youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
+    youtube::{
+        Channel, ChannelPage, Chapter, Details, ListKind, Newest, Playlist, Stream, Tab, Video,
+    },
 };
 
 #[cfg(feature = "capture")]
@@ -29,7 +31,7 @@ use crate::{
     library::Keeper,
     local::{self, Found},
     media::{Items, Media},
-    source::{About, Part, Query, Services, Shelf, Source},
+    source::{About, Between, Of, Part, Query, Services, Shelf, Source},
     words,
 };
 
@@ -305,6 +307,7 @@ impl Source for Samples {
                 let shelf = |kind| Shelf {
                     title: words::kind(kind).to_owned(),
                     items: of(kind).to_vec(),
+                    whole: None,
                 };
                 return Ok(Part {
                     items: songs(1).to_vec(),
@@ -324,6 +327,7 @@ impl Source for Samples {
             Query::Songs(_) => songs(24),
             Query::MusicHome(mood) => return Ok(a_music_home(mood.as_deref())),
             Query::Artist(id) => return Ok(an_artist_page(id)),
+            Query::Whole(_) => collections(2, 24),
             Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
             Query::Playlist(id) if id == "gone" => return Err(some_core::Error::Status(404)),
             // In two parts.
@@ -346,8 +350,24 @@ impl Source for Samples {
                 });
             }
             Query::Live => streams(18),
-            Query::Videos(_, Search::All) => found(),
+            Query::Videos(_, Search::All) => {
+                let shelf = |at, of, items: Items| Between {
+                    at,
+                    of,
+                    items: items.to_vec(),
+                };
+                return Ok(Part {
+                    items: found().to_vec(),
+                    between: vec![
+                        shelf(1, Of::Newest(channel(0).into()), videos(8)),
+                        shelf(6, Of::RelatedPlaylists, playlists(0, 6)),
+                    ],
+                    ..Part::default()
+                });
+            }
             Query::Videos(_, Search::Videos) => videos(18),
+            Query::Videos(_, Search::Shorts) => shorts(18),
+            Query::Videos(_, Search::Live) => streams(18),
             Query::Videos(_, Search::Channels) => channels(12),
             Query::Videos(_, Search::Playlists) => playlists(0, 12),
         };
@@ -519,10 +539,12 @@ fn a_music_home(mood: Option<&str>) -> Part {
     let lists = titles.into_iter().enumerate().map(|(index, title)| Shelf {
         title: title.into(),
         items: collections(seed + 2 * index, 12).to_vec(),
+        whole: None,
     });
     let picks = Shelf {
         title: "Quick picks".into(),
         items: songs(20).to_vec(),
+        whole: None,
     };
     Part {
         about: Some(About::Moods(
@@ -538,10 +560,28 @@ fn a_music_home(mood: Option<&str>) -> Part {
     }
 }
 
+/// What asks for all albums of the artist at `index`.
+pub fn albums_of(index: usize) -> Whole {
+    let artist = an_artist(index);
+    Whole {
+        id: format!("albums-{index}"),
+        artist: Link {
+            id: Some(artist.id),
+            name: artist.name,
+        },
+        params: None,
+    }
+}
+
 fn an_artist_page(id: &str) -> Part {
     let shelf = |title: &str, items: Items| Shelf {
         title: title.into(),
         items: items.to_vec(),
+        whole: None,
+    };
+    let albums = Shelf {
+        whole: Some(albums_of(number_in(id))),
+        ..shelf("Albums", collections(2, 12))
     };
     Part {
         about: Some(About::Artist(ArtistPage {
@@ -562,7 +602,7 @@ fn an_artist_page(id: &str) -> Part {
         })),
         items: songs(5).to_vec(),
         shelves: vec![
-            shelf("Albums", collections(2, 12)),
+            albums,
             shelf("Singles & EPs", collections(4, 12)),
             shelf("Videos", videos(8)),
             shelf("Fans might also like", artists(10)),
@@ -631,6 +671,7 @@ pub fn a_video(index: usize) -> Video {
         published: Some(words::now() - AGES[index % AGES.len()]),
         remark: None,
         file: None,
+        short: false,
     }
 }
 
@@ -659,6 +700,7 @@ pub fn shorts(count: usize) -> Items {
             seconds: None,
             views: Some(1_400_000),
             published: None,
+            short: true,
             ..a_video(index)
         })
     })
@@ -750,6 +792,11 @@ pub fn a_playlist(index: usize) -> Playlist {
     Playlist {
         id: format!("playlist-{index}"),
         title: collection(index).into(),
+        kind: match index % 4 {
+            1 => ListKind::Course,
+            2 => ListKind::Podcast,
+            _ => ListKind::Playlist,
+        },
         thumbnail: some_picture(),
         square: false,
         channel: Some(channel(index).into()),
