@@ -328,7 +328,9 @@ private fun FeedList(
                     details,
                     onOpen = { index -> onOpenShort(shorts, index) },
                     onLongClick = { menuVideo = it },
-                    modifier = Modifier.fullBleed(EdgePadding),
+                    // The gap between the list's items adds to this, so the shelf sits 16 dp above the
+                    // videos, as the list starts 16 dp below the switcher.
+                    modifier = Modifier.fullBleed(EdgePadding).padding(bottom = EdgePadding - VideoCardGap),
                 )
             }
         }
@@ -354,7 +356,7 @@ private val ShortWidth = 136.dp
  * @param onOpen Called with the index of the Short tapped.
  */
 @Composable
-private fun ShortsShelf(
+internal fun ShortsShelf(
     shorts: List<YouTubeVideo>,
     details: (YouTubeVideo) -> String,
     onOpen: (Int) -> Unit,
@@ -367,9 +369,7 @@ private fun ShortsShelf(
     val shape = RoundedCornerShape(CoverCorner)
     val titleStyle = MaterialTheme.typography.titleSmall
     val detailsStyle = MaterialTheme.typography.bodySmall
-    // The gap between the list's items adds to this, so the shelf sits 16 dp above the videos,
-    // as the list starts 16 dp below the switcher.
-    Column(modifier.padding(bottom = EdgePadding - VideoCardGap)) {
+    Box(modifier) {
         // A plain row when every Short fits, since the carousel would cut the last one short.
         ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask, _ ->
             val short = shorts[index]

@@ -558,7 +558,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     /** The best video or live stream on YouTube for [query]. */
     private suspend fun findVideo(query: String): Lookup = try {
-        val video = YouTube.search(query).videos.firstOrNull()
+        val video = YouTube.search(query).bestVideo
         if (video == null) {
             Lookup.Failed("No video was found.")
         } else {
@@ -583,7 +583,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
      */
     private suspend fun findDownload(query: String, isVideo: Boolean, asVideo: Boolean): DownloadLookup = try {
         if (isVideo) {
-            val video = YouTube.search(query).videos.firstOrNull()
+            val video = YouTube.search(query).bestVideo
             val id = video?.videoId
             when {
                 video == null || id == null -> DownloadLookup.Failed("No video was found.")
