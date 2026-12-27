@@ -165,6 +165,10 @@ the end of its section.
 - **It comes back where it was left, and as large**, for music and for videos each, which are of different
   shapes. All of it is put on the screen, should that be another one by then. The first time it goes to the
   corner at the bottom right.
+- **Dragged close to an edge of the screen, it stands beside it**, as far away as it is the first time, and so
+  into the corners. It does so too when up to half of it is over the edge, as it is easily thrown too far.
+  Everywhere else it stays where it is left. There is no menu and no shortcut for that: it comes back to its
+  place, so it is seldom moved.
 - **It grows back when another device asks for something**, as it has no room for the question, and when a
   Short is opened, which has no small window.
 - **A video keeps its quality in it.** mpv draws it as small as it shows, which with a 1080p video halved
