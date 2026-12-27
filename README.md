@@ -35,7 +35,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **YouTube:** watch videos, live streams and Shorts. A feed of your subscriptions on Home, channel and playlist pages, and Watch later.
 - **YouTube Music:** browse the home page, artists, albums and playlists, search with filters, like songs and build a queue.
 - **Local music and video:** play the files on your device, choosing the audio track and subtitles when a video embeds several.
-- **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume.
+- **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume, and leave the app to go on in a small window or with the sound alone.
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library. Videos come in the quality you set, up to 4K, or the app asks each time.
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
 - **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
