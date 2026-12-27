@@ -79,8 +79,14 @@
     <string name="shortcuts_space">Boşluk</string>
     <string name="shortcuts_playing">Oynatma</string>
     <string name="shortcuts_play">Oynat veya duraklat</string>
+    <string name="shortcuts_tenth">%0–90 arasına git</string>
     <string name="shortcuts_previous_song">Önceki şarkı</string>
     <string name="shortcuts_next_song">Sonraki şarkı</string>
+    <string name="shortcuts_repeat">Tekrarla</string>
+    <string name="shortcuts_previous_chapter">Önceki bölüm</string>
+    <string name="shortcuts_next_chapter">Sonraki bölüm</string>
+    <string name="shortcuts_slower">Yavaşlat</string>
+    <string name="shortcuts_faster">Hızlandır</string>
     <string name="shortcuts_previous_short">Önceki Short</string>
     <string name="shortcuts_next_short">Sonraki Short</string>
     <string name="shortcuts_app">Uygulama</string>

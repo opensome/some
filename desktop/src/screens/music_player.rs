@@ -281,9 +281,10 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .flex_shrink_0()
         .gap(rem(4.))
         .when(roomy && !video, |controls| {
-            controls.child(tipped(
+            controls.child(keyed(
                 "shuffle-queue",
                 texts::shuffle(),
+                "S",
                 shuffle_button(app, ui),
             ))
         })
@@ -291,7 +292,12 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .child(play)
         .child(after)
         .when(roomy && !video, |controls| {
-            controls.child(tipped("repeat", repeat_way(app).1, repeat_button(app, ui)))
+            controls.child(keyed(
+                "repeat",
+                repeat_way(app).1,
+                "R",
+                repeat_button(app, ui),
+            ))
         });
     let slider = if video {
         &app.video_position
@@ -816,7 +822,7 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
         .child(tip(
             shuffle_button(app, ui),
             "shuffle-queue",
-            texts::shuffle(),
+            keyed(texts::shuffle(), "S"),
         ))
         .child(
             row()
@@ -825,7 +831,11 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
                 .child(tip(play, "play", keyed(label, "Space")))
                 .child(skip(true)),
         )
-        .child(tip(repeat_button(app, ui), "repeat", repeat_way(app).1))
+        .child(tip(
+            repeat_button(app, ui),
+            "repeat",
+            keyed(repeat_way(app).1, "R"),
+        ))
 }
 
 fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {

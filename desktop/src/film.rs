@@ -18,6 +18,7 @@ use some_core::{
 
 use crate::{
     app::{Player as Open, SomeApp},
+    deck::STARTS_OVER,
     feeds::away,
     icu,
     language::{self, texts},
@@ -83,6 +84,18 @@ pub type Picture = Arc<SharedTexture>;
 
 /// The speeds to choose from.
 pub const SPEEDS: [f32; 7] = [0.25, 0.5, 1., 1.25, 1.5, 2., 3.];
+
+/// How long it says what was just done.
+pub const TELL: Duration = Duration::from_secs(2);
+
+/// `speed` as it is put in the options.
+pub fn speed_name(speed: f32) -> SharedString {
+    if speed == 1. {
+        texts::player_speed_normal().into()
+    } else {
+        format!("{speed}x").into()
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -165,6 +178,8 @@ pub struct Film {
     marking: Option<Task<()>>,
     /// Takes away the offer to undo a skip
     offering: Option<Task<()>>,
+    /// A word on what was just done to it, and what takes that away
+    told: Option<(SharedString, Task<()>)>,
 }
 
 impl Film {
@@ -210,6 +225,7 @@ impl Film {
             captions: None,
             marking: None,
             offering: None,
+            told: None,
         }
     }
 
@@ -334,6 +350,26 @@ impl Film {
             .iter()
             .rposition(|chapter| chapter.start as f64 <= time)
             .unwrap_or(0)
+    }
+
+    /// Where the chapter after this one starts, or this one, or, soon after its start, the one before.
+    fn chapter_beside(&self, forward: bool) -> Option<f64> {
+        let now = self.chapter();
+        let start = |chapter: usize| Some(self.chapters().get(chapter)?.start as f64);
+        if forward {
+            return start(now + 1);
+        }
+        let begun = start(now)?;
+        if self.time() - begun > STARTS_OVER {
+            Some(begun)
+        } else {
+            start(now.saturating_sub(1))
+        }
+    }
+
+    /// The word on what was just done to it.
+    pub fn told(&self) -> Option<SharedString> {
+        self.told.as_ref().map(|(word, _)| word.clone())
     }
 
     /// The part to skip, as playing came from `before` to `now`. One that was gone into from
@@ -1086,8 +1122,49 @@ impl SomeApp {
 
     /// Goes `seconds` forward, or back.
     pub fn step(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        self.jump(self.film.status.position + seconds, cx);
+    }
+
+    /// Goes to `second` of the video, and shows on its timeline where that is.
+    pub fn jump(&mut self, second: f64, cx: &mut Context<Self>) {
         self.film.point();
-        self.seek(self.film.status.position + seconds, cx);
+        self.seek(second, cx);
+    }
+
+    /// Goes to the next chapter, or back to the start of this one or to the one before.
+    pub fn turn_chapter(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if let Some(second) = self.film.chapter_beside(forward) {
+            self.jump(second, cx);
+        }
+    }
+
+    /// Says `word` over the video for a moment.
+    pub fn tell(&mut self, word: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let over = cx.spawn(async move |app, cx| {
+            cx.background_executor().timer(TELL).await;
+            let _ = app.update(cx, |app, cx| {
+                app.film.told = None;
+                cx.notify();
+            });
+        });
+        self.film.told = Some((word.into(), over));
+        cx.notify();
+    }
+
+    /// Plays the video at the next speed to choose from, or at the one before.
+    pub fn turn_speed(&mut self, faster: bool, cx: &mut Context<Self>) {
+        if self.film.is_live() {
+            return;
+        }
+        let now = self.film.speed;
+        let next = if faster {
+            SPEEDS.into_iter().find(|speed| *speed > now)
+        } else {
+            SPEEDS.into_iter().rfind(|speed| *speed < now)
+        };
+        let speed = next.unwrap_or(now);
+        self.pick_speed(speed);
+        self.tell(speed_name(speed), cx);
     }
 
     /// Goes to what happens now in a live stream.

@@ -18,16 +18,24 @@ const fn shortcut(does: TextFn, keys: &'static [&'static str]) -> Shortcut {
 }
 
 /// All of them, under what they are for.
-pub const SHORTCUTS: [(TextFn, &[Shortcut]); 4] = [
+pub const SHORTCUTS: [(TextFn, &[Shortcut]); 5] = [
     (
         texts::shortcuts_playing,
         &[
-            shortcut(texts::shortcuts_play, &["Space"]),
-            shortcut(texts::player_seek_back, &["←"]),
-            shortcut(texts::player_seek_forward, &["→"]),
+            shortcut(texts::shortcuts_play, &["Space", "K"]),
+            shortcut(texts::player_seek_back, &["←", "J"]),
+            shortcut(texts::player_seek_forward, &["→", "L"]),
+            shortcut(texts::shortcuts_tenth, &["0–9"]),
+            shortcut(texts::player_shrink, &["I"]),
+        ],
+    ),
+    (
+        texts::songs,
+        &[
             shortcut(texts::shortcuts_previous_song, &["Ctrl+←"]),
             shortcut(texts::shortcuts_next_song, &["Ctrl+→"]),
-            shortcut(texts::player_shrink, &["I"]),
+            shortcut(texts::shuffle, &["S"]),
+            shortcut(texts::shortcuts_repeat, &["R"]),
         ],
     ),
     (
@@ -35,6 +43,10 @@ pub const SHORTCUTS: [(TextFn, &[Shortcut]); 4] = [
         &[
             shortcut(texts::player_full_screen, &["F", "F11"]),
             shortcut(texts::player_subtitles, &["C"]),
+            shortcut(texts::shortcuts_previous_chapter, &["Ctrl+←"]),
+            shortcut(texts::shortcuts_next_chapter, &["Ctrl+→"]),
+            shortcut(texts::shortcuts_slower, &["<"]),
+            shortcut(texts::shortcuts_faster, &[">"]),
             shortcut(texts::shortcuts_previous_short, &["↑"]),
             shortcut(texts::shortcuts_next_short, &["↓"]),
         ],
@@ -44,11 +56,12 @@ pub const SHORTCUTS: [(TextFn, &[Shortcut]); 4] = [
         &[
             shortcut(texts::tab_search, &["Ctrl+F", "/"]),
             shortcut(texts::shortcuts_tabs, &["Ctrl+1–5"]),
+            shortcut(texts::tab_settings, &["Ctrl+,"]),
             shortcut(texts::back, &["Esc", "Alt+←"]),
             shortcut(texts::refresh, &["F5", "Ctrl+R"]),
             shortcut(texts::shortcuts_navigation, &["Ctrl+B"]),
             shortcut(texts::select_all, &["Ctrl+A"]),
-            shortcut(texts::shortcuts, &["?"]),
+            shortcut(texts::shortcuts, &["?", "F1"]),
         ],
     ),
     (

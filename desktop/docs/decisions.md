@@ -173,9 +173,14 @@ the end of its section.
 
 ## Keyboard
 
-- **The keys are those people know from elsewhere**: Space, C, F, and I as on YouTube, and Ctrl+Right for the
-  next song, which guides to Spotify and iTunes on Windows give, though Spotify's own list doesn't. Left and Right go by 10 seconds in music as in a video, like the buttons. F11
-  is Windows' own key for the full screen, and Ctrl with a number opens a tab as in browsers.
+- **The keys are those people know from elsewhere.** What plays has YouTube's: Space and K, J and L, the digits
+  for the tenths, C, F, I, `<` and `>` for the speed, and Ctrl+Left and Ctrl+Right for the chapters. For songs
+  these are the ones before and after, as in Apple Music, and S and R shuffle and repeat, as in YouTube Music.
+  Left and Right go by 10 seconds in music as in a video, like the buttons. F11 is Windows' own key for the
+  full screen, and Ctrl with a number opens a tab as in browsers.
+- **Ctrl+, opens the settings and F1 the list of keys**, as in most apps on Windows, beside Ctrl+5 and `?`.
+- **Only what the app has a button for has a key**, so there is none for going on by one frame. Liking has none,
+  since every app has another: `+` in YouTube Music, Alt+Shift+B in Spotify.
 - **Ctrl+B shows and hides the navigation's names**, as it does the side bar of VS Code. It makes text bold
   elsewhere, of which there is none here.
 - **No key changes the theme.** No app was found with one that people would know, and Ctrl+D, which was thought
@@ -184,6 +189,8 @@ the end of its section.
   something. The tooltip of a button names its key too. `src/keys.rs` has the list, and what the keys do
   is in `SomeApp::press_key`: a change goes into both.
 - **There is no setting for them, and no key for the volume**, as the app has no volume of its own.
+- **A new speed shows over the video for a moment**, since nothing else says it. The keys for it only work where
+  the video is seen.
 - **C shows the subtitles that showed last**, or those in the app's language, or else the first.
 - **Ctrl+2 leads to the search field on a wide window**, which has no tab for it. The numbers stay the same at
   every size of the window that way.

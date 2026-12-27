@@ -96,8 +96,17 @@
     <!-- What works for all that plays -->
     <string name="shortcuts_playing">Playback</string>
     <string name="shortcuts_play">Play or pause</string>
+    <!-- Skips to a place in what plays: 7 to 70% of it -->
+    <string name="shortcuts_tenth">Go to 0–90%</string>
     <string name="shortcuts_previous_song">Previous song</string>
     <string name="shortcuts_next_song">Next song</string>
+    <!-- Turns between not repeating, repeating all, and repeating one song -->
+    <string name="shortcuts_repeat">Repeat</string>
+    <string name="shortcuts_previous_chapter">Previous chapter</string>
+    <string name="shortcuts_next_chapter">Next chapter</string>
+    <!-- How fast a video plays -->
+    <string name="shortcuts_slower">Slower</string>
+    <string name="shortcuts_faster">Faster</string>
     <string name="shortcuts_previous_short">Previous Short</string>
     <string name="shortcuts_next_short">Next Short</string>
     <!-- What works for the app itself -->

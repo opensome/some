@@ -13,7 +13,7 @@ use crate::{
     actions::Action,
     app::{Panel, Player, SomeApp},
     dimens::*,
-    film::{Phase, Place, SPEEDS, STEP},
+    film::{Phase, Place, SPEEDS, STEP, speed_name},
     keys::keyed,
     media::{self, By, Media},
     pictures::{Form, picture},
@@ -198,8 +198,7 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
             )
         }))
         .children(
-            app.zoom
-                .told()
+            film.told()
                 .map(|told| word(white_text(TypeRole::LabelLarge, told))),
         )
 }
@@ -599,15 +598,6 @@ fn skip_notice(ui: &Ui, skip: &Skip) -> Div {
                     )),
             ),
     )
-}
-
-/// `rate` as it is put in the options.
-fn speed_name(speed: f32) -> SharedString {
-    if speed == 1. {
-        texts::player_speed_normal().into()
-    } else {
-        format!("{speed}x").into()
-    }
 }
 
 /// One setting of the video: what it can be, and which of that it is.

@@ -31,7 +31,7 @@ const MOST_ADDRESSES: usize = 16;
 /// How few songs are left when more of the radio is asked for.
 const RADIO_LEFT: usize = 3;
 /// How far into a song the button to the one before goes back to its start instead.
-const STARTS_OVER: f64 = 3.;
+pub const STARTS_OVER: f64 = 3.;
 
 /// What follows the queue's songs, once they come to an end.
 struct Radio {

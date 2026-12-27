@@ -82,8 +82,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
   page was only tried in tests.
 - Keyboard shortcuts for what plays, the pages, and the tools, which `?` lists. Tried in the app's window with a silent
-  video with two subtitles and silent songs, as a Turkish keyboard sends the keys: each new one, held down, after
-  a click, after Tab, while typing, with the list open, and in the small window. The keys were sent to the
+  video with two subtitles and silent songs, as a Turkish keyboard sends the keys: each one but those for
+  chapters, held down, after a click, after Tab, while typing, with the list open, and in the small window. The keys were sent to the
   window by a program, not pressed.
 - The command line, `some`. Tried in a real console: a video and its sound, an album, a playlist that was stopped
   and went on, links that lead nowhere, every kind of search, and downloading what was picked from one; sending
