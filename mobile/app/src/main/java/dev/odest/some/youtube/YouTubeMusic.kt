@@ -11,6 +11,7 @@ import dev.odest.some.core.MusicSearch
 import dev.odest.some.core.Shelf
 import dev.odest.some.core.Song
 import dev.odest.some.core.Watch
+import dev.odest.some.core.Whole
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -86,6 +87,20 @@ data class MusicArtistItem(
 /** A music video on a shelf, played as a song, with its line below, such as "Artist • 1.2M views". */
 data class MusicVideo(val track: MusicTrack, val subtitle: String?)
 
+/** What asks for all albums or videos of a shelf on an artist's page. */
+@Serializable
+data class MusicWhole(val artist: MusicArtistLink, internal val id: String, internal val params: String?) {
+    /** Tells them apart: an artist's albums and singles share an ID. */
+    internal val key get() = "$id:$params"
+}
+
+/** One page of all albums or videos of a shelf, and what asks for the next one, or null after the last. */
+class MusicWholePage internal constructor(
+    val collections: List<MusicCollection>,
+    val videos: List<MusicVideo>,
+    internal val next: String?,
+)
+
 /** A part of an artist's page, in the order YouTube Music shows them. */
 sealed interface ArtistSection {
     val title: String
@@ -97,10 +112,14 @@ sealed interface ArtistSection {
         val playlistId: String?,
     ) : ArtistSection
 
-    /** Albums, singles, or playlists. */
-    data class Collections(override val title: String, val collections: List<MusicCollection>) : ArtistSection
+    /** Albums, singles, or playlists, and what asks for all of them if there are more. */
+    data class Collections(
+        override val title: String,
+        val collections: List<MusicCollection>,
+        val whole: MusicWhole?,
+    ) : ArtistSection
 
-    data class Videos(override val title: String, val videos: List<MusicVideo>) : ArtistSection
+    data class Videos(override val title: String, val videos: List<MusicVideo>, val whole: MusicWhole?) : ArtistSection
 
     /** Other artists, such as "Fans might also like". */
     data class Artists(override val title: String, val artists: List<MusicArtistItem>) : ArtistSection
@@ -282,6 +301,17 @@ object YouTubeMusic {
         )
     }
 
+    /** All albums or videos of a shelf on an artist's page: the first page, or the one [next] leads to. */
+    internal suspend fun whole(whole: MusicWhole, next: String? = null): MusicWholePage {
+        val artist = Link(whole.artist.browseId, whole.artist.name)
+        val page = SharedCore.ask { whole(Whole(artist, whole.id, whole.params), next) }
+        return MusicWholePage(
+            collections = page.items.mapNotNull { (it as? MusicItem.Collection)?.collection?.toCollection() },
+            videos = page.items.mapNotNull { (it as? MusicItem.Video)?.clip?.toMusicVideo() },
+            next = page.next,
+        )
+    }
+
     /** The first page of what [watch] plays, as YouTube Music queues it. */
     suspend fun watch(watch: MusicWatch): RadioPage = queue(watch)
 
@@ -417,7 +447,7 @@ object YouTubeMusic {
             album = null,
             thumbnailUrl = video.thumbnail,
             artworkUrl = video.thumbnail,
-            durationSeconds = null,
+            durationSeconds = video.seconds,
             artistLinks = artists.toArtistLinks(),
         ),
         subtitle = details,
@@ -425,16 +455,22 @@ object YouTubeMusic {
 
     private fun Watch.toMusicWatch(): MusicWatch? = playlist?.let { MusicWatch(song, it, params) }
 
+    private fun Whole.toMusicWhole(): MusicWhole? = artist.id?.let { MusicWhole(MusicArtistLink(it, artist.name), id, params) }
+
     /** A shelf of an artist's page, whose items are of one kind. */
     private fun Shelf.toArtistSection(): ArtistSection = when (items.first()) {
         is MusicItem.Artist ->
             ArtistSection.Artists(title, items.mapNotNull { (it as? MusicItem.Artist)?.artist?.toArtistItem() })
         is MusicItem.Video ->
-            ArtistSection.Videos(title, items.mapNotNull { (it as? MusicItem.Video)?.clip?.toMusicVideo() })
+            ArtistSection.Videos(title, items.mapNotNull { (it as? MusicItem.Video)?.clip?.toMusicVideo() }, whole?.toMusicWhole())
         is MusicItem.Song ->
             ArtistSection.TopSongs(title, items.mapNotNull { (it as? MusicItem.Song)?.song?.toTrack() }, playlistId = null)
         else ->
-            ArtistSection.Collections(title, items.mapNotNull { (it as? MusicItem.Collection)?.collection?.toCollection() })
+            ArtistSection.Collections(
+                title,
+                items.mapNotNull { (it as? MusicItem.Collection)?.collection?.toCollection() },
+                whole?.toMusicWhole(),
+            )
     }
 
     private fun MusicItems.toSearchPage() =

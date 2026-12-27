@@ -84,6 +84,7 @@ import dev.odest.some.ui.components.SetUpImages
 import dev.odest.some.ui.home.HomeScreen
 import dev.odest.some.ui.home.CollectionScreen
 import dev.odest.some.ui.home.ArtistScreen
+import dev.odest.some.ui.home.ArtistShelfScreen
 import dev.odest.some.ui.home.LocalOpenArtist
 import dev.odest.some.ui.home.MusicRoute
 import dev.odest.some.music.LikedSong
@@ -148,6 +149,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import dev.odest.some.AppEntry
 import dev.odest.some.LocalPictureInPicture
+import dev.odest.some.core.ListKind
 import dev.odest.some.settings.AppUpdates
 import dev.odest.some.ui.settings.UpdateNews
 import kotlinx.coroutines.flow.first
@@ -742,6 +744,8 @@ private fun TabsScaffold(
 ) {
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    // What the playlist is where it was opened, which its page doesn't always say.
+    var playlistKind by rememberSaveable { mutableStateOf(ListKind.PLAYLIST) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var transfersOpen by rememberSaveable { mutableStateOf(false) }
     // The tool open over the Tools tab that makes something of a song or a video.
@@ -786,7 +790,10 @@ private fun TabsScaffold(
     androidx.compose.runtime.CompositionLocalProvider(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
         // Over the tab, or over the channel open now, which going back returns to.
-        dev.odest.some.ui.home.LocalOpenVideoPlaylist provides { playlistUrl = it },
+        dev.odest.some.ui.home.LocalOpenVideoPlaylist provides { url, kind ->
+            playlistUrl = url
+            playlistKind = kind
+        },
         dev.odest.some.ui.home.LocalOpenSubscriptions provides { subscriptionsOpen = true },
     ) {
     // A navigation bar on a narrow window and a navigation rail at the start on a wide one, as
@@ -917,7 +924,19 @@ private fun TabsScaffold(
                                     },
                                     onOpenCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                                     onOpenArtist = { onOpenMusicPage(MusicRoute.Artist(it)) },
+                                    onOpenWhole = { title, whole -> onOpenMusicPage(MusicRoute.Whole(title, whole)) },
                                     onArtwork = { artistArtwork = it },
+                                )
+                                is MusicRoute.Whole -> ArtistShelfScreen(
+                                    title = route.title,
+                                    whole = route.whole,
+                                    bottomPadding = miniPlayerHeight,
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onOpenVideo = { video ->
+                                        onOpenVideo(VideoSource.YouTube(YouTube.videoUrl(video.videoId), video.title, isLive = false))
+                                    },
+                                    onOpenCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                                 )
                                 MusicRoute.Liked -> dev.odest.some.ui.home.LikedSongsScreen(
                                     bottomPadding = miniPlayerHeight,
@@ -1015,7 +1034,11 @@ private fun TabsScaffold(
                             playlistMode = url == playlistUrl,
                             onArtwork = { playlistArtwork = it },
                             onBack = { if (playlistUrl != null) playlistUrl = null else channelUrl = null },
-                            onPlaylist = { playlistUrl = it },
+                            playlistKind = playlistKind,
+                            onPlaylist = { url, kind ->
+                                playlistUrl = url
+                                playlistKind = kind
+                            },
                             onVideo = { onOpenVideo(VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName)) },
                             onShort = onOpenShort,
                             onPlayAll = onPlayVideos,
@@ -1106,6 +1129,7 @@ private fun TabContent(
             onOpenCollection = onPlayCollection,
             currentVideoUrl = currentVideoUrl,
             onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
+            onOpenShort = onOpenShort,
             onPlayTrack = onPlayTrack,
             onOpenLink = onOpenLink,
             currentVideoId = currentMusicUri?.youTubeMusicVideoId,

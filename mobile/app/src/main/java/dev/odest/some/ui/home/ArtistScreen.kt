@@ -75,6 +75,7 @@ import dev.odest.some.youtube.MusicArtistLink
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.MusicWatch
+import dev.odest.some.youtube.MusicWhole
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -152,6 +153,7 @@ internal class ArtistViewModel : ViewModel() {
  * @param isOnTop Whether this page is the one showing, which takes the back gesture.
  * @param onPlay Plays the songs from the one at the index, as an album page does.
  * @param onOpenVideo Opens a music video in the video player, as in a search.
+ * @param onOpenWhole Opens all of a shelf, given its title.
  * @param onArtwork Gets the picture to blur behind the page, once it is known.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -166,6 +168,7 @@ internal fun ArtistScreen(
     onOpenVideo: (MusicTrack) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
     onOpenArtist: (MusicArtistLink) -> Unit,
+    onOpenWhole: (String, MusicWhole) -> Unit,
     onArtwork: (String?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -227,6 +230,7 @@ internal fun ArtistScreen(
                                 onLongClick = { menuTrack = it },
                                 onOpenCollection = onOpenCollection,
                                 onOpenArtist = onOpenArtist,
+                                onOpenWhole = onOpenWhole,
                             )
                         }
                     }
@@ -341,7 +345,11 @@ private fun Section(
     onLongClick: (MusicTrack) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
     onOpenArtist: (MusicArtistLink) -> Unit,
+    onOpenWhole: (String, MusicWhole) -> Unit,
 ) {
+    val showAll = { whole: MusicWhole? ->
+        whole?.let { @Composable { ShowAllButton { onOpenWhole(section.title, it) } } }
+    }
     when (section) {
         is ArtistSection.TopSongs -> Column {
             val allSongs = section.playlistId?.let { playlistId ->
@@ -371,7 +379,7 @@ private fun Section(
                 }
             }
         }
-        is ArtistSection.Collections -> CollectionShelf(section.title, section.collections, opening = null) { collection ->
+        is ArtistSection.Collections -> CollectionShelf(section.title, section.collections, opening = null, action = showAll(section.whole)) { collection ->
             // Its own albums don't name the artist; the album page links back to them.
             onOpenCollection(
                 if (collection.artistLinks.isEmpty()) {
@@ -381,7 +389,8 @@ private fun Section(
                 },
             )
         }
-        is ArtistSection.Videos -> VideoShelf(section.title, section.videos, onPlay = onOpenVideo, onLongClick = onLongClick)
+        is ArtistSection.Videos ->
+            VideoShelf(section.title, section.videos, onPlay = onOpenVideo, onLongClick = onLongClick, action = showAll(section.whole))
         is ArtistSection.Artists -> ArtistShelf(section.title, section.artists) {
             onOpenArtist(MusicArtistLink(it.browseId, it.name))
         }

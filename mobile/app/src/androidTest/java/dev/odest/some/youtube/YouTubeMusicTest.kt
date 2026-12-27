@@ -236,6 +236,17 @@ class YouTubeMusicTest {
         topSongs.playlistId?.let { assertTrue("All songs is empty", YouTubeMusic.playlist(it).tracks.isNotEmpty()) }
     }
 
+    @Test
+    fun allOfAnArtistsShelvesOpen() = runBlocking {
+        val artist = YouTubeMusic.artist("UCRr1xG_2WIDs18a6cIiCxeA")
+        val albums = artist.sections.firstNotNullOf { (it as? ArtistSection.Collections)?.takeIf { shelf -> shelf.whole != null } }
+        assertTrue(YouTubeMusic.whole(albums.whole!!).collections.size > albums.collections.size)
+        val videos = artist.sections.filterIsInstance<ArtistSection.Videos>().firstNotNullOf { it.whole }
+        val first = YouTubeMusic.whole(videos)
+        assertTrue(first.videos.isNotEmpty() && first.videos.all { it.track.durationSeconds != null })
+        assertTrue(YouTubeMusic.whole(videos, checkNotNull(first.next)).videos.isNotEmpty())
+    }
+
     /** The assistant finds an artist by name through the song search, as play_artist does. */
     @Test
     fun songSearchLinksToArtistByName() = runBlocking<Unit> {

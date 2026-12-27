@@ -3,6 +3,7 @@ package dev.odest.some.ui.home
 import dev.odest.some.library.DeviceGroupKind
 import dev.odest.some.youtube.MusicArtistLink
 import dev.odest.some.youtube.MusicCollection
+import dev.odest.some.youtube.MusicWhole
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,6 +23,13 @@ sealed interface MusicRoute {
     @SerialName("artist")
     data class Artist(val artist: MusicArtistLink) : MusicRoute {
         override val key get() = "artist:${artist.browseId}"
+    }
+
+    /** All albums or videos of the shelf called [title] on an artist's page. */
+    @Serializable
+    @SerialName("whole")
+    data class Whole(val title: String, val whole: MusicWhole) : MusicRoute {
+        override val key get() = "whole:${whole.key}"
     }
 
     /** The songs liked in Some, from the Library. */
