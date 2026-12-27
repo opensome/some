@@ -149,6 +149,13 @@ the end of its section.
   Arabic or Hebrew put every text at the right while icons and pages stayed. `main.rs` holds it until the pages
   can be mirrored too.
 
+- **A list goes by the name YouTube gives it**: course, podcast, album, or playlist, with lessons and
+  episodes counted as such. Its page is the same for all of them.
+- **Shorts stand in a row of their own among all results of a search**, as on YouTube, if there are five or
+  more in a place. Fewer stay cards between the others, since a row would be mostly empty.
+- **An artist's shelf offers all of it only where YouTube Music shows that without an account.** For live
+  performances and the artist's own playlists it answers with an empty page, so these have no button.
+
 ## Small window
 
 - **It is the app's own window, shrunk to what plays**, over all other windows and with nothing else in it.
