@@ -47,6 +47,15 @@ Examples:
 Songs and videos play, several of them one after the other. A link to a playlist or an album
 opens its page. Without anything the app opens, or comes to the front if it is open.";
 
+const PLAYED: &str = "\
+Examples:
+  some play film.mp4
+  some play *.mp3
+  some play \"https://www.youtube.com/playlist?list=PLAYLIST\"
+
+Files and links are what `some open` takes. Links to YouTube Music are music, others are videos.
+Playlists and albums play from their start.";
+
 const LINKS: &str = "\
 Examples:
   some download \"https://www.youtube.com/watch?v=VIDEO\"
@@ -123,6 +132,13 @@ enum Command {
     Open {
         /// Songs and videos, or one link to YouTube or YouTube Music
         #[arg(value_name = "FILE OR LINK")]
+        what: Vec<PathBuf>,
+    },
+    /// Play in the app at once: videos on the whole screen, music in the small window
+    #[command(arg_required_else_help = true, after_help = PLAYED)]
+    Play {
+        /// Songs or videos, or one link to YouTube or YouTube Music
+        #[arg(value_name = "FILE OR LINK", required = true)]
         what: Vec<PathBuf>,
     },
     /// Save videos, songs, albums, and playlists to this computer
@@ -245,7 +261,8 @@ fn main() -> ExitCode {
         complain(&format!("Ctrl+C will leave things behind: {error}"));
     }
     let done = match arguments.command {
-        Command::Open { what } => open::run(what),
+        Command::Open { what } => open::run(what, false),
+        Command::Play { what } => open::run(what, true),
         Command::Download { links, music, how } => download::run(&links, music, &how),
         Command::Search(search) => search::run(&search),
         Command::Send { files, text, to } => send::run(&files, text, to.as_deref()),
@@ -316,7 +333,13 @@ mod tests {
         assert_eq!(empty.err().unwrap().kind(), ErrorKind::ValueValidation);
         assert_eq!(error("some uplaod"), Some(ErrorKind::InvalidSubcommand));
         let help = ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand;
-        for line in ["some", "some download", "some search", "some send"] {
+        for line in [
+            "some",
+            "some play",
+            "some download",
+            "some search",
+            "some send",
+        ] {
             assert_eq!(error(line), Some(help), "{line}");
         }
         assert_eq!(error("some open"), None, "it only opens the app");

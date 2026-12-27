@@ -285,9 +285,9 @@ the end of its section.
 `some` does from a terminal what the app does, whether that is open or not.
 
 - **It has what the app does that ends by itself**: downloading, searching for that, sending and receiving, the
-  media tools, and identifying a song. Playing needs a window, so `open` hands that to the app, and the library
-  and settings stay there. There is nothing the app doesn't have, such as other formats, and no completions, for
-  which PowerShell's profile would have to be changed.
+  media tools, and identifying a song. Playing needs a window, so `open` and `play` hand that to the app, and the
+  library and settings stay there. There is nothing the app doesn't have, such as other formats, and no
+  completions, for which PowerShell's profile would have to be changed.
 - **It is a program of its own**, in `cli/`, that uses the core, does one thing, and ends. Nothing stays in
   the background. The app is made for a window: Windows gives such a program no terminal to write to.
 - **It is `some-cli.exe` when it is built and `bin\some.exe` where it is installed.** The installer adds that
@@ -296,6 +296,10 @@ the end of its section.
 - **`open` starts the app with files or a link and ends**, as `code` and `zed` do. If the app is open, that one
   takes it from there, as with a file from the Explorer, and without anything it only comes to the front. It
   doesn't wait for the app: nothing is brought back from it, as a text is from an editor.
+- **`play` gives what it starts the window it is for**: a video the whole screen, and music the small window,
+  which leaves the terminal in sight. `open` leaves the window as it is, and only shows a playlist or an album,
+  which `play` starts. Whether it is a video or music is told by the file or the link, so nobody has to say it.
+  The app gets `--play` before the rest, over the same pipe.
 - **What the app can't open is said in the terminal**, before the app is started: a file that isn't there or
   is something else, and a link that leads elsewhere. A link is opened alone, since a list of them is what
   playlists are for.

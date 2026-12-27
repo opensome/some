@@ -372,6 +372,9 @@ pub struct SomeApp {
     queue_place: QueuePlace,
     /// Asks for songs or videos that are to be played or queued
     pub gathering: Option<Task<()>>,
+    /// Whether what is gathered takes the whole screen or the small window once it plays, whichever
+    /// suits it
+    pub staged: bool,
     /// Asks for the rest of the playlist whose videos play
     pub joining: Option<Task<()>>,
     /// The songs that play, one after the other.
@@ -575,6 +578,7 @@ impl SomeApp {
             queue_waits: false,
             queue_place: QueuePlace::Docked,
             gathering: None,
+            staged: false,
             joining: None,
             deck: Deck::default(),
             film: Film::new(Video::default()),
@@ -849,7 +853,12 @@ impl SomeApp {
     pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
         self.gathering = None;
         self.joining = None;
-        self.follow_player(player, cx);
+        let staged = std::mem::take(&mut self.staged).then_some(player);
+        if staged == Some(Player::Video) {
+            self.grow(cx);
+        } else {
+            self.follow_player(player, cx);
+        }
         if player != Player::Music {
             self.play_music(false, cx);
         } else if self.has_film() {
@@ -870,6 +879,18 @@ impl SomeApp {
             self.open_player();
         }
         self.dialog = None;
+        match staged {
+            Some(Player::Video) => self.full = true,
+            Some(Player::Music) if self.small.is_none() => {
+                let (app, window) = (cx.entity(), self.window);
+                cx.defer(move |cx| {
+                    _ = window.update(cx, |_, window, cx| {
+                        app.update(cx, |app, cx| app.shrink(window, cx));
+                    });
+                });
+            }
+            _ => {}
+        }
     }
 
     /// Plays or pauses what is open.

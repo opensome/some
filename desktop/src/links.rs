@@ -34,7 +34,7 @@ impl SomeApp {
                             Error::Refused(_) => texts::track_refused(),
                             _ => texts::track_play_failed(),
                         };
-                        app.say(why, cx);
+                        app.miss(why, cx);
                     }
                 }
                 cx.notify();

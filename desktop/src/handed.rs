@@ -34,7 +34,7 @@ use windows::{
 };
 
 use crate::{
-    app::{Page, SomeApp},
+    app::SomeApp,
     feeds::away,
     language::texts,
     local,
@@ -50,6 +50,9 @@ const TOGETHER: Duration = Duration::from_millis(200);
 const TRIES: u32 = 100;
 const REST: Duration = Duration::from_millis(20);
 
+/// What stands before that which is to be played rather than only opened.
+const PLAY: &str = "--play";
+
 /// What the app was started with.
 pub fn given() -> Vec<OsString> {
     std::env::args_os().skip(1).filter_map(whole).collect()
@@ -58,7 +61,8 @@ pub fn given() -> Vec<OsString> {
 /// `given` as it is understood from anywhere. A file can be named from a folder that only this process
 /// is in.
 fn whole(given: OsString) -> Option<OsString> {
-    if link(&given, Linked::read).is_some() || link(&given, Listed::read).is_some() {
+    let is_link = link(&given, Linked::read).is_some() || link(&given, Listed::read).is_some();
+    if is_link || given == PLAY {
         return Some(given);
     }
     path::absolute(given).ok().map(PathBuf::into_os_string)
@@ -219,8 +223,17 @@ impl SomeApp {
         .detach();
     }
 
-    /// Opens the link that is `given`, or else the files.
-    fn open_given(&mut self, given: Vec<OsString>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the link that is `given`, or else the files. If it is to be played, a video takes the whole
+    /// screen, and music the small window.
+    fn open_given(
+        &mut self,
+        mut given: Vec<OsString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let plays = given.iter().any(|it| it == PLAY);
+        given.retain(|it| it != PLAY);
+        self.staged = plays && !given.is_empty();
         if let Some(linked) = given.iter().find_map(|it| link(it, Linked::read)) {
             self.open_link(linked, window, cx);
         } else if let Some(listed) = given.iter().find_map(|it| link(it, Listed::read)) {
@@ -230,16 +243,16 @@ impl SomeApp {
         }
     }
 
-    /// Opens the page of the album or the playlist that `listed` leads to.
+    /// Opens the page of the album or the playlist that `listed` leads to, or plays that.
     fn open_listed(&mut self, listed: Listed, window: &mut Window, cx: &mut Context<Self>) {
         self.close_search(window, cx);
-        self.grow(cx);
         if !listed.music {
             // The page learns the rest with the videos.
-            return self.open(Page::VideoPlaylist(Playlist {
+            let list = Playlist {
                 id: listed.id,
                 ..Playlist::default()
-            }));
+            };
+            return self.open_list(&Media::Videos(list), cx);
         }
         // With its songs YouTube Music doesn't say what it is called, which YouTube does.
         let source = self.services.source.clone();
@@ -248,17 +261,28 @@ impl SomeApp {
             let answer = away(cx, move || source.part(&query, None)).await;
             let _ = app.update(cx, |app, cx| {
                 match answer.map(|part| part.about) {
-                    Ok(Some(About::Playlist(list))) => app.open(Page::Collection(list.into())),
+                    Ok(Some(About::Playlist(list))) => {
+                        app.open_list(&Media::Music(list.into()), cx)
+                    }
                     answer => {
                         if let Err(error) = answer {
                             log::warn!("couldn't get the playlist of a link: {error}");
                         }
-                        app.say(texts::playlist_load_error(), cx);
+                        app.miss(texts::playlist_load_error(), cx);
                     }
                 }
                 cx.notify();
             });
         }));
+    }
+
+    fn open_list(&mut self, list: &Media, cx: &mut Context<Self>) {
+        if self.staged {
+            self.play_list(list, false, cx);
+        } else if let Some(page) = list.page() {
+            self.grow(cx);
+            self.open(page);
+        }
     }
 
     /// Plays `files` in the order of their names. If there are both, the first one says whether it is
@@ -278,7 +302,7 @@ impl SomeApp {
             let found: Vec<Media> = away(cx, read).await;
             let _ = app.update(cx, |app, cx| {
                 if found.is_empty() {
-                    app.say(texts::media_closed(), cx);
+                    app.miss(texts::media_closed(), cx);
                 } else {
                     app.play_all(&Items::new(found), false, cx);
                 }
@@ -293,16 +317,20 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::{app::Player, sample, theme};
+    use crate::{
+        app::{Page, Player},
+        sample, theme,
+    };
     use core::prelude::v1::test;
 
     #[test]
     fn what_is_given_is_understood_anywhere() {
-        for link in [
+        for it in [
             "https://youtu.be/a-Video_123",
             "https://music.youtube.com/playlist?list=PLa&si=xyz",
+            PLAY,
         ] {
-            assert_eq!(whole(link.into()), Some(link.into()));
+            assert_eq!(whole(it.into()), Some(it.into()));
         }
         let here = std::env::current_dir().unwrap();
         let file = whole("song.mp3".into()).unwrap();
@@ -412,6 +440,52 @@ mod tests {
             assert_eq!(app.message.as_deref(), Some(texts::playlist_load_error()));
             assert_eq!(app.pages.len(), 2);
         });
+    }
+
+    #[gpui_kit::test]
+    fn what_is_played_takes_the_screen_or_the_small_window(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+            theme::init(theme::Mode::Dark, cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        cx.simulate_resize(size(px(1280.), px(840.)));
+        let media = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/data");
+        let [film, song] = ["film.mp4", "song.mp3"].map(|name| media.join(name).into_os_string());
+        let mut open = |given: &[&OsStr]| {
+            let given = given.iter().map(|it| (*it).to_owned()).collect();
+            app.update_in(cx, |app, window, cx| {
+                app.open_given(given, window, cx);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                assert!(!app.staged, "only that is played so");
+                (app.player, app.full, app.small)
+            })
+        };
+        let [play, videos, songs, tune] = [
+            PLAY,
+            "https://www.youtube.com/playlist?list=PLa",
+            "https://music.youtube.com/playlist?list=PLa",
+            "https://music.youtube.com/watch?v=a-Video_123",
+        ]
+        .map(OsStr::new);
+        let gone = OsStr::new("https://music.youtube.com/watch?v=gone-song_1");
+        let (video, music) = (Some(Player::Video), Some(Player::Music));
+        assert_eq!(open(&[play, &film]), (video, true, None));
+        assert_eq!(open(&[play, &song]), (music, false, music));
+        // It leaves the window as it is.
+        assert_eq!(open(&[&film]), (video, false, video));
+        assert_eq!(open(&[play, videos]), (video, true, None));
+        assert_eq!(open(&[play, songs]), (music, false, music));
+        assert_eq!(open(&[play, gone]), (music, false, music));
+        assert_eq!(open(&[play, videos]), (video, true, None));
+        assert_eq!(open(&[play, tune]), (music, false, music));
+        assert_eq!(open(&[play]), (music, false, music));
+        app.read_with(cx, |app, _| assert!(app.pages.is_empty()));
     }
 
     #[test]

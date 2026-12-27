@@ -18,9 +18,14 @@ use crate::{
     files::{Form, form},
 };
 
-/// Opens `what` in the app, or only brings that to the front if there is nothing.
-pub fn run(what: Vec<PathBuf>) -> Result<(), Trouble> {
-    let what = check(what)?;
+/// Opens `what` in the app, or only brings that to the front if there is nothing. If it `plays`, videos
+/// take the whole screen, and music the small window.
+pub fn run(what: Vec<PathBuf>, plays: bool) -> Result<(), Trouble> {
+    let mut what = check(what)?;
+    if plays {
+        // As the app's `handed.rs` knows it.
+        what.insert(0, "--play".into());
+    }
     let app = env::current_exe().ok().and_then(|own| app(&own));
     let app = app.ok_or_else(|| Trouble::Failed("the app isn't beside this program".into()))?;
     start(&app, &what).map_err(|error| {
@@ -42,7 +47,7 @@ fn check(what: Vec<PathBuf>) -> Result<Vec<PathBuf>, Trouble> {
         return if what.len() == 1 {
             Ok(what)
         } else {
-            Err(Trouble::Misused("a link has to be opened alone".into()))
+            Err(Trouble::Misused("a link has to come alone".into()))
         };
     }
     let file = |file: PathBuf| {

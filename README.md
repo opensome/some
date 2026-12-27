@@ -44,7 +44,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
 - **Keyboard shortcuts (Windows):** for playback, tabs and tools. Press <kbd>?</kbd> to see them all.
-- **Command line (Windows):** download, search, send, receive, cut, correct tags and identify a song from a terminal, without opening the app. Or open files and links in it.
+- **Command line (Windows):** download, search, send, receive, cut, correct tags and identify a song from a terminal, without opening the app. Or open and play files and links in it.
 - **Privacy:** no account, no sign-in, no ads. Search history and downloads stay on your device, and your library goes only to the devices you pair with it.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
 
@@ -81,7 +81,8 @@ Requires 64-bit Windows 10 or 11.
 It also adds the command `some` for terminals opened after the installation:
 
 ```sh
-some open film.mp4                                      # play files in the app, or open a link in it
+some open film.mp4                                      # open files or a link in the app
+some play film.mp4                                      # play them at once: videos full screen, music in the small window
 some download "https://www.youtube.com/watch?v=VIDEO"   # save a video, a song, an album or a playlist
 some download --music "https://youtu.be/VIDEO"          # save only its sound, as music
 some search --music example song                        # find songs, and pick which to download
