@@ -293,7 +293,7 @@ fn patiently(http: &Http, url: &str, stopped: &dyn Fn() -> bool) -> Result<Vec<u
 }
 
 /// `name` as the name of a file, without what Windows doesn't allow in one.
-fn file_name(name: &str) -> String {
+pub(crate) fn file_name(name: &str) -> String {
     const LONGEST: usize = 120;
     let allowed = |letter: char| match letter {
         '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',

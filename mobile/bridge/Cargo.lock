@@ -2262,6 +2262,7 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "ureq",
+ "url",
  "uuid",
  "zip",
 ]
@@ -2953,6 +2954,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]

@@ -6,6 +6,7 @@
 
 mod cache;
 mod download;
+pub mod downloader;
 mod error;
 mod files;
 pub mod hls;

@@ -55,6 +55,23 @@ impl Default for Http {
     }
 }
 
+/// Sends the requests of one download, which can take hours and go wherever its links lead. It only
+/// gives up on a connection once nothing comes anymore, and leaves following links and judging
+/// answers to whoever asks. [`Agent::shutdown`] ends whatever waits for it.
+pub(crate) fn patient() -> Agent {
+    Agent::config_builder()
+        .tls_config(tls())
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(45)))
+        .timeout_per_read(Some(Duration::from_secs(30)))
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .max_idle_connections_per_host(8)
+        .build()
+        .new_agent()
+}
+
 impl Http {
     /// The bytes at `url`.
     pub fn bytes(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>> {
