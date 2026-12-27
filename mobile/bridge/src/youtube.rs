@@ -344,12 +344,12 @@ impl Core {
 
     /// What YouTube finds for `words`.
     pub fn search(&self, words: &str, kind: Search) -> Result<Items> {
-        Ok(self.youtube.search(words, kind.into())?.into())
+        Ok(self.youtube.search(words, kind.into())?.list.into())
     }
 
     /// The results of `kind` that `next` leads to.
     pub fn search_after(&self, next: &str, kind: Search) -> Result<Items> {
-        Ok(self.youtube.search_after(next, kind.into())?.into())
+        Ok(self.youtube.search_after(next, kind.into())?.list.into())
     }
 
     /// What YouTube suggests searching for once `words` are typed.

@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{Channel, Item, Playlist, Video, mix};
+use super::{Channel, Item, ListKind, Playlist, Video, mix};
 use crate::json::{Image, Json};
 use crate::{Page, numbers};
 
@@ -42,8 +42,8 @@ fn read(value: &Value, now: i64, page: &mut Page<Item>) {
                 .iter()
                 .for_each(|value| read(value, now, page));
         }
-        // What a list of Shorts is in.
-        "richGridRenderer" => {
+        // What a list of Shorts is in, and a shelf of them among the results of a search.
+        "richGridRenderer" | "gridShelfViewModel" => {
             return body
                 .list("contents")
                 .iter()
@@ -66,6 +66,11 @@ fn read(value: &Value, now: i64, page: &mut Page<Item>) {
 
 /// The part of a list that an answer brings which only holds what follows.
 pub(super) fn following(answer: &Value) -> Option<Page<Item>> {
+    following_list(answer).map(|list| page(list))
+}
+
+/// The same as YouTube has it.
+pub(crate) fn following_list(answer: &Value) -> Option<&Vec<Value>> {
     ["onResponseReceivedActions", "onResponseReceivedCommands"]
         .into_iter()
         .flat_map(|path| answer.list(path))
@@ -74,7 +79,6 @@ pub(super) fn following(answer: &Value) -> Option<Page<Item>> {
                 .at("appendContinuationItemsAction.continuationItems")
                 .as_array()
         })
-        .map(|list| page(list))
 }
 
 /// What to ask for the next part of a list with.
@@ -139,6 +143,7 @@ fn video(body: &Value, now: i64) -> Option<Video> {
         seconds: length.filter(|_| !live).and_then(|text| numbers::length(&text)),
         views: body.words("viewCountText").and_then(|text| numbers::count(&text)),
         published: body.words("publishedTimeText").and_then(|text| numbers::published(&text, now)),
+        short: body.has("navigationEndpoint.reelWatchEndpoint"),
         ..Video::default()
     })
 }
@@ -199,7 +204,8 @@ fn playlist(body: &Value) -> Option<Playlist> {
     })
 }
 
-/// A Short on a channel's page, which doesn't say when it came out or how long it is.
+/// A Short on a channel's page or in a shelf, which doesn't say whose it is, when it came out, or how
+/// long it is.
 fn short(body: &Value) -> Option<Video> {
     let views = body
         .words("overlayMetadata.secondRow.metadataParts.0.text")
@@ -212,6 +218,7 @@ fn short(body: &Value) -> Option<Video> {
             .or_else(|| body.picture("thumbnail.sources"))
             .map(|image| image.url),
         views: views.and_then(|text| numbers::count(&text)),
+        short: true,
         ..Video::default()
     })
 }
@@ -220,10 +227,16 @@ fn short(body: &Value) -> Option<Video> {
 fn lockup(body: &Value, now: i64) -> Option<Item> {
     match body.at("contentType").as_str()? {
         "LOCKUP_CONTENT_TYPE_VIDEO" => video_lockup(body, now).map(Item::Video),
-        "LOCKUP_CONTENT_TYPE_PLAYLIST"
-        | "LOCKUP_CONTENT_TYPE_PODCAST"
-        | "LOCKUP_CONTENT_TYPE_ALBUM" => playlist_lockup(body).map(Item::Playlist),
-        _ => None,
+        kind => {
+            let kind = match kind {
+                "LOCKUP_CONTENT_TYPE_PLAYLIST" => ListKind::Playlist,
+                "LOCKUP_CONTENT_TYPE_COURSE" => ListKind::Course,
+                "LOCKUP_CONTENT_TYPE_PODCAST" => ListKind::Podcast,
+                "LOCKUP_CONTENT_TYPE_ALBUM" => ListKind::Album,
+                _ => return None,
+            };
+            playlist_lockup(body, kind).map(Item::Playlist)
+        }
     }
 }
 
@@ -299,7 +312,7 @@ fn video_lockup(body: &Value, now: i64) -> Option<Video> {
     Some(video)
 }
 
-fn playlist_lockup(body: &Value) -> Option<Playlist> {
+fn playlist_lockup(body: &Value, kind: ListKind) -> Option<Playlist> {
     let id = body.string("contentId")?;
     let image = body
         .picture("contentImage.collectionThumbnailViewModel.primaryThumbnail.thumbnailViewModel.image.sources")
@@ -308,7 +321,7 @@ fn playlist_lockup(body: &Value) -> Option<Playlist> {
         "contentImage.collectionThumbnailViewModel.primaryThumbnail.thumbnailViewModel.overlays";
     let videos = body.list(overlays).iter().find_map(|overlay| {
         let badges = overlay.list("thumbnailOverlayBadgeViewModel.thumbnailBadges");
-        // "17 videos", "1 episode", or "Mix".
+        // "17 videos", "1 episode", "26 lessons", or "Mix".
         badges
             .iter()
             .find_map(|badge| numbers::count(&badge.words("thumbnailBadgeViewModel.text")?))
@@ -330,6 +343,7 @@ fn playlist_lockup(body: &Value) -> Option<Playlist> {
     Some(Playlist {
         id,
         title: body.words(TITLE)?,
+        kind,
         square: image.as_ref().is_some_and(Image::is_square),
         thumbnail: image.map(|image| image.url),
         channel,

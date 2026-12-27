@@ -157,6 +157,7 @@ impl Item for Video {
             views: None,
             published: None,
             remark: None,
+            short: false,
             ..self.clone()
         }
     }

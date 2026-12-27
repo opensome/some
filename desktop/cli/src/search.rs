@@ -115,6 +115,7 @@ impl Search {
             None => online.youtube.search(&words, kind),
             Some(after) => online.youtube.search_after(after, kind),
         };
+        let part = |after: Option<&str>| Ok(part(after)?.list);
         some(limit, part, of_youtube)
     }
 }
