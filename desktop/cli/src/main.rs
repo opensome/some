@@ -49,12 +49,16 @@ opens its page. Without anything the app opens, or comes to the front if it is o
 
 const PLAYED: &str = "\
 Examples:
+  some play example song
+  some play --video example film
   some play film.mp4
   some play *.mp3
   some play \"https://www.youtube.com/playlist?list=PLAYLIST\"
 
+The first song that YouTube Music finds for a name plays, and songs like it after it.
 Files and links are what `some open` takes. Links to YouTube Music are music, others are videos.
-Playlists and albums play from their start.";
+Playlists and albums play from their start.
+Put a name in quotes if it has an apostrophe or an &, which mean something else to the terminal.";
 
 const LINKS: &str = "\
 Examples:
@@ -137,9 +141,13 @@ enum Command {
     /// Play in the app at once: videos on the whole screen, music in the small window
     #[command(arg_required_else_help = true, after_help = PLAYED)]
     Play {
-        /// Songs or videos, or one link to YouTube or YouTube Music
-        #[arg(value_name = "FILE OR LINK", required = true)]
+        /// What a song is called, songs or videos, or one link to YouTube or YouTube Music
+        #[arg(value_name = "NAME, FILE, OR LINK", required = true)]
         what: Vec<PathBuf>,
+
+        /// Look for a video on YouTube, instead of a song on YouTube Music
+        #[arg(long)]
+        video: bool,
     },
     /// Save videos, songs, albums, and playlists to this computer
     #[command(arg_required_else_help = true, after_help = LINKS)]
@@ -261,8 +269,8 @@ fn main() -> ExitCode {
         complain(&format!("Ctrl+C will leave things behind: {error}"));
     }
     let done = match arguments.command {
-        Command::Open { what } => open::run(what, false),
-        Command::Play { what } => open::run(what, true),
+        Command::Open { what } => open::run(what),
+        Command::Play { what, video } => open::play(what, video),
         Command::Download { links, music, how } => download::run(&links, music, &how),
         Command::Search(search) => search::run(&search),
         Command::Send { files, text, to } => send::run(&files, text, to.as_deref()),
@@ -311,6 +319,20 @@ mod tests {
             };
             assert_eq!((links.len(), music), (2, true));
             assert_eq!(how.dir, Some("here".into()));
+        }
+    }
+
+    #[test]
+    fn a_name_needs_no_quotes() {
+        for (line, wanted) in [
+            ("some play an example song", false),
+            ("some play --video an example song", true),
+            ("some play an example song --video", true),
+        ] {
+            let Ok(Command::Play { what, video }) = read(line) else {
+                panic!("{line}");
+            };
+            assert_eq!((what.len(), video), (3, wanted), "{line}");
         }
     }
 
