@@ -300,6 +300,14 @@ the end of its section.
   which leaves the terminal in sight. `open` leaves the window as it is, and only shows a playlist or an album,
   which `play` starts. Whether it is a video or music is told by the file or the link, so nobody has to say it.
   The app gets `--play` before the rest, over the same pipe.
+- **`play` takes a name too**, and plays the first song that YouTube Music finds, or with `--video` the first
+  video that YouTube does. It says which one, since something is found for almost anything. `some` looks for it
+  itself, so that the terminal says if there is no answer, and the app gets a link as always. A name isn't
+  looked for on this computer: YouTube Music forgives typing errors, which we would have to do ourselves.
+  Beside a file or a link `--video` changes nothing, and is only refused if that is music.
+- **What looks like a file is never looked for online**: with the ending of a song, a video, or a picture, with a
+  backslash, or if it is there. Otherwise a mistake in the name of a file would play something else. A slash
+  says nothing, as names have them too.
 - **Started by `play`, the app opens in that window at once**, and shows there that it is loading. It isn't kept
   back until the song is there, as the command would seem to do nothing. GPUI first shows a window as large as
   it was made, so Windows keeps it from the user's eyes until it has its size. It is told how small the window can
