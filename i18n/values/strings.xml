@@ -49,6 +49,10 @@
     <string name="channel">Channel</string>
     <string name="channels">Channels</string>
     <string name="playlist">Playlist</string>
+    <!-- What a list on YouTube is, before its channel -->
+    <string name="podcast">Podcast</string>
+    <string name="course">Course</string>
+    <string name="album">Album</string>
     <string name="playlists">Playlists</string>
     <string name="podcasts">Podcasts</string>
     <!-- On the picture of a live stream -->
@@ -76,6 +80,16 @@
     <plurals name="video_count">
         <item quantity="one">%1$d video</item>
         <item quantity="other">%1$d videos</item>
+    </plurals>
+    <!-- Of a course -->
+    <plurals name="lesson_count">
+        <item quantity="one">%1$d lesson</item>
+        <item quantity="other">%1$d lessons</item>
+    </plurals>
+    <!-- Of a podcast -->
+    <plurals name="episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
     </plurals>
     <plurals name="channel_count">
         <item quantity="one">%1$d channel</item>
@@ -113,6 +127,9 @@
     <string name="search_error">Couldn\'t search</string>
     <string name="search_no_results">No results</string>
     <string name="search_no_results_message">Try different words.</string>
+    <!-- Above videos among the results of a search. %1$s is a channel -->
+    <string name="search_newest">Latest from %1$s</string>
+    <string name="search_related_playlists">Related playlists</string>
     <!-- A playlist that YouTube puts together -->
     <string name="search_mix" translatable="false">Mix</string>
 

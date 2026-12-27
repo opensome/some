@@ -48,23 +48,6 @@
     <string name="media_put_away">Close file</string>
 
     <!-- What can be done with songs and videos -->
-    <!-- What a search result is, before its channel -->
-    <string name="podcast">Podcast</string>
-    <string name="course">Course</string>
-    <string name="album">Album</string>
-    <!-- Of a course -->
-    <plurals name="lesson_count">
-        <item quantity="one">%1$d lesson</item>
-        <item quantity="other">%1$d lessons</item>
-    </plurals>
-    <!-- Of a podcast -->
-    <plurals name="episode_count">
-        <item quantity="one">%1$d episode</item>
-        <item quantity="other">%1$d episodes</item>
-    </plurals>
-    <!-- Above videos among the results of a search. %1$s is a channel -->
-    <string name="search_newest">Latest from %1$s</string>
-    <string name="search_related_playlists">Related playlists</string>
     <string name="playlists_all">All playlists</string>
     <!-- On the button that picks the file with the subscriptions -->
     <string name="subscriptions_import">Import</string>

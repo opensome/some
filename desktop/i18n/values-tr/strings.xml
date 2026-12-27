@@ -42,19 +42,6 @@
     <string name="media_put_away">Dosyayı kapat</string>
 
     <!-- What can be done with songs and videos -->
-    <string name="podcast">Podcast</string>
-    <string name="course">Kurs</string>
-    <string name="album">Albüm</string>
-    <plurals name="lesson_count">
-        <item quantity="one">%1$d ders</item>
-        <item quantity="other">%1$d ders</item>
-    </plurals>
-    <plurals name="episode_count">
-        <item quantity="one">%1$d bölüm</item>
-        <item quantity="other">%1$d bölüm</item>
-    </plurals>
-    <string name="search_newest">%1$s kanalının son videoları</string>
-    <string name="search_related_playlists">İlgili oynatma listeleri</string>
     <string name="playlists_all">Tüm oynatma listeleri</string>
     <string name="subscriptions_import">İçe aktar</string>
     <string name="open_page">%1$s sayfasına git</string>
