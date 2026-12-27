@@ -8,6 +8,8 @@ import { ask } from "./some.js";
 export const LARGE = 50 * 1000 * 1000;
 /** The browser tells of the downloads it remembers, too, when it starts. */
 const LATELY = 10_000;
+/** What the browser was given back. It doesn't say of a new download yet that the extension asked for it. */
+const returned = new Set();
 
 export const isOn = async () => (await chrome.storage.local.get({ takes: true })).takes;
 
@@ -30,6 +32,7 @@ export async function give({ url, size, page, name }) {
 }
 
 async function take(download) {
+  if (returned.delete(download.url)) return;
   const url = download.finalUrl || download.url;
   const known = sent(url) ?? sent(download.url);
   if (!isWanted(download, known?.method) || !(await isOn())) return;
@@ -61,6 +64,7 @@ export function fileName(url) {
 /** Gives what Some has taken back to the browser. */
 export async function giveBack({ id, url }) {
   await ask({ do: "drop", id });
+  returned.add(url);
   await chrome.downloads.download({ url });
   await chrome.storage.session.remove("taken");
 }
