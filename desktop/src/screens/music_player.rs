@@ -207,7 +207,7 @@ pub fn volume_symbol(app: &SomeApp) -> (&'static str, &'static str) {
     }
 }
 
-fn mute_button(app: &SomeApp, ui: &Ui) -> Div {
+pub fn mute_button(app: &SomeApp, ui: &Ui) -> Div {
     let (symbol, label) = volume_symbol(app);
     let mute = IconButton::new("mute", icon(symbol), label)
         .on_click(ui.act(|app, window, cx| app.toggle_mute(window, cx)));

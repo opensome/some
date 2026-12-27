@@ -18,6 +18,7 @@ use crate::{
 use super::{
     details,
     library::{DEVICE_SONGS, DEVICE_VIDEOS},
+    music_player::mute_button,
 };
 
 /// How large the shape in the place for a file is.
@@ -437,6 +438,7 @@ fn timeline_card(app: &SomeApp, ui: &Ui, job: &Job, width: f32) -> Div {
         words::exact(job.about.seconds)
     );
     let at = text(TypeRole::LabelLarge, ColorRole::ON_SURFACE_VARIANT, at).whitespace_nowrap();
+    let at = row().gap(rem(4.)).child(mute_button(app, ui)).child(at);
     let kept = cuts.then(|| {
         row()
             .gap(rem(6.))

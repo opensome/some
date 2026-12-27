@@ -1480,6 +1480,23 @@ pub mod tests {
     }
 
     #[gpui_kit::test]
+    fn what_is_tried_out_is_muted(cx: &mut TestAppContext) {
+        let (_folder, path) = Folder::with("song.mp3", "Example.mp3");
+        let (app, cx) = open(cx);
+        cx.simulate_keystrokes("m");
+        let volume = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.volume());
+        assert_eq!(volume(cx), 100, "there is nothing to hear");
+        open_in(Tool::Cut, &path, &app, cx);
+        cx.simulate_keystrokes("ctrl-down");
+        assert_eq!(volume(cx), 95);
+        cx.simulate_keystrokes("m");
+        assert_eq!(volume(cx), 0);
+        let mute = cx.debug_bounds("mute").expect("its button");
+        cx.simulate_click(mute.center(), Modifiers::default());
+        assert_eq!(volume(cx), 95);
+    }
+
+    #[gpui_kit::test]
     fn a_time_is_typed(cx: &mut TestAppContext) {
         let (_folder, path) = Folder::with("song.mp3", "Example.mp3");
         let (app, cx) = open(cx);

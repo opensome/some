@@ -1093,6 +1093,7 @@ impl SomeApp {
         let watched = video && (self.player_open || small);
         let music = self.player == Some(Player::Music);
         let shorts = self.player_open && self.player == Some(Player::Shorts);
+        let is_heard = self.player.is_some() || self.cuts();
         let asked = self.dialog.is_some() || self.is_addressed();
         match stroke.key.as_str() {
             "escape" => self.step_back(window, cx),
@@ -1113,8 +1114,8 @@ impl SomeApp {
             "left" if ctrl && music => self.skip(false, cx),
             "right" if ctrl && video => self.turn_chapter(true, cx),
             "left" if ctrl && video => self.turn_chapter(false, cx),
-            "up" if ctrl && self.player.is_some() => self.turn_volume(true, window, cx),
-            "down" if ctrl && self.player.is_some() => self.turn_volume(false, window, cx),
+            "up" if ctrl && is_heard => self.turn_volume(true, window, cx),
+            "down" if ctrl && is_heard => self.turn_volume(false, window, cx),
             "b" if ctrl && !asked && self.can_toggle_rail() => self.toggle_rail(),
             "1" | "2" | "3" | "4" | "5" if ctrl && !asked => {
                 let place = usize::from(stroke.key.as_bytes()[0] - b'1');
@@ -1154,7 +1155,7 @@ impl SomeApp {
             }
             "up" if watched => self.turn_volume(true, window, cx),
             "down" if watched => self.turn_volume(false, window, cx),
-            "m" if self.player.is_some() => self.toggle_mute(window, cx),
+            "m" if is_heard => self.toggle_mute(window, cx),
             "s" if music => self.shuffle_queue(cx),
             "r" if music => self.turn_repeat(cx),
             "<" if watched => self.turn_speed(false, cx),
