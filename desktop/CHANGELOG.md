@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.5.0](https://github.com/opensome/some/compare/desktop-v0.4.0...desktop-v0.5.0) (2026-12-27)
+
+
+### Features
+
+* background video, a command line, and keyboard shortcuts ([6bf03f9](https://github.com/opensome/some/commit/6bf03f9adeb0c486864e16daa9f515f23c77eead))
+* choose the quality of downloaded videos ([f043115](https://github.com/opensome/some/commit/f043115243a23ba466a447323473a87b9321d785))
+* **core:** find the newest release of each app ([764f3e0](https://github.com/opensome/some/commit/764f3e0830d4a144e95c29fb29611be7f0c79c99))
+* **core:** keep the library the same on paired devices ([6ee49d2](https://github.com/opensome/some/commit/6ee49d2383bed578809f30653301695719cc6ca3))
+* **core:** keep the user's library in one SQLite database ([08782ff](https://github.com/opensome/some/commit/08782ffcb5d2e1b575ca95d52b647fa0fb30ec86))
+* **core:** save videos in any quality up to 4K ([9a04c71](https://github.com/opensome/some/commit/9a04c71b7d3c2f8b2114e243f08f4366d6d41e69))
+* **desktop:** add a mini window, "Open with" and link pasting ([9f0ccfb](https://github.com/opensome/some/commit/9f0ccfb72ba6d00eb0a7f2d30c8e1d5c4d034500))
+* **desktop:** add keyboard shortcuts and a list of them ([47da5db](https://github.com/opensome/some/commit/47da5dbbc3f9c00fc161ac4e834523a13ae957a8))
+* **desktop:** add the shortcuts of YouTube and other players ([edba3b3](https://github.com/opensome/some/commit/edba3b37d4a729f4e45c077cd1d077917449ffff))
+* **desktop:** choose the quality of downloaded videos ([59b8b1e](https://github.com/opensome/some/commit/59b8b1e017d76c24f8d7dd403db64f3ce3aeac42))
+* **desktop:** cut files and part videos from their sound in the terminal ([ca473fc](https://github.com/opensome/some/commit/ca473fc14d7eaed6fde95d5e965bfad232ba0755))
+* **desktop:** download and send files from the terminal ([508a225](https://github.com/opensome/some/commit/508a2256731a86ffe507735568c888aad7e34f30))
+* **desktop:** download playlists and albums from the terminal ([9d2bb1c](https://github.com/opensome/some/commit/9d2bb1c9c5c9306e24aec9d63fbd54a45e90691f))
+* **desktop:** give the app a volume of its own, with keys for it ([529003e](https://github.com/opensome/some/commit/529003e966b13259772fcb5fac66c4e947f440d0))
+* **desktop:** identify a song from the terminal ([de09200](https://github.com/opensome/some/commit/de092006057f94b93e70431bcc6cbeb41774a367))
+* **desktop:** keep the place and the size of the small window ([c4ed5eb](https://github.com/opensome/some/commit/c4ed5ebe93e4ee5906864ec259211daebef79fa0))
+* **desktop:** mute what is tried out in the media tools ([0f10dae](https://github.com/opensome/some/commit/0f10dae69f2fa7a39af36de99b6df5a01cfb4a48))
+* **desktop:** offer the app under "Open with" for what it plays ([7adf5d9](https://github.com/opensome/some/commit/7adf5d955082f8819387d5a44ec77d0a878d2781))
+* **desktop:** open an artist's videos in the video player ([d1fb5f0](https://github.com/opensome/some/commit/d1fb5f0574eb60742a5f0ca2981d1ca848474311))
+* **desktop:** open files and links in the app from the terminal ([395c806](https://github.com/opensome/some/commit/395c806394c2758c03e4b3acc040d5823ca23557))
+* **desktop:** open the link the app is started with ([6598465](https://github.com/opensome/some/commit/6598465a2844905ca8ef2310f6ed0cd144631dfb))
+* **desktop:** play links that are pasted into the search ([41c2595](https://github.com/opensome/some/commit/41c25954aaaae90ec10d740410945216db4f323e))
+* **desktop:** play on the whole screen or in the small window from the terminal ([280f71a](https://github.com/opensome/some/commit/280f71ae67aea6c5ccac5c5e904ebb62ae1a3dc2))
+* **desktop:** play the files Windows opens the app with ([c39b31e](https://github.com/opensome/some/commit/c39b31e2402b3da6c973c193114931d240b0fcf9))
+* **desktop:** receive files, send texts, and list devices from the terminal ([7b1fb22](https://github.com/opensome/some/commit/7b1fb22da9cebea4cffba094b4d900e2e33d6452))
+* **desktop:** search for downloads from the terminal ([eb1e016](https://github.com/opensome/some/commit/eb1e0167466d99582e7865ff8708b84afa1044f2))
+* **desktop:** show and correct tags from the terminal ([7705add](https://github.com/opensome/some/commit/7705add750f01579d31e9b5f635367c186bffbc3))
+* **desktop:** show videos in the small window ([acef05e](https://github.com/opensome/some/commit/acef05e10c618119f860a0a2329e8b77f4d7639b))
+* **desktop:** shrink the window to a small one for music ([f772aff](https://github.com/opensome/some/commit/f772aff1795554778da440a7b399b3e47ce9a245))
+* **desktop:** sync the library with paired devices ([a09690e](https://github.com/opensome/some/commit/a09690e256d497a970acc0144bc8ff210d3b08c4))
+* **desktop:** tell of new versions and add About to settings ([0ba2190](https://github.com/opensome/some/commit/0ba219098738ebe58f8436223519d66698aca9ca))
+* **desktop:** write what goes wrong to a log file ([da9fcc6](https://github.com/opensome/some/commit/da9fcc681470fec75a5c149daa28568b31bb2345))
+* **mobile:** choose the quality of downloaded videos ([2fff55d](https://github.com/opensome/some/commit/2fff55d342abadc0ac3b6a28aa652464ee455bb1))
+* sync the library between devices and tell of new versions ([9f65146](https://github.com/opensome/some/commit/9f651466ae508eef127116565e1fa00431377d22))
+
+
+### Bug Fixes
+
+* **core:** tell YouTube's bot check apart from videos that can't be played ([ae8b699](https://github.com/opensome/some/commit/ae8b699b18a650f9f26ca32a0a2189d4042cc184))
+* **desktop:** give the songs of a downloaded album its name and cover ([fe17a99](https://github.com/opensome/some/commit/fe17a990d81006c4c3c5d3f734cc84565259fde1))
+* **desktop:** keep news of a new version for the large window ([8df5995](https://github.com/opensome/some/commit/8df5995028c31c79f1c785e5810e26df8f5cde8b))
+* **desktop:** let Space pause after something was clicked ([0d538e9](https://github.com/opensome/some/commit/0d538e9214f914d3ded1421a7804500183ca2930))
+* **desktop:** wait instead of skipping songs when YouTube takes the app for a bot ([e800e92](https://github.com/opensome/some/commit/e800e9215ac35a0c918e435dc0d58fcceee9e235))
+
+
+### Refactoring
+
+* **core:** read an album or a playlist of songs from YouTube's page of it ([81a098d](https://github.com/opensome/some/commit/81a098dd3a5ee7f0ef3bbb91c59a006a57b899a5))
+* **core:** read links and save songs and videos in the core ([c692f74](https://github.com/opensome/some/commit/c692f7420b37eb9e4891770b84a05887fddb5c8c))
+* **desktop:** keep how files are made and received in files of their own ([8bc3c04](https://github.com/opensome/some/commit/8bc3c0411f5ef6772d1cfb44aba8471dda0b3d44))
+* **desktop:** keep the library in the shared database ([a5e9a52](https://github.com/opensome/some/commit/a5e9a522492969193c0b140ebc8c22902e1b4fc1))
+* **desktop:** keep what this computer is asked for in one file ([a53bfc2](https://github.com/opensome/some/commit/a53bfc23684133649e83bf34af4129231352080c))
+* **mobile:** keep the library in the shared database ([a33f6da](https://github.com/opensome/some/commit/a33f6da0e68439bee2b7a50ea1c2a873c5249ba0))
+
 ## [0.4.0](https://github.com/opensome/some/compare/desktop-v0.3.0...desktop-v0.4.0) (2026-12-26)
 
 
