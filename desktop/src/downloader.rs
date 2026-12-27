@@ -8,9 +8,10 @@ use std::{
 
 use gpui_kit::*;
 use some_core::{
-    Saving,
+    Linked, Saving,
     downloader::{Choice, Download, Downloader, Home, Quality, Stage, State, Wish},
     place_file,
+    youtube::Video,
 };
 
 use crate::{
@@ -21,7 +22,7 @@ use crate::{
     files::{form, is_same_drive},
     language::texts,
     local,
-    media::Media,
+    media::{Items, Media},
     system,
 };
 
@@ -294,6 +295,11 @@ impl SomeApp {
         let links = links(typed);
         let mut is_link = false;
         for url in links {
+            if let Some(linked) = Linked::read(&url) {
+                self.download_linked(linked, cx);
+                is_link = true;
+                continue;
+            }
             is_link |= self.fetch(Wish {
                 url,
                 ..Wish::default()
@@ -303,6 +309,40 @@ impl SomeApp {
             self.say(texts::downloader_no_link(), cx);
         }
         is_link
+    }
+
+    /// Downloads the song or the video of YouTube that was `linked`, as from its menu.
+    fn download_linked(&mut self, linked: Linked, cx: &mut Context<Self>) {
+        let source = self.services.source.clone();
+        cx.spawn(async move |app, cx| {
+            let found = away(cx, move || match linked {
+                Linked::Song(id) => Ok((Media::Song(source.song(&id)?), Saving::Sound)),
+                Linked::Video(id) => {
+                    let stream = source.stream(&id)?;
+                    let video = Video {
+                        thumbnail: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
+                        id,
+                        title: stream.title,
+                        channel: stream.channel,
+                        live: stream.live,
+                        ..Video::default()
+                    };
+                    Ok((Media::Video(video), Saving::Video))
+                }
+            });
+            let found: some_core::Result<_> = found.await;
+            let _ = app.update(cx, |app, cx| {
+                match found {
+                    Ok((media, saving)) => app.download(&Items::new(vec![media]), saving, cx),
+                    Err(error) => {
+                        log::warn!("couldn't look at a link to download: {error}");
+                        app.say(texts::load_failed(), cx);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Downloads what is wished for. Says whether it can be.
@@ -336,7 +376,7 @@ impl SomeApp {
             sound: 0,
             saving: Saving::Video,
         });
-        let nothing = crate::media::Items::default();
+        let nothing = Items::default();
         self.ask_name(Dialog::DownloadVideo, nothing, name.into(), window, cx);
     }
 
@@ -579,5 +619,15 @@ mod tests {
             app.downloads_are(state, window, cx);
             assert_eq!(app.dialog, None, "all of it is there");
         });
+    }
+
+    #[gpui_kit::test]
+    fn links_to_youtube_are_downloaded_as_ever(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        update(&app, cx, |app, _, cx| {
+            app.settings.asks_quality = true;
+            assert!(app.download_links("https://youtu.be/a-Video_123", cx));
+        });
+        app.read_with(cx, |app, _| assert_eq!(app.dialog, Some(Dialog::Quality)));
     }
 }

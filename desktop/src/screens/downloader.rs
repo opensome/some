@@ -11,6 +11,7 @@ use crate::{
     app::{Dialog, SomeApp},
     browser,
     dimens::*,
+    media::{Items, Media},
     ui::*,
     words,
 };
@@ -23,7 +24,8 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let is_done = |it: &&Download| matches!(it.stage, Stage::Done(_));
     let (done, going): (Vec<_>, Vec<_>) = downloads.iter().partition(is_done);
     let content = column().gap(rem(GROUP_GAP)).child(link(app, ui, cx));
-    let content = if downloads.is_empty() {
+    let own = app.downloads.running.all();
+    let content = if downloads.is_empty() && own.is_empty() {
         let sign = shaped_icon("no-downloads", ShapeKind::Cookie6Sided, "download", SIGN);
         let message = texts::downloader_empty_message();
         let extension = material_button("get-extension", ButtonVariant::Tonal)
@@ -33,9 +35,11 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         let empty = place(sign, texts::downloader_empty(), Some(message.into()));
         content.child(empty.child(extension))
     } else {
-        let going = (!going.is_empty()).then(|| {
-            let rows = segments(going.len(), |index, corners| {
-                going_row(ui, going[index], corners)
+        let count = own.len() + going.len();
+        let going = (count > 0).then(|| {
+            let rows = segments(count, |index, corners| match own.get(index) {
+                Some((media, saving, progress)) => own_row(ui, media, *saving, *progress, corners),
+                None => going_row(ui, going[index - own.len()], corners),
             });
             titled(texts::downloader_going(), Vec::new(), rows)
         });
@@ -54,12 +58,13 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         });
         content.children(going).children(done)
     };
+    let has_any = !(downloads.is_empty() && own.is_empty());
     under_bar(
         page_bar(
             ui,
             texts::downloader_title(),
             None,
-            (!downloads.is_empty()).then(|| {
+            has_any.then(|| {
                 icon_button(
                     "extension",
                     "extension",
@@ -221,6 +226,40 @@ fn going_row(ui: &Ui, download: &Download, corners: Corners<Pixels>) -> Div {
         return line.on_click(ui.act(move |app, window, cx| app.choose_download(&id, window, cx)));
     }
     line.still()
+}
+
+/// A song or a video of YouTube that is being saved.
+fn own_row(ui: &Ui, media: &Media, saving: Saving, progress: f32, corners: Corners<Pixels>) -> Div {
+    let id = |of: &'static str| {
+        let media = SharedString::from(format!("{saving:?} {}", media.id()));
+        ElementId::from((ElementId::from(media), of))
+    };
+    let items = Items::new(vec![media.clone()]);
+    let cancel = icon_button(
+        id("cancel-own"),
+        "close",
+        texts::download_cancel(),
+        ui.act(move |app, _, _| app.stop_downloads(&items, saving)),
+    );
+    // It first waits for its turn or for YouTube.
+    let progress = (progress > 0.).then_some(progress);
+    let bar = LinearProgress::new(id("own-progress"), media.title())
+        .wavy()
+        .value(progress);
+    let what = match saving {
+        Saving::Video => texts::video(),
+        Saving::Sound => texts::downloader_sound(),
+    };
+    Row::new(
+        id("own"),
+        media.title(),
+        row_cover(&Face::of(media), ROW_COVER),
+    )
+    .details(what)
+    .below(Some(row().w_full().h(rem(24.)).child(bar)))
+    .corners(corners)
+    .trailing(row().child(div().size(rem(BUTTON))).child(cancel))
+    .still()
 }
 
 /// A download that is there.
