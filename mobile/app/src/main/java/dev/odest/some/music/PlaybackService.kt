@@ -1,7 +1,5 @@
 package dev.odest.some.music
 
-import android.app.PendingIntent
-import android.content.Intent
 import android.util.Log
 import android.util.LruCache
 import androidx.annotation.OptIn
@@ -23,9 +21,9 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import dev.odest.some.MainActivity
 import dev.odest.some.R
 import dev.odest.some.core.CoreException
+import dev.odest.some.openAppIntent
 import dev.odest.some.player.youTubeDataSourceFactory
 import dev.odest.some.widget.NowPlayingPublisher
 import dev.odest.some.youtube.RadioPage
@@ -88,18 +86,8 @@ class PlaybackService : MediaSessionService() {
                 recoverExpired(player, error)
             }
         })
-        // Tapping the notification brings the app forward, like its launcher icon, rather than
-        // stacking a second copy of it.
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            ?: Intent(this, MainActivity::class.java)
-        val openApp = PendingIntent.getActivity(
-            this,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         session = MediaSession.Builder(this, player)
-            .setSessionActivity(openApp)
+            .setSessionActivity(openAppIntent(this))
             .setCallback(SessionCallback())
             .build()
         // The notification's corner shows the app's logo rather than Media3's play icon.

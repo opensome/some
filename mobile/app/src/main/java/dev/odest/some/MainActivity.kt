@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { publishAppShortcuts(applicationContext) }
         lifecycleScope.launch(Dispatchers.Default) { RecognitionTileService.updateAvailability(applicationContext) }
         val settings = AppSettings(this)
+        val pictureInPicture = PictureInPicture(this)
+        lifecycleScope.launch { pictureInPicture.keepReady() }
         setContent {
             // Nothing is drawn until the theme is read, so the app doesn't flash the other one.
             val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = null)
@@ -73,13 +76,15 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             SomeTheme(darkTheme = darkTheme) {
-                VideoDownloaderHost {
-                    SomeApp(
-                        mediaToPlay = mediaToPlay,
-                        onMediaPlayed = { mediaToPlay = null },
-                        appEntry = appEntry,
-                        onAppEntryOpened = { appEntry = null },
-                    )
+                CompositionLocalProvider(LocalPictureInPicture provides pictureInPicture) {
+                    VideoDownloaderHost {
+                        SomeApp(
+                            mediaToPlay = mediaToPlay,
+                            onMediaPlayed = { mediaToPlay = null },
+                            appEntry = appEntry,
+                            onAppEntryOpened = { appEntry = null },
+                        )
+                    }
                 }
             }
         }

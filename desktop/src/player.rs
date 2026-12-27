@@ -137,6 +137,7 @@ enum Order {
     Pause(bool),
     Seek(f64),
     Speed(f32),
+    Volume(u32),
     Subtitles(Option<String>),
     Pick(TrackKind, Option<i64>),
     /// How large to draw the video, or `None` while nobody sees it
@@ -265,6 +266,11 @@ impl Player {
 
     pub fn speed(&self, speed: f32) {
         self.order(Order::Speed(speed));
+    }
+
+    /// How loud it plays, in percent of what the ear hears.
+    pub fn volume(&self, volume: u32) {
+        self.order(Order::Volume(volume));
     }
 
     /// Shows these WebVTT subtitles in place of others, or none.
@@ -542,6 +548,7 @@ impl Tracker {
             // mpv takes no seek yet.
             Order::Seek(position) => self.wanted = Some(position),
             Order::Speed(speed) => mpv.set("speed", speed)?,
+            Order::Volume(volume) => mpv.set("volume", volume)?,
             Order::Fill(fills) => mpv.set("panscan", u8::from(fills))?,
             Order::Subtitles(subtitles) => {
                 self.subtitles = subtitles;

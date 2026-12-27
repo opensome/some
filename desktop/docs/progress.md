@@ -53,6 +53,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   with a song, three songs at once while the window was minimized, a video, and a file that is neither. The
   installer offers the app for them in "Open with": tried by installing it, asking Windows for that list,
   opening files the way it registered, and uninstalling it.
+- The app opens a link it is started with, in the window that is open already if there is one. Tried with a
+  video, a song, an album, a playlist, also from the small window, and playlists that are gone.
 - SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
   back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
   of one, and undoing a skip.
@@ -81,6 +83,22 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
   details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
   page was only tried in tests.
+- Keyboard shortcuts for what plays, the pages, and the tools, which `?` lists. Tried in the app's window with a silent
+  video with two subtitles and silent songs, as a Turkish keyboard sends the keys: each one, held down, after
+  a click, after Tab, while typing, with the list open, and in the small window. The chapters were tried with a
+  video of YouTube, and the volume with Windows' own meter: at 0, 5, 10, and 20%, and after another quality. The
+  keys were sent to the window by a program, not pressed.
+- The command line, `some`. Tried in a real console: a video and its sound, an album, a playlist that was stopped
+  and went on, links that lead nowhere, every kind of search, and downloading what was picked from one; sending
+  files, a folder, `*.txt`, and a text to made-up devices on this computer that accept, decline, stop, fail, or
+  vanish; receiving from one that takes its offer back, vanishes, or sends all of it; nobody being there; cutting
+  a film, both its sounds, and tags, also through the old PowerShell; and Ctrl+C at every step. `some open` was
+  tried with the app closed, open, minimized, and behind Windows Terminal and the old console, with its output
+  read by another program, with the folder deleted that it was called from, and with 400 files, which are too
+  many for Windows, as it was built and as it is installed; `some play` with a film, songs, a playlist, and an
+  album, from the closed app, the small window, the full screen, and a narrow window. The installer's part was
+  tried with a copy that has another ID and another place for the path. What wasn't tried is a real phone, and
+  `identify` with music: it was only stopped while it listened.
 
 ## Next
 
@@ -98,6 +116,8 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   deleted when the app is opened again.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
+- Windows' firewall asks about the command line, too, the first time it goes on the network. Sending works
+  whatever the answer is, but finds devices sooner if it is allowed. Nothing can be received without that.
 - The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck

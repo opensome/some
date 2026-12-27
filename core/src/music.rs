@@ -59,6 +59,25 @@ impl Collection {
     }
 }
 
+impl From<Playlist> for Collection {
+    /// What YouTube says about an album or a playlist of YouTube Music, whose IDs it knows too.
+    fn from(list: Playlist) -> Self {
+        let mut collection = Self {
+            id: list.id,
+            title: list.title,
+            details: list.channel,
+            cover: list.thumbnail,
+            artists: Vec::new(),
+        };
+        // It calls an album "Album - Example".
+        let title = collection.title.strip_prefix("Album - ");
+        if let Some(title) = title.filter(|_| collection.is_album()) {
+            collection.title = title.to_owned();
+        }
+        collection
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Artist {
     pub id: String,
@@ -139,9 +158,27 @@ pub fn names(links: &[Link]) -> String {
 mod tests {
     use serde_json::Value;
 
+    use super::*;
+
     /// A recorded answer, cut down to what the tests read.
     pub(super) fn read(name: &str) -> Value {
         let path = format!("{}/tests/data/{name}.json", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn an_album_is_called_what_it_is() {
+        let titled = |id: &str, title: &str| {
+            let list = Playlist {
+                id: id.into(),
+                title: title.into(),
+                ..Playlist::default()
+            };
+            Collection::from(list).title
+        };
+        let album = "Album - Example - Live";
+        assert_eq!(titled("OLAK5uy_a", album), "Example - Live");
+        assert_eq!(titled("OLAK5uy_a", "Example"), "Example");
+        assert_eq!(titled("PLa", album), album);
     }
 }

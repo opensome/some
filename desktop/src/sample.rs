@@ -8,7 +8,7 @@ use std::{
 
 use image::RgbaImage;
 use some_core::{
-    File, Page, Saving, Store, Subscription,
+    File, Origin, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     library::Library,
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
@@ -203,82 +203,23 @@ pub fn subscribe(app: &mut SomeApp, cx: &mut gpui_kit::Context<SomeApp>) {
     app.add_subscriptions(channels.collect(), cx);
 }
 
-impl Source for Samples {
-    fn part(&self, query: &Query, after: Option<&str>) -> some_core::Result<Part> {
-        use some_core::music::Search as Kind;
-        use some_core::youtube::Search;
-        let of = |kind| match kind {
-            Kind::Songs => songs(24),
-            Kind::Videos => videos(18),
-            Kind::Albums => collections(2, 24),
-            Kind::Playlists => collections(0, 24),
-            Kind::Artists => artists(24),
-            Kind::Podcasts => playlists(4, 12),
-        };
-        let items = match query {
-            Query::Music(_, kind) => of(*kind),
-            Query::AllMusic(_) => {
-                let shelf = |kind| Shelf {
-                    title: words::kind(kind).to_owned(),
-                    items: of(kind).to_vec(),
-                };
-                return Ok(Part {
-                    items: songs(1).to_vec(),
-                    shelves: [
-                        Kind::Songs,
-                        Kind::Albums,
-                        Kind::Videos,
-                        Kind::Artists,
-                        Kind::Playlists,
-                        Kind::Podcasts,
-                    ]
-                    .map(shelf)
-                    .into(),
-                    ..Part::default()
-                });
-            }
-            Query::Songs(_) => songs(24),
-            Query::MusicHome(mood) => return Ok(a_music_home(mood.as_deref())),
-            Query::Artist(id) => return Ok(an_artist_page(id)),
-            Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
-            // In two parts.
-            Query::Playlist(_) if after.is_some() => {
-                let videos = (16..24).map(|index| Media::Video(a_video(index)));
-                return Ok(Part {
-                    items: videos.collect(),
-                    ..Part::default()
-                });
-            }
-            Query::Playlist(id) => {
-                return Ok(Part {
-                    about: Some(About::Playlist(Playlist {
-                        avatar: some_picture(),
-                        ..a_playlist(number_in(id))
-                    })),
-                    items: videos(16).to_vec(),
-                    next: Some("the rest".into()),
-                    ..Part::default()
-                });
-            }
-            Query::Live => streams(18),
-            Query::Videos(_, Search::All) => found(),
-            Query::Videos(_, Search::Videos) => videos(18),
-            Query::Videos(_, Search::Channels) => channels(12),
-            Query::Videos(_, Search::Playlists) => playlists(0, 12),
-        };
-        Ok(Part {
-            items: items.to_vec(),
-            ..Part::default()
+impl Origin for Samples {
+    fn song(&self, id: &str) -> some_core::Result<Song> {
+        if id.starts_with("gone") {
+            return Err(some_core::Error::Status(404));
+        }
+        Ok(Song {
+            id: id.into(),
+            album: Some("Example album".into()),
+            ..a_song(number_in(id))
         })
     }
 
-    fn kept(&self, _: &Query) -> Option<(Part, bool)> {
-        None
-    }
-
-    fn suggestions(&self, words: &str) -> some_core::Result<Vec<String>> {
-        let ends = ["", " example", " live", " playlist", " remix"];
-        Ok(ends.map(|end| format!("{words}{end}")).into())
+    fn video_of(&self, id: &str) -> some_core::Result<Option<String>> {
+        // Every other song has one.
+        Ok(number_in(id)
+            .is_multiple_of(2)
+            .then(|| format!("video-{}", number_in(id))))
     }
 
     fn stream(&self, id: &str) -> some_core::Result<Stream> {
@@ -327,6 +268,104 @@ impl Source for Samples {
         })
     }
 
+    fn save(
+        &self,
+        _: &Stream,
+        _: Saving,
+        path: &Path,
+        _: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> some_core::Result<()> {
+        progress(0.5);
+        std::fs::write(path, include_bytes!("../../core/tests/data/song.m4a"))?;
+        progress(1.);
+        Ok(())
+    }
+
+    fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
+        Err(some_core::Error::Status(404))
+    }
+}
+
+impl Source for Samples {
+    fn part(&self, query: &Query, after: Option<&str>) -> some_core::Result<Part> {
+        use some_core::music::Search as Kind;
+        use some_core::youtube::Search;
+        let of = |kind| match kind {
+            Kind::Songs => songs(24),
+            Kind::Videos => videos(18),
+            Kind::Albums => collections(2, 24),
+            Kind::Playlists => collections(0, 24),
+            Kind::Artists => artists(24),
+            Kind::Podcasts => playlists(4, 12),
+        };
+        let items = match query {
+            Query::Music(_, kind) => of(*kind),
+            Query::AllMusic(_) => {
+                let shelf = |kind| Shelf {
+                    title: words::kind(kind).to_owned(),
+                    items: of(kind).to_vec(),
+                };
+                return Ok(Part {
+                    items: songs(1).to_vec(),
+                    shelves: [
+                        Kind::Songs,
+                        Kind::Albums,
+                        Kind::Videos,
+                        Kind::Artists,
+                        Kind::Playlists,
+                        Kind::Podcasts,
+                    ]
+                    .map(shelf)
+                    .into(),
+                    ..Part::default()
+                });
+            }
+            Query::Songs(_) => songs(24),
+            Query::MusicHome(mood) => return Ok(a_music_home(mood.as_deref())),
+            Query::Artist(id) => return Ok(an_artist_page(id)),
+            Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
+            Query::Playlist(id) if id == "gone" => return Err(some_core::Error::Status(404)),
+            // In two parts.
+            Query::Playlist(_) if after.is_some() => {
+                let videos = (16..24).map(|index| Media::Video(a_video(index)));
+                return Ok(Part {
+                    items: videos.collect(),
+                    ..Part::default()
+                });
+            }
+            Query::Playlist(id) => {
+                return Ok(Part {
+                    about: Some(About::Playlist(Playlist {
+                        avatar: some_picture(),
+                        ..a_playlist(number_in(id))
+                    })),
+                    items: videos(16).to_vec(),
+                    next: Some("the rest".into()),
+                    ..Part::default()
+                });
+            }
+            Query::Live => streams(18),
+            Query::Videos(_, Search::All) => found(),
+            Query::Videos(_, Search::Videos) => videos(18),
+            Query::Videos(_, Search::Channels) => channels(12),
+            Query::Videos(_, Search::Playlists) => playlists(0, 12),
+        };
+        Ok(Part {
+            items: items.to_vec(),
+            ..Part::default()
+        })
+    }
+
+    fn kept(&self, _: &Query) -> Option<(Part, bool)> {
+        None
+    }
+
+    fn suggestions(&self, words: &str) -> some_core::Result<Vec<String>> {
+        let ends = ["", " example", " live", " playlist", " remix"];
+        Ok(ends.map(|end| format!("{words}{end}")).into())
+    }
+
     fn details(&self, _: &str) -> some_core::Result<Details> {
         let chapters = [
             (0, "Introduction"),
@@ -361,48 +400,12 @@ impl Source for Samples {
         })
     }
 
-    fn song(&self, id: &str) -> some_core::Result<Song> {
-        if id.starts_with("gone") {
-            return Err(some_core::Error::Status(404));
-        }
-        Ok(Song {
-            id: id.into(),
-            album: Some("Example album".into()),
-            ..a_song(number_in(id))
-        })
-    }
-
-    fn video_of(&self, id: &str) -> some_core::Result<Option<String>> {
-        // Every other song has one.
-        Ok(number_in(id)
-            .is_multiple_of(2)
-            .then(|| format!("video-{}", number_in(id))))
-    }
-
-    fn save(
-        &self,
-        _: &Stream,
-        _: Saving,
-        path: &Path,
-        _: &AtomicBool,
-        progress: &dyn Fn(f32),
-    ) -> some_core::Result<()> {
-        progress(0.5);
-        std::fs::write(path, include_bytes!("../../core/tests/data/song.m4a"))?;
-        progress(1.);
-        Ok(())
-    }
-
     fn recognize(&self, listening: &Listening) -> some_core::Result<Option<Recognized>> {
         // Without waiting for anything to be heard, unless there is no use in that.
         if !listening.hear(&[]) {
             return Err(some_core::Error::Stopped);
         }
         Ok(Some(recognized()))
-    }
-
-    fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
-        Err(some_core::Error::Status(404))
     }
 
     fn newest(&self, id: &str) -> some_core::Result<Newest> {

@@ -40,6 +40,11 @@
     <string name="settings_assistant_off_message">Your API key is removed from this device. To turn the assistant on again, you\'ll need to enter it again.</string>
     <string name="settings_assistant_turn_off">Turn off</string>
     <string name="settings_video_quality_auto">Auto, adapts to your connection</string>
+    <!-- Goes over a choice of what a video does then -->
+    <string name="settings_video_leaving">When you leave the app</string>
+    <string name="settings_video_leaving_window">Show the video in a small window</string>
+    <string name="settings_video_leaving_sound">Play only the video\'s sound</string>
+    <string name="settings_video_leaving_pause">Pause the video</string>
 
     <string name="library_video_permission_title">Videos on this device</string>
     <string name="library_music_permission_title">Music on this device</string>

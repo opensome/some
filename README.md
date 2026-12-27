@@ -35,7 +35,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **YouTube:** watch videos, live streams and Shorts. A feed of your subscriptions on Home, channel and playlist pages, and Watch later.
 - **YouTube Music:** browse the home page, artists, albums and playlists, search with filters, like songs and build a queue.
 - **Local music and video:** play the files on your device, choosing the audio track and subtitles when a video embeds several.
-- **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume.
+- **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume, and leave the app to go on in a small window or with the sound alone.
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library. Videos come in the quality you set, up to 4K, or the app asks each time.
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
 - **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
@@ -43,6 +43,8 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
+- **Keyboard shortcuts (Windows):** for playback, tabs and tools. Press <kbd>?</kbd> to see them all.
+- **Command line (Windows):** download, search, send, receive, cut, correct tags and identify a song from a terminal, without opening the app. Or open and play files and links in it.
 - **Privacy:** no account, no sign-in, no ads. Search history and downloads stay on your device, and your library goes only to the devices you pair with it.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
 
@@ -75,6 +77,26 @@ Download `Some-v<version>-x64-setup.exe` from the release and run it. It install
 The installer isn't signed yet, so Windows may show "Windows protected your PC". To go on, choose **More info**, then **Run anyway**.
 
 Requires 64-bit Windows 10 or 11.
+
+It also adds the command `some` for terminals opened after the installation:
+
+```sh
+some open film.mp4                                      # open files or a link in the app
+some play film.mp4                                      # play them at once: videos full screen, music in the small window
+some download "https://www.youtube.com/watch?v=VIDEO"   # save a video, a song, an album or a playlist
+some download --music "https://youtu.be/VIDEO"          # save only its sound, as music
+some search --music example song                        # find songs, and pick which to download
+some send photo.jpg "My folder" --to "My phone"         # send to a device with Some or LocalSend
+some receive                                            # take what such a device sends
+some devices                                            # list them
+some cut film.mp4 --from 1:02 --to 2:30                 # keep only a part, as a new file
+some extract-sound film.mp4                             # save the sound of a video as a song
+some remove-sound film.mp4                              # save a copy of it without its sound
+some tags song.mp3 --title "Example song"               # show or correct what a song says about itself
+some identify                                           # find out which song is playing nearby
+```
+
+`some help download` says more about one of them.
 
 ## Tech stack
 
@@ -123,6 +145,7 @@ Requires Windows, [Rust](https://rustup.rs) and the Visual Studio Build Tools wi
 cd desktop
 ./scripts/get-libmpv.ps1   # download libmpv, once
 cargo run                  # build and start the app
+cargo run -p some-cli -- download --help   # run the command line
 cargo test --workspace --exclude localsend   # run unit tests
 ```
 

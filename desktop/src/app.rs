@@ -16,6 +16,7 @@ use gpui_kit_material::{
     prelude::*,
 };
 use some_core::{
+    Linked,
     library::Uuid,
     music::{Artist, Collection},
     nearby,
@@ -30,10 +31,10 @@ use crate::{
     downloads::{Asking, Downloads},
     feeds::{Feeds, away},
     film::{self, Film},
+    keys::{self, keyed},
     library::{Library, positions},
-    links::Linked,
     local::Device,
-    media::{self, Items, Media},
+    media::{Items, Media},
     pictures::{self, logo},
     recognition::Recognizing,
     screens,
@@ -47,6 +48,7 @@ use crate::{
     ui::*,
     updates::Updates,
     views::Views,
+    volume,
     zoom::Zoom,
 };
 
@@ -259,6 +261,8 @@ pub enum Dialog {
     },
     /// Says how a problem with the app is reported
     Report,
+    /// Lists what the keys do
+    Shortcuts,
     /// Asks whether a paired device is to be forgotten
     Unpair,
 }
@@ -368,6 +372,9 @@ pub struct SomeApp {
     queue_place: QueuePlace,
     /// Asks for songs or videos that are to be played or queued
     pub gathering: Option<Task<()>>,
+    /// Whether what is gathered takes the whole screen or the small window once it plays, whichever
+    /// suits it
+    pub staged: bool,
     /// Asks for the rest of the playlist whose videos play
     pub joining: Option<Task<()>>,
     /// The songs that play, one after the other.
@@ -455,9 +462,24 @@ pub struct SomeApp {
     pub text_input: Entity<TextareaState>,
     pub music_position: Entity<SliderState>,
     pub video_position: Entity<SliderState>,
+    pub volume_slider: Entity<SliderState>,
+    /// Whether it plays without a sound. Isn't kept: the app would start silent, and not say why.
+    pub muted: bool,
     /// Has the keyboard while nothing else does.
     focus: FocusHandle,
     ui: Ui,
+}
+
+/// How far into what plays the digit `key` leads, from its start to nine tenths of it.
+fn tenth(key: &str) -> Option<f64> {
+    let digit = key.parse::<u8>().ok().filter(|digit| *digit < 10)?;
+    Some(f64::from(digit) / 10.)
+}
+
+/// Whether the keys go to a text.
+fn types(window: &Window) -> bool {
+    let within = window.context_stack();
+    within.iter().any(|context| context.contains("Input"))
 }
 
 impl SomeApp {
@@ -556,6 +578,7 @@ impl SomeApp {
             queue_waits: false,
             queue_place: QueuePlace::Docked,
             gathering: None,
+            staged: false,
             joining: None,
             deck: Deck::default(),
             film: Film::new(Video::default()),
@@ -604,6 +627,8 @@ impl SomeApp {
             text_input,
             music_position: deck::seek_slider(cx),
             video_position: film::seek_slider(cx),
+            volume_slider: volume::slider(settings.volume, cx),
+            muted: false,
             focus,
             ui: Ui::new(cx.weak_entity()),
         };
@@ -788,12 +813,9 @@ impl SomeApp {
     pub fn run(&mut self, item: &Item, cx: &mut Context<Self>) {
         match item.media() {
             Media::Song(song) => match item.then.clone() {
-                Then::Radio | Then::Sound => self.play_song(song.clone(), cx),
+                Then::Radio => self.play_song(song.clone(), cx),
                 Then::Rest(from) => self.play_from(&item.items, item.index, from, cx),
             },
-            Media::Video(video) if matches!(item.then, Then::Sound) => {
-                self.play_song(media::sound_of(video), cx)
-            }
             Media::Video(video) => self.play_video(video.clone(), cx),
             media => {
                 if let Some(page) = media.page() {
@@ -831,7 +853,12 @@ impl SomeApp {
     pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
         self.gathering = None;
         self.joining = None;
-        self.follow_player(player, cx);
+        let staged = std::mem::take(&mut self.staged).then_some(player);
+        if staged == Some(Player::Video) {
+            self.grow(cx);
+        } else {
+            self.follow_player(player, cx);
+        }
         if player != Player::Music {
             self.play_music(false, cx);
         } else if self.has_film() {
@@ -852,6 +879,18 @@ impl SomeApp {
             self.open_player();
         }
         self.dialog = None;
+        match staged {
+            Some(Player::Video) => self.full = true,
+            Some(Player::Music) if self.small.is_none() => {
+                let (app, window) = (cx.entity(), self.window);
+                cx.defer(move |cx| {
+                    _ = window.update(cx, |_, window, cx| {
+                        app.update(cx, |app, cx| app.shrink(window, cx));
+                    });
+                });
+            }
+            _ => {}
+        }
     }
 
     /// Plays or pauses what is open.
@@ -1021,16 +1060,62 @@ impl SomeApp {
         cx.notify();
     }
 
-    /// The keys that work wherever the focus is, but not while something is typed.
-    fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+    /// Has what was pressed with the pointer not keep the keyboard, or Space would press it again.
+    /// What the keyboard itself has gone to keeps it, as does what is typed into, and an end of a
+    /// part, which the arrows move.
+    fn free_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = self.dialog.is_some() || self.is_addressed();
+        let mut ends = self.bench.focus.iter();
+        let at_end = ends.any(|end| end.is_focused(window));
+        if !(asked || self.open_menu.is_some() || at_end || types(window)) {
+            window.focus(&self.focus, cx);
+        }
+    }
+
+    /// The keys that work wherever the focus is, but not while something is typed. Those with Ctrl
+    /// do, unless a text has a use for them. `keys.rs` lists them for the user.
+    fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let stroke = &event.keystroke;
         let held = stroke.modifiers;
+        // The right Alt of many keyboards arrives with Ctrl, and types.
+        let ctrl = held.secondary(cx) && !held.alt;
         let small = self.small.is_some();
-        if small && !matches!(stroke.key.as_str(), "escape" | "space" | "left" | "right") {
+        if small
+            && !matches!(
+                stroke.key.as_str(),
+                "escape"
+                    | "space"
+                    | "k"
+                    | "left"
+                    | "j"
+                    | "right"
+                    | "l"
+                    | "c"
+                    | "m"
+                    | "up"
+                    | "down"
+                    | "i"
+                    | keys::DOTTED_I
+            )
+            && tenth(&stroke.key).is_none()
+        {
             // The rest is about pages, which it has none of.
             return;
         }
-        let video = (self.player_open || small) && self.player == Some(Player::Video);
+        let goes_on = matches!(
+            stroke.key.as_str(),
+            "left" | "j" | "right" | "l" | "up" | "down" | "pageup" | "pagedown"
+        );
+        if event.is_held && (held.modified() || !goes_on) {
+            // Once is meant, however long it is held down.
+            return;
+        }
+        let video = self.player == Some(Player::Video);
+        let watched = video && (self.player_open || small);
+        let music = self.player == Some(Player::Music);
         let shorts = self.player_open && self.player == Some(Player::Shorts);
+        let is_heard = self.player.is_some() || self.cuts();
+        let asked = self.dialog.is_some() || self.is_addressed();
         match stroke.key.as_str() {
             "escape" => self.step_back(window, cx),
             "left" if held.alt => self.step_back(window, cx),
@@ -1046,25 +1131,78 @@ impl SomeApp {
                     selection.pick_all();
                 }
             }
-            _ if held.modified() || !self.focus.is_focused(window) => return,
+            "right" if ctrl && music => self.skip(true, cx),
+            "left" if ctrl && music => self.skip(false, cx),
+            "right" if ctrl && video => self.turn_chapter(true, cx),
+            "left" if ctrl && video => self.turn_chapter(false, cx),
+            "up" if ctrl && is_heard => self.turn_volume(true, window, cx),
+            "down" if ctrl && is_heard => self.turn_volume(false, window, cx),
+            "b" if ctrl && !asked && self.can_toggle_rail() => self.toggle_rail(),
+            "1" | "2" | "3" | "4" | "5" if ctrl && !asked => {
+                let place = usize::from(stroke.key.as_bytes()[0] - b'1');
+                let (tab, ..) = Tab::ALL[place];
+                self.open_tab(tab, window, cx);
+            }
+            "," if ctrl && !asked => self.open_tab(Tab::Settings, window, cx),
+            "f1" if !asked => self.ask(Dialog::Shortcuts),
+            "f11" if watched && !small && !asked && self.is_wide() => self.full = !self.full,
+            _ if held.modified() || asked || self.open_menu.is_some() || types(window) => return,
+            // It presses what the keyboard has gone to.
+            "space" if !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
-            "space" if self.cuts() => self.toggle_preview(cx),
-            "i" if self.cuts() => self.cut_here(Grip::Start),
+            "?" => self.ask(Dialog::Shortcuts),
+            "space" | "k" if self.cuts() => self.toggle_preview(cx),
+            "i" | keys::DOTTED_I if self.cuts() => self.cut_here(Grip::Start),
             "o" if self.cuts() => self.cut_here(Grip::End),
-            "left" if self.cuts() => self.step_preview(-1.),
-            "right" if self.cuts() => self.step_preview(1.),
+            "left" | "j" if self.cuts() => self.step_preview(-1.),
+            "right" | "l" if self.cuts() => self.step_preview(1.),
             "home" if self.cuts() => self.go_to_grip(Grip::Start),
             "end" if self.cuts() => self.go_to_grip(Grip::End),
-            "space" => self.toggle_play(cx),
+            "space" | "k" => self.toggle_play(cx),
             "down" | "pagedown" if shorts => self.turn_short(1, cx),
             "up" | "pageup" if shorts => self.turn_short(-1, cx),
-            "left" if video => self.step(-film::STEP, cx),
-            "right" if video => self.step(film::STEP, cx),
-            "f" if video && self.is_wide() => self.full = !self.full,
+            "left" | "j" if video => self.step(-film::STEP, cx),
+            "right" | "l" if video => self.step(film::STEP, cx),
+            "left" | "j" if music => self.step_song(-film::STEP, cx),
+            "right" | "l" if music => self.step_song(film::STEP, cx),
+            key if (video || music) && !self.cuts() && tenth(key).is_some() => {
+                let part = tenth(key).unwrap_or_default();
+                if video {
+                    let (start, end) = self.film.span();
+                    self.jump(start + (end - start) * part, cx);
+                } else {
+                    self.seek_song(self.deck.length() * part, cx);
+                }
+            }
+            "up" if watched => self.turn_volume(true, window, cx),
+            "down" if watched => self.turn_volume(false, window, cx),
+            "m" if is_heard => self.toggle_mute(window, cx),
+            "s" if music => self.shuffle_queue(cx),
+            "r" if music => self.turn_repeat(cx),
+            "<" if watched => self.turn_speed(false, cx),
+            ">" if watched => self.turn_speed(true, cx),
+            "f" if watched && self.is_wide() => self.full = !self.full,
+            "c" if watched => self.toggle_subtitles(cx),
+            "i" | keys::DOTTED_I if small => self.grow(cx),
+            "i" | keys::DOTTED_I => self.shrink(window, cx),
             _ => return,
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// Opens `tab` from wherever one is.
+    fn open_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.searching {
+            self.close_search(window, cx);
+        }
+        if tab == Tab::Search && self.is_wide() && self.query.is_none() {
+            // A wide window has a field for it rather than a tab.
+            self.close_player();
+            self.focus_search(window, cx);
+        } else {
+            self.press_tab(tab, window, cx);
+        }
     }
 
     pub fn show_section(&mut self, section: Section) {
@@ -1241,6 +1379,11 @@ impl SomeApp {
         }
     }
 
+    /// Whether there is a rail, with room to show its labels.
+    fn can_toggle_rail(&self) -> bool {
+        self.is_wide() && !self.full && self.fits_open_rail(self.width)
+    }
+
     fn toggle_rail(&mut self) {
         if self.has_open_rail(self.width) {
             self.rail_closed = !self.rail_closed;
@@ -1385,7 +1528,9 @@ impl SomeApp {
         };
         let menu = IconButton::new("menu", icon(symbol), label)
             .on_click(ui.act(|app, _, _| app.toggle_rail()));
-        let menu = self.fits_open_rail(width).then(|| tip(menu, "menu", label));
+        let menu = self
+            .fits_open_rail(width)
+            .then(|| tip(menu, "menu", keyed(label, "Ctrl+B")));
         let back = IconButton::new("back", icon("arrow_back"), texts::back())
             .disabled(!self.can_go_back())
             .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
@@ -1401,7 +1546,7 @@ impl SomeApp {
                     .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
             })
             .children(menu.map(|menu| title_bar_control(div()).child(menu)))
-            .child(title_bar_control(div()).child(tip(back, "back", texts::back())))
+            .child(title_bar_control(div()).child(tip(back, "back", keyed(texts::back(), "Esc"))))
             .child(title_bar_control(div()).child(self.refresh_button(ui)));
         let field = (width * 0.4).clamp(200., 520.);
         row()
@@ -1419,14 +1564,15 @@ impl SomeApp {
             .disabled(!self.can_refresh())
             .on_click(ui.act(|app, _, cx| app.refresh(cx)));
         let button = div().debug_selector(|| "refresh".into()).child(button);
-        tip(button, "refresh", format!("{} (F5)", texts::refresh()))
+        tip(button, "refresh", keyed(texts::refresh(), "F5"))
     }
 
     /// What holds all that the window shows, and hears the keys and the mouse's back button.
     fn root(&self, cx: &mut Context<Self>) -> Div {
         // For the whole window, whatever the pointer is over.
         let app = cx.weak_entity();
-        let mouse_back = canvas(
+        let released = app.clone();
+        let mouse = canvas(
             |_, _, _| {},
             move |_, _, window, _| {
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
@@ -1434,6 +1580,12 @@ impl SomeApp {
                         && event.button == MouseButton::Navigate(NavigationDirection::Back)
                     {
                         let _ = app.update(cx, |app, cx| app.step_back(window, cx));
+                    }
+                });
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                    // Before the click itself, which may lead the keyboard somewhere.
+                    if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+                        let _ = released.update(cx, |app, cx| app.free_keys(window, cx));
                     }
                 });
             },
@@ -1445,11 +1597,11 @@ impl SomeApp {
             .overflow_hidden()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
-                app.press_key(&event.keystroke, window, cx);
+                app.press_key(event, window, cx);
             }))
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
-            .child(mouse_back)
+            .child(mouse)
     }
 
     /// The full-window player of a phone's layout, sliding up as it opens and down as it closes,
@@ -2574,7 +2726,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn an_artists_page_plays_songs(cx: &mut TestAppContext) {
+    fn an_artists_page_plays_songs_and_videos(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         show(&app, Page::Artist(sample::an_artist(0)), cx);
         let queue = |app: &SomeApp| {
@@ -2593,16 +2745,10 @@ mod tests {
         app.read_with(cx, |app, _| {
             assert_eq!(queue(app), (Some("song-0".into()), 0, 19));
         });
-        // A music video plays as a song, with songs like it after it.
-        app.update(cx, |app, cx| {
-            let video = Item::new("artist-shelf-2", 0, &sample::videos(8)).then(Then::Sound);
-            app.run(&video, cx);
-        });
-        cx.run_until_parked();
-        app.read_with(cx, |app, _| {
-            assert_eq!(app.player, Some(Player::Music));
-            assert_eq!(queue(app), (Some("video-0".into()), 0, 21));
-        });
+        // High enough for the shelf of videos.
+        cx.simulate_resize(size(px(1280.), px(3000.)));
+        click(cx, "artist-shelf-2-0");
+        app.read_with(cx, |app, _| assert_eq!(app.player, Some(Player::Video)));
     }
 
     #[gpui_kit::test]
@@ -2868,6 +3014,209 @@ mod tests {
         assert!(app.read_with(cx, |app, _| !app.full && app.player_open));
         cx.simulate_keystrokes("escape");
         assert!(app.read_with(cx, |app, _| !app.player_open));
+    }
+
+    #[gpui_kit::test]
+    fn keys_go_through_the_songs(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let place = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.deck.time());
+        let song = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| app.playing_song().map(str::to_owned))
+        };
+        let first = song(cx);
+        cx.simulate_keystrokes("right right left");
+        assert_eq!(place(cx), film::STEP);
+        cx.simulate_keystrokes("ctrl-right");
+        assert_ne!(song(cx), first);
+        cx.simulate_keystrokes("ctrl-left");
+        assert_eq!(song(cx), first);
+        // In a text they are the text's own.
+        cx.simulate_keystrokes("ctrl-f");
+        cx.simulate_input("two words");
+        cx.simulate_keystrokes("ctrl-left ctrl-right left i c ?");
+        assert_eq!((song(cx), place(cx)), (first, 0.));
+        app.read_with(cx, |app, cx| {
+            assert_eq!(app.search.read(cx).value().as_ref(), "two wordic?s");
+            assert!(app.small.is_none() && app.dialog.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn keys_open_the_tabs_and_the_rail(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        for (place, (tab, ..)) in Tab::ALL.into_iter().enumerate().rev() {
+            // Also out of the search.
+            cx.simulate_keystrokes(&format!("ctrl-f ctrl-{}", place + 1));
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                // There is no tab for the search on a wide window, but a field.
+                let searches = tab == Tab::Search;
+                assert_eq!((app.tab == tab, app.searching), (!searches, searches));
+            });
+        }
+        let is_open =
+            |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.rail_open(app.width));
+        let was_open = is_open(cx);
+        cx.simulate_keystrokes("ctrl-b");
+        assert_ne!(is_open(cx), was_open);
+        // What is asked comes first, and what types something types it.
+        cx.simulate_keystrokes("?");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-b ctrl-3 ctrl-alt-3");
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.dialog, Some(Dialog::Shortcuts));
+            assert!(app.tab == Tab::Home);
+        });
+        assert_ne!(is_open(cx), was_open);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-alt-3");
+        app.read_with(cx, |app, _| {
+            assert!(app.dialog.is_none() && app.tab == Tab::Home)
+        });
+    }
+
+    #[gpui_kit::test]
+    fn keys_change_how_a_video_shows(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let subtitles = |cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.film.subtitles)
+        };
+        cx.simulate_keystrokes("c");
+        assert_eq!(subtitles(cx), Some(0), "those in the app's language");
+        cx.simulate_keystrokes("c");
+        assert_eq!(subtitles(cx), None);
+        app.update(cx, |app, cx| app.pick_subtitles(Some(1), cx));
+        cx.simulate_keystrokes("c c");
+        assert_eq!(subtitles(cx), Some(1), "those that showed before");
+        for keys in ["f11", "f"] {
+            cx.simulate_keystrokes(keys);
+            assert!(app.read_with(cx, |app, _| app.full));
+            cx.simulate_keystrokes("f11");
+            assert!(!app.read_with(cx, |app, _| app.full));
+        }
+        for keys in ["i", keys::DOTTED_I] {
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+            assert!(app.read_with(cx, |app, _| app.small.is_some()));
+            cx.simulate_keystrokes("c f i");
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                assert!(app.small.is_none() && !app.full && app.player_open);
+            });
+        }
+    }
+
+    #[gpui_kit::test]
+    fn keys_lead_through_what_plays(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let song =
+            |cx: &mut VisualTestContext| app.read_with(cx, |app, _| (app.deck.time(), app.playing));
+        let length = app.read_with(cx, |app, _| app.deck.length());
+        cx.simulate_keystrokes("5 l l j k");
+        assert_eq!(song(cx), (length / 2. + film::STEP, false));
+        cx.simulate_keystrokes("0 k s r");
+        assert_eq!(song(cx), (0., true));
+        app.read_with(cx, |app, _| {
+            assert!(app.deck.queue.is_shuffled());
+            assert!(app.deck.queue.repeat != crate::queue::Repeat::Off);
+        });
+
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let starts: Vec<_> = app.read_with(cx, |app, _| {
+            let chapters = app.film.chapters().iter();
+            chapters.map(|chapter| chapter.start as f64).collect()
+        });
+        let place = |keys: &str, cx: &mut VisualTestContext| {
+            cx.simulate_keystrokes(keys);
+            app.read_with(cx, |app, _| app.film.time())
+        };
+        assert_eq!(place("0 ctrl-right ctrl-right", cx), starts[2]);
+        assert_eq!(place("ctrl-left", cx), starts[1], "it only just began");
+        assert_eq!(place("right ctrl-left", cx), starts[1]);
+        assert_eq!(place("0 ctrl-left", cx), 0.);
+        let last = starts[starts.len() - 1];
+        assert_eq!(place(&"ctrl-right ".repeat(starts.len() + 1), cx), last);
+
+        let speed = |keys: &str, cx: &mut VisualTestContext| {
+            cx.simulate_keystrokes(keys);
+            app.read_with(cx, |app, _| (app.film.speed, app.film.told()))
+        };
+        assert_eq!(speed(">", cx), (1.25, Some("1.25x".into())));
+        assert_eq!(speed("< <", cx), (0.5, Some("0.5x".into())));
+        assert_eq!(speed("< < <", cx), (0.25, Some("0.25x".into())));
+        cx.simulate_keystrokes("i");
+        cx.run_until_parked();
+        assert_eq!(place("ctrl-right", cx), last, "there is none after it");
+        assert_eq!(place("0 l", cx), film::STEP, "in the small window, too");
+    }
+
+    #[gpui_kit::test]
+    fn keys_open_the_settings_and_the_list_of_keys(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        cx.simulate_keystrokes("ctrl-f f1");
+        assert!(app.read_with(cx, |app, _| app.dialog == Some(Dialog::Shortcuts)));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-,");
+        assert!(app.read_with(cx, |app, _| app.tab == Tab::Settings));
+    }
+
+    #[gpui_kit::test]
+    fn what_was_clicked_leaves_the_keys_alone(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let playing = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.playing);
+        click(cx, "mini-play");
+        assert!(!playing(cx));
+        cx.simulate_keystrokes("space right");
+        assert!(playing(cx), "it plays once more, and isn't pressed too");
+        assert_eq!(app.read_with(cx, |app, _| app.deck.time()), film::STEP);
+        // What the keyboard goes to is pressed, and the other keys still work there.
+        cx.update(|window, cx| window.focus_next(cx));
+        assert!(!cx.update(|window, cx| app.read(cx).focus.is_focused(window)));
+        cx.simulate_keystrokes("space right");
+        assert!(playing(cx));
+        assert_eq!(app.read_with(cx, |app, _| app.deck.time()), 2. * film::STEP);
+    }
+
+    #[gpui_kit::test]
+    fn a_key_held_down_counts_once(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        play(&app, cx);
+        let hold = |keys: &'static str, cx: &mut VisualTestContext| {
+            for is_held in [false, true, true] {
+                cx.simulate_event(KeyDownEvent {
+                    keystroke: Keystroke::parse(keys).unwrap(),
+                    is_held,
+                    prefer_character_input: false,
+                });
+            }
+        };
+        hold("space", cx);
+        assert!(!app.read_with(cx, |app, _| app.playing));
+        hold("right", cx);
+        assert_eq!(app.read_with(cx, |app, _| app.deck.time()), 3. * film::STEP);
     }
 
     #[gpui_kit::test]

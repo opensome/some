@@ -10,6 +10,7 @@ use crate::{
     app::{Page, Player, SomeApp},
     dimens::*,
     film::STEP,
+    keys::keyed,
     media::{Kind, Media, artists},
     queue::Repeat,
     ui::*,
@@ -197,6 +198,42 @@ pub fn play_symbol(app: &SomeApp) -> (&'static str, &'static str) {
     }
 }
 
+/// The symbol of how loud it plays, and what a press on it does.
+pub fn volume_symbol(app: &SomeApp) -> (&'static str, &'static str) {
+    match app.volume() {
+        0 => ("volume_off", texts::player_unmute()),
+        volume if volume < 50 => ("volume_down", texts::player_mute()),
+        _ => ("volume_up", texts::player_mute()),
+    }
+}
+
+pub fn mute_button(app: &SomeApp, ui: &Ui) -> Div {
+    let (symbol, label) = volume_symbol(app);
+    let mute = IconButton::new("mute", icon(symbol), label)
+        .on_click(ui.act(|app, window, cx| app.toggle_mute(window, cx)));
+    div()
+        .debug_selector(|| "mute".into())
+        .child(tip(mute, "mute", keyed(label, "M")))
+}
+
+/// The width from which there is room beside the controls for how loud it plays.
+const VOLUME_FITS: f32 = 1160.;
+
+/// How loud it plays, as a small seek bar.
+pub fn volume_bar(app: &SomeApp, inks: [Hsla; 2]) -> Div {
+    let at = app.volume() as f32;
+    let label = texts::player_volume();
+    row().w(rem(80.)).flex_shrink_0().child(seek_bar(
+        &app.volume_slider,
+        label,
+        at,
+        0.,
+        [0.],
+        [],
+        inks,
+    ))
+}
+
 /// Shrinks the window to what plays.
 pub fn shrink_button(ui: &Ui) -> Div {
     let label = texts::player_shrink();
@@ -204,7 +241,7 @@ pub fn shrink_button(ui: &Ui) -> Div {
         .on_click(ui.act(|app, window, cx| app.shrink(window, cx)));
     div()
         .debug_selector(|| "shrink".into())
-        .child(tip(shrink, "shrink", label))
+        .child(tip(shrink, "shrink", keyed(label, "I")))
 }
 
 /// The room of the queue's handle at the bottom of the player.
@@ -243,11 +280,14 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
             ui.act(|app, _, _| app.toggle_player()),
         ));
     let tipped = |id: &'static str, label: &'static str, button: IconButton| tip(button, id, label);
+    let keyed = |id: &'static str, label: &str, keys, button: IconButton| {
+        tip(button, id, keyed(label, keys))
+    };
     // A video goes back and forward by a little, as in its player.
     let step = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
         let button = IconButton::new(id, icon(symbol), label)
             .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)));
-        tipped(id, label, button)
+        keyed(id, label, if seconds < 0. { "←" } else { "→" }, button)
     };
     let (before, after) = if video {
         (
@@ -256,8 +296,13 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         )
     } else {
         (
-            tipped("previous", texts::previous(), skip_button(app, ui, false)),
-            tipped("next", texts::next(), skip_button(app, ui, true)),
+            keyed(
+                "previous",
+                texts::previous(),
+                "Ctrl+←",
+                skip_button(app, ui, false),
+            ),
+            keyed("next", texts::next(), "Ctrl+→", skip_button(app, ui, true)),
         )
     };
     let (symbol, label) = play_symbol(app);
@@ -267,14 +312,15 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .on_click(ui.act(|app, _, cx| app.toggle_play(cx)));
     let play = div()
         .debug_selector(|| "mini-play".into())
-        .child(tipped("play", label, play));
+        .child(keyed("play", label, "Space", play));
     let controls = row()
         .flex_shrink_0()
         .gap(rem(4.))
         .when(roomy && !video, |controls| {
-            controls.child(tipped(
+            controls.child(keyed(
                 "shuffle-queue",
                 texts::shuffle(),
+                "S",
                 shuffle_button(app, ui),
             ))
         })
@@ -282,15 +328,20 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .child(play)
         .child(after)
         .when(roomy && !video, |controls| {
-            controls.child(tipped("repeat", repeat_way(app).1, repeat_button(app, ui)))
+            controls.child(keyed(
+                "repeat",
+                repeat_way(app).1,
+                "R",
+                repeat_button(app, ui),
+            ))
         });
     let slider = if video {
         &app.video_position
     } else {
         &app.music_position
     };
-    let ink = color(ColorRole::PRIMARY).into();
-    let track = color(ColorRole::OUTLINE_VARIANT).into();
+    let position = texts::player_position();
+    let inks = [ColorRole::PRIMARY, ColorRole::OUTLINE_VARIANT].map(|role| color(role).into());
     let queue = (!video).then(|| {
         let button = IconButton::new("show-queue", icon("queue_music"), texts::music_up_next())
             .toggle(true)
@@ -308,6 +359,10 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
     let end = row()
         .flex_shrink_0()
         .gap(rem(4.))
+        .child(mute_button(app, ui))
+        .when(ui.width >= VOLUME_FITS, |end| {
+            end.child(volume_bar(app, inks).mr(rem(8.)))
+        })
         .children(queue)
         .when(!video, |end| end.child(song_options(app, ui)))
         .when(app.player != Some(Player::Shorts), |end| {
@@ -333,7 +388,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
                     .top(rem(-4.))
                     .left(rem(16.))
                     .right(rem(16.))
-                    .child(seek_bar(slider, at, 0., [0.], [], ink, track)),
+                    .child(seek_bar(slider, position, at, 0., [0.], [], inks)),
             );
     }
     let time = |time: String| {
@@ -360,7 +415,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
                     .w_full()
                     .gap(rem(8.))
                     .child(time(words::length(elapsed as u64)).text_right())
-                    .child(seek_bar(slider, at, 0., [0.], [], ink, track))
+                    .child(seek_bar(slider, position, at, 0., [0.], [], inks))
                     .child(if video && app.film.is_live() {
                         live_button(app, ui, color(ColorRole::ON_SURFACE).into())
                     } else {
@@ -588,6 +643,7 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
                 .justify_center()
                 .children(source(app, ui)),
         )
+        .child(mute_button(app, ui))
         .child(shrink_button(ui))
         .child(song_options(app, ui))
 }
@@ -787,9 +843,9 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
                 ButtonSize::Medium
             });
         if next {
-            tip(button, "next", texts::next())
+            tip(button, "next", keyed(texts::next(), "Ctrl+→"))
         } else {
-            tip(button, "previous", texts::previous())
+            tip(button, "previous", keyed(texts::previous(), "Ctrl+←"))
         }
     };
     let (symbol, label) = play_symbol(app);
@@ -807,16 +863,20 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
         .child(tip(
             shuffle_button(app, ui),
             "shuffle-queue",
-            texts::shuffle(),
+            keyed(texts::shuffle(), "S"),
         ))
         .child(
             row()
                 .gap(rem(ITEM_GAP))
                 .child(skip(false))
-                .child(tip(play, "play", label))
+                .child(tip(play, "play", keyed(label, "Space")))
                 .child(skip(true)),
         )
-        .child(tip(repeat_button(app, ui), "repeat", repeat_way(app).1))
+        .child(tip(
+            repeat_button(app, ui),
+            "repeat",
+            keyed(repeat_way(app).1, "R"),
+        ))
 }
 
 fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {

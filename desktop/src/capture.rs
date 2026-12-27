@@ -23,6 +23,7 @@ use some_core::{
 use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    arrivals::Saved,
     bench::{Grip, Tool, Trouble},
     film::Phase,
     language::{self, Language, texts},
@@ -34,7 +35,7 @@ use crate::{
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
-    transfers::{Picked, Saved},
+    transfers::Picked,
     ui::{Item, Select, Selection},
 };
 
@@ -327,6 +328,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "video-player" => app.play_video(sample::a_video(1), cx),
         "shorts-player" => app.play_short(&Item::new("short", 0, &sample::shorts(16)), cx),
         "paused" => app.toggle_play(cx),
+        "muted" => app.toggle_mute(window, cx),
+        "quiet" => app.settings.volume = 30,
         "queue" => app.queue_open = true,
         "play-song" => app.play_songs(&sample::songs(24), 2, None, cx),
         "open-player" => app.open_player(),
@@ -445,6 +448,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "update" => app.hear(Ok(Some(sample::an_update())), false, cx),
         "no-update" => app.hear(Ok(None), true, cx),
         "report" => app.ask(Dialog::Report),
+        "shortcuts" => app.ask(Dialog::Shortcuts),
         "play-preview" => app.toggle_preview(cx),
         "make" => app.make(cx),
         "stop-making" => app.stop_making(),
@@ -481,7 +485,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             show_transfer(app, false, done);
             let saved = Saved {
                 path: "C:/Example/file".into(),
-                section: None,
+                form: None,
             };
             let id = sample::a_transfer(0, false, done).id;
             app.transfers.save(id, 0, saved);

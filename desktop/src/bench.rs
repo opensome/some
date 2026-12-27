@@ -21,14 +21,13 @@ use gpui_kit_material::prelude::*;
 use some_core::{
     Saving,
     media::{self, About, Details, Keep, Make, Media, Work},
-    place,
 };
 
 use crate::{
     app::{Page, SomeApp, Tab},
     details::Desk,
-    downloads::PartFile,
     feeds::away,
+    files,
     film::Picture,
     language::texts,
     pictures::{decode, to_image},
@@ -275,19 +274,6 @@ fn tenths(second: f64) -> f64 {
     (second * 10.).round() / 10.
 }
 
-/// The seconds that somebody typed, such as "1:02.4", "62.4", or "62,4".
-pub fn read_time(text: &str) -> Option<f64> {
-    let parts = text.trim().split(':').rev();
-    let mut whole = 0.;
-    for (index, part) in parts.enumerate() {
-        let part = part.replace(',', ".");
-        let is_time = index < 3 && part.chars().all(|it| it.is_ascii_digit() || it == '.');
-        let part: f64 = part.parse().ok().filter(|_| is_time)?;
-        whole += part * 60_f64.powi(index as i32);
-    }
-    Some(whole)
-}
-
 /// What the timeline is drawn with, as far as it is there.
 pub enum Look {
     Frames(Vec<Arc<RenderImage>>),
@@ -303,7 +289,7 @@ enum Seen {
 /// What plays of the open file.
 #[derive(Default)]
 pub struct Preview {
-    player: Option<Player>,
+    pub player: Option<Player>,
     changes: Option<Task<()>>,
     /// The frame it is at
     pub frame: Option<Picture>,
@@ -627,30 +613,6 @@ fn look(path: PathBuf, tool: Tool) -> Result<Found, Trouble> {
     })
 }
 
-/// Writes what `make` says of the file at `path`, and puts it beside that as `name`, or into the
-/// folder `elsewhere` if nothing can be written there.
-fn write(
-    path: &Path,
-    media: &Media,
-    make: &Make,
-    name: &str,
-    elsewhere: impl FnOnce() -> Option<PathBuf>,
-    work: &Work,
-) -> media::Result<PathBuf> {
-    let mut file = File::open(path)?;
-    let folder = path.parent().unwrap_or(Path::new("."));
-    let part = PartFile::bound_for(folder)?;
-    let mut out = File::create(part.path())?;
-    media.make(&mut file, make, &mut out, work)?;
-    drop(out);
-    let ending = media.ending(make.keep);
-    let placed = place(part.path(), folder, name, ending).or_else(|error| {
-        let folder = elsewhere().ok_or(error)?;
-        place(part.path(), &folder, name, ending)
-    });
-    Ok(placed?)
-}
-
 impl SomeApp {
     /// Opens the page of `tool`. What was begun there and not saved is still there, but not a file that
     /// was only opened.
@@ -850,6 +812,7 @@ impl SomeApp {
     }
 
     fn open_preview(&mut self, cx: &mut Context<Self>) {
+        let volume = self.volume();
         let Some(job) = &mut self.bench.job else {
             return;
         };
@@ -861,6 +824,7 @@ impl SomeApp {
                 return;
             }
         };
+        player.volume(volume);
         player.open(player::Media {
             source: job.path.to_string_lossy().into_owned(),
             start: Some(job.preview.at),
@@ -1119,7 +1083,7 @@ impl SomeApp {
         if *typed == words::exact(now) {
             return;
         }
-        if let Some(second) = read_time(&typed) {
+        if let Some(second) = media::read_time(&typed) {
             self.rest_preview();
             self.change_span(grip, |span| match grip {
                 Grip::Start => span.start_with(second),
@@ -1201,7 +1165,8 @@ impl SomeApp {
                     progress: &progress,
                 };
                 let elsewhere = || elsewhere?(saving);
-                let path = write(&path, &media, &make, &name, elsewhere, &work)?;
+                let beside = path.parent().unwrap_or(Path::new("."));
+                let path = files::make(&path, &media, &make, beside, &name, elsewhere, &work)?;
                 let name = path.file_name().unwrap_or_default();
                 Ok(Made {
                     name: name.to_string_lossy().into_owned(),
@@ -1385,17 +1350,6 @@ pub mod tests {
     }
 
     #[test]
-    fn times_are_read_as_people_type_them() {
-        assert_eq!(read_time("62.4"), Some(62.4));
-        assert_eq!(read_time(" 62,4 "), Some(62.4));
-        assert_eq!(read_time("1:02.4"), Some(62.4));
-        assert_eq!(read_time("1:00:05"), Some(3605.));
-        for wrong in ["", ":", "1:", "-3", "1e3", "a", "1:2:3:4", "NaN", "1.2.3"] {
-            assert_eq!(read_time(wrong), None, "{wrong}");
-        }
-    }
-
-    #[test]
     fn a_song_starts_and_ends_anywhere() {
         let mut span = Span::new(60., Vec::new());
         assert!(span.is_whole());
@@ -1523,6 +1477,23 @@ pub mod tests {
         cx.simulate_keystrokes("ctrl-s");
         cx.run_until_parked();
         assert_eq!(folder.names(), ["Example (cut).mp3", "Example.mp3"]);
+    }
+
+    #[gpui_kit::test]
+    fn what_is_tried_out_is_muted(cx: &mut TestAppContext) {
+        let (_folder, path) = Folder::with("song.mp3", "Example.mp3");
+        let (app, cx) = open(cx);
+        cx.simulate_keystrokes("m");
+        let volume = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.volume());
+        assert_eq!(volume(cx), 100, "there is nothing to hear");
+        open_in(Tool::Cut, &path, &app, cx);
+        cx.simulate_keystrokes("ctrl-down");
+        assert_eq!(volume(cx), 95);
+        cx.simulate_keystrokes("m");
+        assert_eq!(volume(cx), 0);
+        let mute = cx.debug_bounds("mute").expect("its button");
+        cx.simulate_click(mute.center(), Modifiers::default());
+        assert_eq!(volume(cx), 95);
     }
 
     #[gpui_kit::test]

@@ -247,6 +247,19 @@ impl Media {
     }
 }
 
+/// The seconds that somebody typed, such as "1:02.4", "62.4", or "62,4".
+pub fn read_time(text: &str) -> Option<f64> {
+    let parts = text.trim().split(':').rev();
+    let mut whole = 0.;
+    for (index, part) in parts.enumerate() {
+        let part = part.replace(',', ".");
+        let is_time = index < 3 && part.chars().all(|it| it.is_ascii_digit() || it == '.');
+        let part: f64 = part.parse().ok().filter(|_| is_time)?;
+        whole += part * 60_f64.powi(index as i32);
+    }
+    Some(whole)
+}
+
 /// Copies `size` bytes from where `file` is.
 fn copy(file: &mut impl Read, out: &mut impl Write, size: u64, buffer: &mut Vec<u8>) -> Result<()> {
     let mut left = size;
@@ -348,6 +361,17 @@ mod tests {
     pub(super) fn data(name: &str) -> Vec<u8> {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         std::fs::read(folder.join("tests/data").join(name)).unwrap()
+    }
+
+    #[test]
+    fn times_are_read_as_people_type_them() {
+        assert_eq!(read_time("62.4"), Some(62.4));
+        assert_eq!(read_time(" 62,4 "), Some(62.4));
+        assert_eq!(read_time("1:02.4"), Some(62.4));
+        assert_eq!(read_time("1:00:05"), Some(3605.));
+        for wrong in ["", ":", "1:", "-3", "1e3", "a", "1:2:3:4", "NaN", "1.2.3"] {
+            assert_eq!(read_time(wrong), None, "{wrong}");
+        }
     }
 
     /// What is made of `file`.

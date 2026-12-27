@@ -61,7 +61,10 @@ import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
+import dev.odest.some.LocalPictureInPicture
 import dev.odest.some.R
+import dev.odest.some.pictureInPictureSource
+import dev.odest.some.TellPictureShape
 import dev.odest.some.player.LoadingIndicatorSize
 import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.SkipNotice
@@ -100,9 +103,11 @@ fun VideoSheet(
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The small window over other apps has only room for the picture.
+    val isSmallWindow = LocalPictureInPicture.current?.isActive == true
     if (expanded) {
         HideSystemBars()
-        RotateWithSensor()
+        if (!isSmallWindow) RotateWithSensor()
     }
 
     when (video.status) {
@@ -132,11 +137,15 @@ fun VideoSheet(
             },
         )
         // The same indicator as while the player buffers, which takes its place once it is ready.
-        OpenVideo.Status.LOADING -> PlayerPlaceholder(onCollapse, modifier) {
-            ContainedLoadingIndicator(Modifier.size(LoadingIndicatorSize))
+        OpenVideo.Status.LOADING -> PlayerPlaceholder(onCollapse, isSmallWindow, modifier) {
+            if (isSmallWindow) {
+                LoadingIndicator(Modifier.size(MiniLoadingSize))
+            } else {
+                ContainedLoadingIndicator(Modifier.size(LoadingIndicatorSize))
+            }
         }
-        OpenVideo.Status.ERROR -> PlayerPlaceholder(onCollapse, modifier) {
-            VideoLoadError(onRetry)
+        OpenVideo.Status.ERROR -> PlayerPlaceholder(onCollapse, isSmallWindow, modifier) {
+            if (isSmallWindow) SmallVideoError() else VideoLoadError(onRetry)
         }
     }
 }
@@ -168,10 +177,29 @@ internal val PlayerChromeInset = 8.dp
 /** The loading indicator in the mini player's frame, smaller than the frame's height. */
 private val MiniLoadingSize = 32.dp
 
-/** A black screen with a back button, shown in place of the player until the video is ready. */
+/** That the video can't be played, where there is no room for words. */
+@Composable
+internal fun SmallVideoError(modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = Icons.Outlined.ErrorOutline,
+        contentDescription = stringResource(R.string.video_load_error),
+        tint = MaterialTheme.colorScheme.error,
+        modifier = modifier,
+    )
+}
+
+/**
+ * A black screen with a back button, shown in place of the player until the video is ready. In the
+ * [small window][isSmallWindow], where nothing can be pressed, it is only black.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PlayerPlaceholder(onBack: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+private fun PlayerPlaceholder(
+    onBack: () -> Unit,
+    isSmallWindow: Boolean,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     SomeTheme(darkTheme = true) {
         Box(
             modifier = modifier
@@ -180,6 +208,7 @@ private fun PlayerPlaceholder(onBack: () -> Unit, modifier: Modifier, content: @
             contentAlignment = Alignment.Center,
         ) {
             content()
+            if (isSmallWindow) return@Box
             IconButton(
                 onClick = onBack,
                 shapes = IconButtonDefaults.shapes(),
@@ -240,11 +269,14 @@ fun VideoMiniPlayer(
                 )
                 video.status == OpenVideo.Status.READY && showVideo -> {
                     val presentation = rememberPresentationState(player)
+                    LocalPictureInPicture.current?.let { TellPictureShape(it, presentation) }
                     // A texture view, unlike the default surface view, is clipped to the rounded corners.
                     PlayerSurface(
                         player = player,
                         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                        modifier = Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
+                        modifier = Modifier
+                            .resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp)
+                            .pictureInPictureSource(LocalPictureInPicture.current),
                     )
                 }
             }

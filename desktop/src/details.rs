@@ -14,12 +14,11 @@ use some_core::media::{self, Cover, Details};
 use crate::{
     app::{Dialog, SomeApp},
     bench::{Failure, Tool, Trouble},
-    downloads::PartFile,
     feeds::away,
+    files::{self, Form, form},
     language::texts,
-    local::{self, form, picture},
+    local::picture,
     pictures,
-    system::replace_file,
 };
 
 /// What can be corrected, besides the cover.
@@ -231,24 +230,6 @@ fn read(path: PathBuf) -> Result<Sheet, Trouble> {
     })
 }
 
-/// Makes the file at `path` say `details`. What it was stays until all of the new one is there.
-fn write(path: &Path, details: &Details, change: &Change) -> media::Result<()> {
-    let mut file = File::open(path)?;
-    let part = PartFile::bound_for(path.parent().unwrap_or(Path::new(".")))?;
-    let mut options = File::options();
-    let options = options.read(true).write(true).create(true).truncate(true);
-    let mut out = options.open(part.path())?;
-    let cover = match change {
-        Change::Keep => Cover::Keep,
-        Change::Remove => Cover::Remove,
-        Change::Replace(picture) => Cover::Replace(picture),
-    };
-    media::correct(&mut file, details, cover, &mut out)?;
-    out.sync_all()?;
-    drop((file, out));
-    replace_file(path, part.path()).map_err(|error| media::Error::Io(error.into()))
-}
-
 impl SomeApp {
     /// Opens the song at `path` to correct it. Changes to another one don't go without a question.
     pub fn open_details(&mut self, path: PathBuf, cx: &mut Context<Self>) {
@@ -362,7 +343,7 @@ impl SomeApp {
     pub fn takes_cover(&self, path: &Path) -> bool {
         self.bench.tool == Tool::Details
             && self.bench.desk.sheet.is_some()
-            && form(path) == Some(local::Form::Picture)
+            && form(path) == Some(Form::Picture)
     }
 
     /// Makes the picture at `path` the cover of the open song.
@@ -478,7 +459,12 @@ impl SomeApp {
         cx.spawn(async move |app, cx| {
             let file = path.clone();
             let result = away(cx, move || {
-                write(&file, &details, &change)?;
+                let cover = match &change {
+                    Change::Keep => Cover::Keep,
+                    Change::Remove => Cover::Remove,
+                    Change::Replace(picture) => Cover::Replace(picture),
+                };
+                files::correct(&file, &details, cover)?;
                 Ok(read(file))
             })
             .await;
@@ -767,7 +753,7 @@ mod tests {
             title: Some("Another Name".into()),
             ..said(&path)
         };
-        write(&path, &details, &Change::Keep).unwrap();
+        files::correct(&path, &details, Cover::Keep).unwrap();
         assert_eq!(said(&path), details);
         assert_eq!(folder.names(), ["Example.mp3"]);
         let mut heard = Vec::new();

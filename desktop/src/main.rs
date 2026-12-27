@@ -2,21 +2,25 @@
 
 mod actions;
 mod app;
+mod arrivals;
 mod bench;
 #[cfg(feature = "capture")]
 mod capture;
+mod computer;
 mod controls;
 mod deck;
 mod details;
 mod dimens;
 mod downloads;
 mod feeds;
+mod files;
 mod film;
 mod frame;
 mod gather;
 #[cfg(not(feature = "capture"))]
 mod handed;
 mod icu;
+mod keys;
 mod language;
 mod library;
 mod links;
@@ -44,6 +48,7 @@ mod transfers;
 mod ui;
 mod updates;
 mod views;
+mod volume;
 mod words;
 mod zoom;
 
@@ -63,7 +68,7 @@ fn main() {
     logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
     // Before anything of the user's is opened, which another Some may have.
     #[cfg(not(feature = "capture"))]
-    let Some(files) = handed::claim(&handed::pipe(), handed::files()) else {
+    let Some(given) = handed::claim(&handed::pipe(), handed::given()) else {
         return;
     };
     #[cfg(not(feature = "capture"))]
@@ -102,7 +107,7 @@ fn main() {
                 theme::init(settings.theme, cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(not(feature = "capture"))]
-                app.update(cx, |app, cx| app.follow_handed(files, cx));
+                app.update(cx, |app, cx| app.follow_handed(given, cx));
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);
                 app

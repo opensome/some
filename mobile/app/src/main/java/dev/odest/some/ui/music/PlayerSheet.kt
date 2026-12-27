@@ -1,11 +1,14 @@
 package dev.odest.some.ui.music
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,6 +77,11 @@ class PlayerSheetState internal constructor(
         scope.launch { animate(PlayerSheetValue.Expanded) }
     }
 
+    /** Opens the sheet at once, without its animation. */
+    fun open() {
+        scope.launch { draggable.snapTo(PlayerSheetValue.Expanded) }
+    }
+
     fun collapse() {
         scope.launch { animate(PlayerSheetValue.Collapsed) }
     }
@@ -87,11 +95,17 @@ fun rememberPlayerSheetState(): PlayerSheetState {
     val scope = rememberCoroutineScope()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val state = remember(draggable, scope, spec) {
-        PlayerSheetState(draggable, scope) { target -> draggable.animateTo(target, spec) }
+        PlayerSheetState(draggable, scope) { target ->
+            // On its way down it doesn't bounce: coming back up for a moment, it would take the
+            // video's picture from the mini player again.
+            draggable.animateTo(target, if (target == PlayerSheetValue.Collapsed) DownSpec else spec)
+        }
     }
     LaunchedEffect(state) { state.trackOpen() }
     return state
 }
+
+private val DownSpec = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
 /** Lets a drag on this element move the player sheet. */
 fun Modifier.playerSheetDrag(state: PlayerSheetState): Modifier =
@@ -119,9 +133,10 @@ fun PlayerSheetLayout(
                 },
             )
         }
-        // Nothing left to show, e.g. after the queue is cleared.
+        // Nothing left to show, e.g. after the queue is cleared. A sheet that is down is left alone:
+        // what the app was opened with may be about to raise it.
         LaunchedEffect(enabled) {
-            if (!enabled) state.collapse()
+            if (!enabled && state.draggable.settledValue != PlayerSheetValue.Collapsed) state.collapse()
         }
         content()
 

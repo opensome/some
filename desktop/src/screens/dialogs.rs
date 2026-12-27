@@ -8,6 +8,7 @@ use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
     downloads::Asking,
+    keys::{self, SHORTCUTS, Shortcut},
     logging,
     media::{Items, Media, artists},
     microphone::Failure,
@@ -242,6 +243,12 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                 .action(show)
                 .action(open)
         }
+        Some(Dialog::Shortcuts) => base
+            .width(480.)
+            .icon(icon("keyboard"))
+            .headline(texts::shortcuts())
+            .content(body(shortcuts()))
+            .action(button("close-dialog", texts::close())),
         Some(Dialog::Recognition) => base.label(texts::recognition_button()).content(body(
             app.recognition()
                 .map_or_else(div, |state| recognition(state, ui)),
@@ -338,6 +345,46 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
             app.keep(kept, &items, !has_all);
         }))
     })
+}
+
+/// What each key does, under what it is for.
+fn shortcuts() -> Div {
+    let cap = |key: &'static str| {
+        row()
+            .h(rem(28.))
+            .min_w(rem(28.))
+            .px(rem(8.))
+            .justify_center()
+            .rounded(rem(8.))
+            .bg(color(ColorRole::SECONDARY_CONTAINER))
+            .child(text(
+                TypeRole::LabelLarge,
+                ColorRole::ON_SECONDARY_CONTAINER,
+                keys::name(key),
+            ))
+    };
+    let held = |keys: &'static str| row().gap(rem(4.)).children(keys.split('+').map(cap));
+    let groups = SHORTCUTS.map(|(title, shortcuts)| {
+        let title = text(TypeRole::TitleSmall, ColorRole::PRIMARY, title());
+        let rows = segments(shortcuts.len(), |index, corners| {
+            let Shortcut { does, keys } = &shortcuts[index];
+            rounded(row(), corners)
+                .w_full()
+                .min_h(rem(48.))
+                .px(rem(16.))
+                .gap(rem(16.))
+                .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
+                .child(text(TypeRole::BodyLarge, ColorRole::ON_SURFACE, does()).flex_1())
+                .child(
+                    row()
+                        .flex_shrink_0()
+                        .gap(rem(12.))
+                        .children(keys.iter().copied().map(held)),
+                )
+        });
+        column().w_full().gap(rem(8.)).child(title).child(rows)
+    });
+    column().w_full().gap(rem(20.)).children(groups)
 }
 
 /// What is to be downloaded, and the qualities there are of it.

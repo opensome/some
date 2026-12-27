@@ -9,6 +9,7 @@
 mod board;
 mod engine;
 mod identity;
+mod local;
 mod names;
 mod networks;
 mod receiving;
@@ -17,13 +18,19 @@ mod sending;
 pub(crate) mod tests;
 mod words;
 
-use std::{net::Ipv4Addr, path::PathBuf, sync::Arc, time::SystemTime};
+use std::{
+    net::Ipv4Addr,
+    path::{Path, PathBuf},
+    sync::{Arc, atomic::Ordering},
+    time::SystemTime,
+};
 
 use tokio::runtime::Runtime;
 
 use engine::Engine;
 use identity::Identity;
 
+pub use local::Local;
 pub use receiving::{Arriving, Receiving};
 pub use sending::Sending;
 pub(crate) use words::{Listener, Unheard};
@@ -359,6 +366,16 @@ impl Nearby {
     /// asked for.
     pub fn was_shown(&self) -> bool {
         Identity::kept(&self.engine.folder).is_some()
+    }
+
+    /// What the others know the device by that is kept in `folder`, if it was on the network before.
+    pub fn id_in(folder: &Path) -> Option<String> {
+        Identity::kept(folder).map(|identity| identity.id)
+    }
+
+    /// Refuses files and texts by itself from now on, for a program that nobody could ask about them.
+    pub fn only_send(&self) {
+        self.engine.only_sends.store(true, Ordering::Relaxed);
     }
 
     /// Makes this device visible to the others, which then may offer it something.

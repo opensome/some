@@ -183,7 +183,13 @@ impl SomeApp {
         if let Some(error) = error {
             log::warn!("couldn't get the list: {error}");
         }
-        self.say(texts::load_failed(), cx);
+        self.miss(texts::load_failed(), cx);
+    }
+
+    /// Says `why` nothing that was gathered plays.
+    pub fn miss(&mut self, why: &'static str, cx: &mut Context<Self>) {
+        self.staged = false;
+        self.say(why, cx);
     }
 
     /// Puts `items`, which are songs or lists of them, after the current song or at the end.

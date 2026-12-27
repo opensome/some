@@ -1,5 +1,6 @@
 package dev.odest.some
 
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -44,6 +45,17 @@ fun AppEntry.intent(context: Context): Intent =
         .setData(Uri.fromParts("some", name.lowercase(), null))
         .putExtra(EXTRA_ENTRY, name)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+/**
+ * Brings the app forward from a media notification, like its launcher icon, rather than stacking a
+ * second copy of it.
+ */
+fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+    context,
+    0,
+    context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(context, MainActivity::class.java),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+)
 
 /** Opens the page of the transfer [id] in [AppEntry.TRANSFERS], or what is before those if it is null. */
 fun transferIntent(context: Context, id: Long?): Intent =

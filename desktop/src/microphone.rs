@@ -1,4 +1,5 @@
-//! The sound of the room, through the computer's microphone.
+//! The sound of the room, through the computer's microphone. Both programs listen through this, as with
+//! `computer.rs`.
 
 use std::{ptr, slice, thread, time::Duration};
 
@@ -18,7 +19,7 @@ use windows::{
     core::{Error, Result},
 };
 
-use crate::shell::Shell;
+use crate::computer::Shell;
 
 /// How often what was recorded is taken over
 const PAUSE: Duration = Duration::from_millis(50);

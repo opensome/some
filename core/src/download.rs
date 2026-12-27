@@ -323,6 +323,11 @@ fn file_name(name: &str) -> String {
     }
 }
 
+/// Where [`place`] puts a file, unless there is one already.
+pub(crate) fn named(folder: &Path, name: &str, ending: &str) -> PathBuf {
+    folder.join(format!("{}.{ending}", file_name(name)))
+}
+
 /// Moves the file `from` into `folder` as `name`, with a number after it if there is one already.
 /// It is made if it isn't there. Says where the file is now.
 pub fn place(from: &Path, folder: &Path, name: &str, ending: &str) -> io::Result<PathBuf> {
@@ -412,6 +417,7 @@ mod tests {
             let from = folder.0.join("part");
             fs::write(&from, content).unwrap();
             assert_eq!(place(&from, &to, "Song", "m4a").unwrap(), to.join(name));
+            assert_eq!(named(&to, "Song", "m4a"), to.join("Song.m4a"));
             assert!(!from.exists());
             assert_eq!(fs::read_to_string(to.join(name)).unwrap(), content);
         }

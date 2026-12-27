@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
-use some_core::{Saving, Tags};
+use some_core::Tags;
 use windows::{
     Win32::{
         Foundation::{PROPERTYKEY, SIZE},
@@ -17,54 +17,20 @@ use windows::{
             PKEY_Title,
         },
         System::Com::{
-            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-            CoTaskMemFree, CoUninitialize, STGM_READ,
+            CLSCTX_INPROC_SERVER, CoCreateInstance, STGM_READ,
             StructuredStorage::{PropVariantToStringAlloc, PropVariantToUInt64},
         },
         UI::Shell::{
-            DSFT_DETECT, FOLDERID_MusicLibrary, FOLDERID_VideosLibrary, IShellItem,
-            IShellItemArray, IShellItemImageFactory, IShellLibrary, LFF_FORCEFILESYSTEM,
+            FOLDERID_MusicLibrary, FOLDERID_VideosLibrary, IShellItemArray, IShellItemImageFactory,
+            IShellLibrary, LFF_FORCEFILESYSTEM,
             PropertiesSystem::{GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName},
             SHCreateItemFromParsingName, SIGDN_FILESYSPATH, SIIGBF_THUMBNAILONLY, ShellLibrary,
         },
     },
-    core::{GUID, HSTRING, PWSTR, Result},
+    core::{GUID, HSTRING, Result},
 };
 
-/// Lets this thread use the shell, which needs that said, until it is dropped.
-pub struct Shell(bool);
-
-impl Shell {
-    pub fn enter() -> Self {
-        // SAFETY: it only prepares this thread. Where that worked, `drop` undoes it.
-        Self(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok())
-    }
-}
-
-impl Drop for Shell {
-    fn drop(&mut self) {
-        if self.0 {
-            // SAFETY: the thread was prepared by `enter`, and what it used is gone by now.
-            unsafe { CoUninitialize() };
-        }
-    }
-}
-
-/// The text Windows made at `text`, which is freed.
-///
-/// # Safety
-///
-/// `text` has to be a string that Windows allocated for its caller, or null.
-unsafe fn taken(text: PWSTR) -> Option<String> {
-    if text.is_null() {
-        return None;
-    }
-    // SAFETY: the caller has it from Windows, which ends it with a zero.
-    let copy = unsafe { text.to_string() }.ok();
-    // SAFETY: nobody else has it.
-    unsafe { CoTaskMemFree(Some(text.as_ptr().cast())) };
-    copy
-}
+use crate::computer::{Shell, taken};
 
 /// The folders in the library `id`, to which the user can add others in the Explorer.
 fn library(id: &GUID) -> Result<Vec<PathBuf>> {
@@ -99,24 +65,6 @@ pub fn media_folders() -> Vec<PathBuf> {
         dirs::download_dir().into_iter().collect(),
     ];
     outermost(folders.concat())
-}
-
-/// Where songs or videos are saved to: the folder Windows puts what is saved to their library in.
-pub fn save_folder(saving: Saving) -> Option<PathBuf> {
-    let (id, folder) = match saving {
-        Saving::Sound => (FOLDERID_MusicLibrary, dirs::audio_dir as fn() -> _),
-        Saving::Video => (FOLDERID_VideosLibrary, dirs::video_dir as _),
-    };
-    let _shell = Shell::enter();
-    // SAFETY: the shell's own objects, used on the thread they were made on.
-    let chosen = || unsafe {
-        let library: IShellLibrary = CoCreateInstance(&ShellLibrary, None, CLSCTX_INPROC_SERVER)?;
-        library.LoadLibraryFromKnownFolder(&id, STGM_READ.0)?;
-        let folder: IShellItem = library.GetDefaultSaveFolder(DSFT_DETECT)?;
-        Result::Ok(taken(folder.GetDisplayName(SIGDN_FILESYSPATH)?))
-    };
-    // There is none if the user deleted the library.
-    chosen().ok().flatten().map(PathBuf::from).or_else(folder)
 }
 
 /// `folders` without those that are in another one of them.
@@ -229,7 +177,9 @@ unsafe fn pixels(bitmap: HBITMAP) -> Result<RgbaImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::computer::save_folder;
     use core::prelude::v1::test;
+    use some_core::Saving;
 
     #[test]
     fn a_folder_in_another_is_looked_through_once() {

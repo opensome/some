@@ -271,8 +271,12 @@ jobs:
         with:
           workspaces: desktop
 
+      # Tags up to desktop-v0.4.0 don't have the program for the terminal.
       - name: Build
-        run: cargo build --release --locked
+        run: |
+          $programs = @("-p", "some-desktop")
+          if (Test-Path cli) { $programs += "-p", "some-cli" }
+          cargo build --release --locked @programs
 
       - name: Get libmpv
         run: ./scripts/get-libmpv.ps1
@@ -305,6 +309,10 @@ jobs:
           if ($run.ExitCode -ne 0) { throw "The installer failed ($($run.ExitCode))." }
           foreach ($file in "some.exe", "libmpv-2.dll", "vulkan-1.dll", "LICENSE.txt", "libmpv.txt") {
             if (-not (Test-Path (Join-Path $folder $file))) { throw "$file wasn't installed." }
+          }
+          if (Test-Path cli) {
+            $said = & (Join-Path $folder "bin\some.exe") --version
+            if ($said -ne "some $env:VERSION") { throw "The program for the terminal says '$said'." }
           }
           # In a process of its own, so that the files are free again.
           "libmpv $(pwsh -NoProfile -File scripts\test-libmpv.ps1 $folder)"

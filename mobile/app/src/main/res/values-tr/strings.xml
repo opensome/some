@@ -38,6 +38,10 @@
     <string name="settings_assistant_off_message">API anahtarın bu cihazdan silinir. Asistanı yeniden açmak için anahtarı tekrar girmen gerekir.</string>
     <string name="settings_assistant_turn_off">Kapat</string>
     <string name="settings_video_quality_auto">Otomatik, bağlantına göre ayarlanır</string>
+    <string name="settings_video_leaving">Uygulamadan çıkınca</string>
+    <string name="settings_video_leaving_window">Videoyu küçük pencerede göster</string>
+    <string name="settings_video_leaving_sound">Yalnızca videonun sesini çal</string>
+    <string name="settings_video_leaving_pause">Videoyu duraklat</string>
 
     <string name="library_video_permission_title">Bu cihazdaki videolar</string>
     <string name="library_music_permission_title">Bu cihazdaki müzikler</string>

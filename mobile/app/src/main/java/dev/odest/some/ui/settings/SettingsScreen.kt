@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.ButtonGroupDefaults
@@ -74,10 +75,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.player.qualityName
+import dev.odest.some.LocalPictureInPicture
 import dev.odest.some.settings.AppLanguage
 import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.settings.DownloadQualities
 import dev.odest.some.settings.ThemeMode
+import dev.odest.some.settings.VideoOnLeaving
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ListMaxWidth
@@ -105,7 +108,7 @@ private val SubscriptionFileTypes = arrayOf(
 private const val EXPORT_FILE_NAME = "subscriptions.csv"
 
 /** The sheet or dialog open over the settings. */
-private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, DOWNLOAD_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY, ASSISTANT_KEY, TURN_OFF_ASSISTANT }
+private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, VIDEO_ON_LEAVING, DOWNLOAD_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY, ASSISTANT_KEY, TURN_OFF_ASSISTANT }
 
 /**
  * The settings, in groups of segmented list items under section headings. The ones changed most
@@ -119,6 +122,11 @@ fun SettingsScreen(
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
+    // Where there is no small window, only the sound goes on.
+    val leavingChoices = VideoOnLeaving.entries
+        .filter { it != VideoOnLeaving.SMALL_WINDOW || LocalPictureInPicture.current?.isAvailable != false }
+    val videoOnLeaving = viewModel.videoOnLeaving.collectAsStateWithLifecycle().value
+        ?.let { if (it in leavingChoices) it else VideoOnLeaving.SOUND }
     val asksDownloadQuality by viewModel.asksDownloadQuality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val skipSponsors by viewModel.skipSponsors.collectAsStateWithLifecycle()
@@ -196,16 +204,24 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_video_quality),
                 summary = videoQuality?.let { qualityLabel(it) },
                 index = 0,
-                count = 2,
+                count = 3,
                 onClick = { dialog = SettingsDialog.VIDEO_QUALITY },
+            )
+            SettingsItem(
+                icon = Icons.Outlined.PictureInPictureAlt,
+                title = stringResource(R.string.settings_video_leaving),
+                summary = videoOnLeaving?.let { stringResource(it.label) },
+                index = 1,
+                count = 3,
+                onClick = { dialog = SettingsDialog.VIDEO_ON_LEAVING },
             )
             val skipping = skipSponsors ?: true
             SettingsItem(
                 icon = Icons.Outlined.FastForward,
                 title = stringResource(R.string.settings_sponsorblock),
                 summary = stringResource(R.string.settings_sponsorblock_summary),
-                index = 1,
-                count = 2,
+                index = 2,
+                count = 3,
                 // The whole row toggles; the switch only shows the state.
                 onClick = { viewModel.setSkipSponsors(!skipping) },
                 trailing = { SettingsSwitch(skipping) },
@@ -342,6 +358,14 @@ fun SettingsScreen(
             selected = videoQuality,
             label = { qualityLabel(it) },
             onSelect = viewModel::setVideoQuality,
+            onDismiss = dismiss,
+        )
+        SettingsDialog.VIDEO_ON_LEAVING -> ChoiceSheet(
+            title = stringResource(R.string.settings_video_leaving),
+            options = leavingChoices,
+            selected = videoOnLeaving,
+            label = { stringResource(it.label) },
+            onSelect = viewModel::setVideoOnLeaving,
             onDismiss = dismiss,
         )
         SettingsDialog.DOWNLOAD_QUALITY -> ChoiceSheet(
@@ -542,6 +566,14 @@ private val ThemeMode.label: Int
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
         ThemeMode.DARK -> R.string.settings_theme_dark
+    }
+
+@get:StringRes
+private val VideoOnLeaving.label: Int
+    get() = when (this) {
+        VideoOnLeaving.SMALL_WINDOW -> R.string.settings_video_leaving_window
+        VideoOnLeaving.SOUND -> R.string.settings_video_leaving_sound
+        VideoOnLeaving.PAUSE -> R.string.settings_video_leaving_pause
     }
 
 /** "Auto, adapts to your connection", or a resolution such as "720p". */

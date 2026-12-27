@@ -89,8 +89,8 @@ the end of its section.
   follows the song, and more of it once three songs are left. From an album, a playlist, or the library
   the rest of that list follows. A list starts with its first part while the others join, up to 200
   songs. Shuffled from its start it is loaded whole first, or only its beginning would be shuffled.
-- **On an artist's page a music video plays as a song**, with its radio, as on the phone. In a search it
-  opens as a video, as there too.
+- **On an artist's page a music video opens as a video**, as in a search and as on the phone. Whoever only
+  wants to listen has the songs.
 - **A link that is pasted where one searches plays at once**, without Enter: one of YouTube Music as a song,
   any other as a video. Only links to what plays count, as on the phone. The rest is searched for.
 - **A song that isn't available is passed**, with a message. A broken connection is waited for as with
@@ -171,6 +171,44 @@ the end of its section.
   the processor's work and took a third off that of the graphics card. Decoding stays the same. A lower
   quality would save that too, but would have to be loaded anew each time the window grows or shrinks.
 
+## Keyboard
+
+- **The keys are those people know from elsewhere.** What plays has YouTube's: Space and K, J and L, the digits
+  for the tenths, C, F, I, `<` and `>` for the speed, and Ctrl+Left and Ctrl+Right for the chapters. For songs
+  these are the ones before and after, as in Apple Music, and S and R shuffle and repeat, as in YouTube Music.
+  Left and Right go by 10 seconds in music as in a video, like the buttons. F11 is Windows' own key for the
+  full screen, and Ctrl with a number opens a tab as in browsers.
+- **Ctrl+, opens the settings and F1 the list of keys**, as in most apps on Windows, beside Ctrl+5 and `?`.
+- **Only what the app has a button for has a key**, so there is none for going on by one frame. Liking has none
+  yet, since every app has another: `+` in YouTube Music, Alt+Shift+B in Spotify.
+- **Ctrl+B shows and hides the navigation's names**, as it does the side bar of VS Code. It makes text bold
+  elsewhere, of which there is none here.
+- **No key changes the theme.** No app was found with one that people would know, and Ctrl+D, which was thought
+  of, is Windows' key for deleting and browsers' for bookmarks. The theme is in Settings.
+- **`?` lists them all**, as on YouTube, and so does Settings, since a key alone is never the only way to
+  something. The tooltip of a button names its key too. `src/keys.rs` has the list, and what the keys do
+  is in `SomeApp::press_key`: a change goes into both.
+- **There is no setting for them.**
+- **The app has a volume of its own**, as other players do: Windows' keys turn everything down, and its mixer is
+  far away. It is one for all that plays and is kept. M mutes, Up and Down turn it over an open video by 5%, as
+  on YouTube, and Ctrl with them always, as in Apple Music, since they turn the Shorts. Every player has a button
+  for it, the preview of the media tools too, and a slider where there is room. That it was muted isn't kept:
+  the app would start silent.
+- **A new speed or volume shows over the video for a moment**, as the controls may be hidden. The keys for the
+  speed only work where the video is seen.
+- **C shows the subtitles that showed last**, or those in the app's language, or else the first.
+- **Ctrl+2 leads to the search field on a wide window**, which has no tab for it. The numbers stay the same at
+  every size of the window that way.
+- **Single keys do nothing while something is typed or asked.** Those with Ctrl leave a text what it uses them
+  for, such as Ctrl+Right for the next word. AltGr isn't Ctrl, though Windows says so: it types.
+- **The I of a Turkish keyboard is two keys**, and both work. The one with the dot doesn't arrive as an "i".
+- **A key that is held down counts once**, so that the window doesn't flicker between small and large, other than
+  the arrows, which go on.
+- **What is clicked doesn't keep the keyboard.** GPUI leaves the focus on it, so after a click on a song Space
+  started that song over instead of pausing it, and no single key did anything until a click on nothing.
+  Now the keys go back to the app once the button is let go of. What Tab leads to keeps them, as do a
+  text, a menu, a dialog, and an end of a part on the timeline, which the arrows move.
+
 ## Files on the computer
 
 - **They are looked for in the folders of Windows' Music and Videos libraries, in the user's own Music
@@ -193,9 +231,13 @@ the end of its section.
   a second one hands its files over a named pipe to the first, which comes to the front, and ends. Files that
   come within a fifth of a second of each other were picked together, and play in the order of their names.
   A debug build has a pipe of its own, so it can be open beside the installed app.
+- **It can be started with a link instead**, which goes the same way. One to something that plays does so, as
+  when it is pasted, and one to a playlist or an album opens its page, where one sees what it is before
+  playing it. YouTube Music doesn't say with the songs what a list is called, so YouTube is asked for that
+  first. Browsers don't offer the app for links: on Windows a website has to name the apps that may take its.
 - **The installer registers what the app plays**, for "Open with" and Windows' own page of default apps. What
   files are opened with stays as it was: only the user can change that. A test compares the installer's list
-  with the one in `local.rs`.
+  with the one in `files.rs`.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
 
@@ -237,6 +279,82 @@ the end of its section.
 - **The taskbar's button flashes when files are offered** while another window is in front. A notification of
   Windows would need the app to be registered for them.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
+
+## Command line
+
+`some` does from a terminal what the app does, whether that is open or not.
+
+- **It has what the app does that ends by itself**: downloading, searching for that, sending and receiving, the
+  media tools, and identifying a song. Playing needs a window, so `open` and `play` hand that to the app, and the
+  library and settings stay there. There is nothing the app doesn't have, such as other formats, and no
+  completions, for which PowerShell's profile would have to be changed.
+- **It is a program of its own**, in `cli/`, that uses the core, does one thing, and ends. Nothing stays in
+  the background. The app is made for a window: Windows gives such a program no terminal to write to.
+- **It is `some-cli.exe` when it is built and `bin\some.exe` where it is installed.** The installer adds that
+  folder, which has nothing else in it, to the user's path, and takes only that out again. Both programs
+  have one version, and a release bumps both.
+- **`open` starts the app with files or a link and ends**, as `code` and `zed` do. If the app is open, that one
+  takes it from there, as with a file from the Explorer, and without anything it only comes to the front. It
+  doesn't wait for the app: nothing is brought back from it, as a text is from an editor.
+- **`play` gives what it starts the window it is for**: a video the whole screen, and music the small window,
+  which leaves the terminal in sight. `open` leaves the window as it is, and only shows a playlist or an album,
+  which `play` starts. Whether it is a video or music is told by the file or the link, so nobody has to say it.
+  The app gets `--play` before the rest, over the same pipe.
+- **What the app can't open is said in the terminal**, before the app is started: a file that isn't there or
+  is something else, and a link that leads elsewhere. A link is opened alone, since a list of them is what
+  playlists are for.
+- **The app keeps nothing of the terminal's.** It would hold what `open` writes to, and whoever reads that would
+  wait until the app is closed, and the folder one is in, which nobody could delete then.
+- **What both programs need of Windows is in files that `cli/` takes in by their path**, such as
+  `src/computer.rs` and `src/files.rs`. They know nothing of the interface. What a link leads to, and how
+  something is saved, is in the core.
+- **Downloads go where the app's go**, rather than to the folder one is in: the library shows them then, and
+  a terminal opens in the user's folder, where nobody wants them. `--dir .` is the folder one is in. A video
+  has the quality that is set in the app, whose settings are only read.
+- **A link to YouTube Music is saved as music and any other as a video**, unless `--music` is there. An album is
+  always music. `--quality 720` takes the place of what is set in the app for once.
+- **A link to a playlist or an album downloads all of it**, one after the other, since each is fetched in five
+  parts at once already. One to a video within a playlist is only that video, which is what is on the screen it
+  was copied from. A mix has no end, so it is refused.
+- **What is there already isn't downloaded again**, unlike in the app, which adds a number: a playlist that was
+  stopped goes on where it was when the same line is run again, as with yt-dlp. It goes by the name of the
+  file, and the path is given all the same.
+- **`search` finds what to download**, since a link otherwise means going to a browser first. In a terminal it
+  shows a table and asks for the numbers of what to download. Otherwise it gives a line for each, with tabs
+  between its parts and nothing cut, as GitHub's `gh` does.
+- **`--json` is there where the answer is a list or a table.** It is one line, and only in the letters of ASCII:
+  PowerShell reads what a program writes in the old code page of the terminal, which spoils all others.
+- **The device to send to is `--to` its name, or is asked for.** Where nobody can answer, as in a script, the
+  names that were found are said instead. It never sends to the only one there is by itself: that may be
+  somebody else's.
+- **`receive` takes one thing and ends**, as croc does. It shows what is offered and asks, and `--yes` takes it
+  unseen; where nobody can be asked, it wants that said before it waits. Files go where the app's go, a text to
+  the standard output. What somebody else has written can't move the cursor or color anything.
+- **`devices` ends once no other one was found for three seconds.** Asking every address of the network takes
+  twelve, which it only does while there is nobody.
+- **`cut`, `extract-sound`, and `remove-sound` are the tools of the app**, with the same rules and names for the
+  new files. `extract-audio` and `remove-audio` are understood, too, as other programs call it so. Where a
+  video starts earlier than was asked, that is said, as the app shows it on its timeline.
+- **`tags` shows what songs say and corrects it**, as the app's page for that, but in several files at once: an
+  album is set for all of its songs with one line. What goes is named with `--remove`, since the old PowerShell
+  leaves an empty text such as `--title ""` out, and the next word would become the title.
+- **`identify` listens through the microphone**, as the app does, and asks whether to download the song.
+- **Several files are worked on one after the other**, and one that fails doesn't keep the rest from being done.
+- **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
+  With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it
+  ends. The others see it as "Windows terminal" under the same name. It refuses whatever is offered to it unless
+  it was told to receive, and leaves the app on the same computer out.
+- **Results go to the standard output and all else to the error output**: `download` only gives the paths of what
+  it saved, one on each line, for another program to read. Progress is only drawn in a terminal.
+- **It ends with 0 if all went well, 1 if something didn't, 2 if it was called wrongly, and 130 after Ctrl+C**,
+  as other programs do. If one link of several fails, the others are still saved. Ctrl+C leaves nothing
+  behind and tells the other device. A second one doesn't wait for that.
+- **`*.jpg` is filled in by the program**, since the terminals of Windows leave that to it.
+- **It only speaks English**, as the tools beside it in a terminal do, and scripts can rely on what it says.
+  Its texts are in its code.
+- **`clap` reads the arguments and `indicatif` draws the progress.** Help, suggestions for typing errors, and
+  bars that fit the terminal's width come with them. The advice followed is that of
+  [clig.dev](https://clig.dev).
 
 ## Media tools
 

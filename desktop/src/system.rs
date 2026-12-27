@@ -1,12 +1,6 @@
 //! What Windows knows about its user, its clipboard for files, and its pointer.
 
-use std::{
-    cmp::Ordering,
-    mem::size_of,
-    os::windows::ffi::OsStrExt,
-    path::{Path, PathBuf},
-    ptr,
-};
+use std::{cmp::Ordering, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr};
 
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -14,16 +8,13 @@ use windows::{
     Win32::{
         Foundation::{HANDLE, HGLOBAL, HWND},
         Globalization::{
-            CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
-            GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
-            NORM_LINGUISTIC_CASING,
+            CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserPreferredUILanguages,
+            LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME, NORM_LINGUISTIC_CASING,
         },
-        Storage::FileSystem::{GetDiskFreeSpaceExW, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW},
         System::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_HDROP,
-            SystemInformation::{ComputerNamePhysicalDnsHostname, GetComputerNameExW},
         },
         UI::{
             Shell::DROPFILES,
@@ -32,14 +23,10 @@ use windows::{
             },
         },
     },
-    core::{Error, HSTRING, Owned, PCWSTR, PWSTR, Result},
+    core::{Error, Owned, PCWSTR, PWSTR, Result},
 };
 
-/// The text in a buffer Windows filled, up to its first zero.
-pub fn text(buffer: &[u16]) -> String {
-    let end = buffer.iter().position(|letter| *letter == 0);
-    String::from_utf16_lossy(&buffer[..end.unwrap_or(buffer.len())])
-}
+use crate::computer::text;
 
 /// Hides the pointer while it is over the app's windows, or shows it again. Windows counts how often
 /// each is asked for, so one has to follow the other. Only for the window's thread.
@@ -71,68 +58,6 @@ pub fn call_attention(window: &Window) {
     };
     // SAFETY: the window is open.
     let _ = unsafe { FlashWindowEx(&flash) };
-}
-
-/// What the user calls this computer.
-pub fn computer_name() -> String {
-    let mut buffer = [0; 256];
-    let mut length = buffer.len() as u32;
-    let to = Some(PWSTR(buffer.as_mut_ptr()));
-    // SAFETY: the length is the buffer's.
-    let named = unsafe { GetComputerNameExW(ComputerNamePhysicalDnsHostname, to, &mut length) };
-    let name = named.map(|()| text(&buffer)).unwrap_or_default();
-    if name.is_empty() {
-        "Windows".into()
-    } else {
-        name
-    }
-}
-
-/// How much room is left for the user where `folder` is or will be, in bytes.
-pub fn free_space(folder: &Path) -> Option<u64> {
-    let folder = folder.ancestors().find(|folder| folder.is_dir())?;
-    let mut free = 0;
-    // SAFETY: the path outlives the call.
-    let asked = unsafe { GetDiskFreeSpaceExW(&HSTRING::from(folder), Some(&mut free), None, None) };
-    asked.ok().map(|()| free)
-}
-
-/// Puts the file `new` in the place of the one at `path`, whose name, permissions, and age it takes
-/// over. Both have to be on the same drive. Whatever goes wrong, there is a whole file at `path`.
-pub fn replace_file(path: &Path, new: &Path) -> Result<()> {
-    // Without a place for the old one, Windows can lose it halfway.
-    let old = new.with_extension("old");
-    let [at, by, aside] = [path, new, &old].map(|path| HSTRING::from(path.as_os_str()));
-    // SAFETY: the paths live until it returns.
-    let replaced = unsafe {
-        ReplaceFileW(
-            &at,
-            &by,
-            &aside,
-            REPLACEFILE_IGNORE_MERGE_ERRORS,
-            None,
-            None,
-        )
-    };
-    if replaced.is_err() && !path.exists() {
-        _ = std::fs::rename(&old, path);
-    }
-    _ = std::fs::remove_file(old);
-    replaced
-}
-
-/// The country the user is in, such as "TR".
-pub fn region() -> String {
-    let mut buffer = [0; 16];
-    // SAFETY: the binding passes the buffer's length along.
-    unsafe { GetUserDefaultGeoName(&mut buffer) };
-    let name = text(&buffer);
-    // It can be a number too, for a part of the world instead of a country.
-    if name.len() == 2 && name.chars().all(|letter| letter.is_ascii_alphabetic()) {
-        name
-    } else {
-        "US".into()
-    }
 }
 
 /// The language the user has Windows in, such as "tr-TR".
@@ -219,7 +144,7 @@ mod tests {
 
     #[test]
     fn windows_answers_in_codes() {
-        assert_eq!(region().len(), 2);
+        assert_eq!(crate::computer::region().len(), 2);
         let language = language();
         assert!((2..=3).contains(&language.split('-').next().unwrap().len()));
     }

@@ -183,6 +183,8 @@ pub struct Engine {
     moving: Mutex<HashMap<u64, Arc<Moving>>>,
     /// When a transfer last ended
     ended: Mutex<Option<Instant>>,
+    /// Whether nothing is taken from others
+    pub only_sends: AtomicBool,
     last_id: AtomicU64,
 }
 
@@ -246,6 +248,7 @@ impl Engine {
             asked: Mutex::default(),
             moving: Mutex::default(),
             ended: Mutex::default(),
+            only_sends: AtomicBool::new(false),
             last_id: AtomicU64::new(0),
         }
     }
@@ -907,7 +910,8 @@ impl Engine {
         files: HashMap<String, FileDto>,
         answer: oneshot::Sender<PrepareUploadDecisionV2>,
     ) {
-        if !self.board.read(|state| state.visible) {
+        let only_sends = self.only_sends.load(Ordering::Relaxed);
+        if only_sends || !self.board.read(|state| state.visible) {
             _ = answer.send(PrepareUploadDecisionV2::Decline);
             return;
         }

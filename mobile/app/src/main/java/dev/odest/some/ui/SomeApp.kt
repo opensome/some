@@ -68,6 +68,7 @@ import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.SavedKind
 import dev.odest.some.settings.AppSettings
+import dev.odest.some.settings.VideoOnLeaving
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import dev.odest.some.assistant.PlaybackAction
@@ -131,11 +132,13 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.serialization.Serializable
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.YouTubeLink
 import dev.odest.some.transfer.Transfers
+import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -144,6 +147,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import dev.odest.some.AppEntry
+import dev.odest.some.LocalPictureInPicture
 import dev.odest.some.settings.AppUpdates
 import dev.odest.some.ui.settings.UpdateNews
 import kotlinx.coroutines.flow.first
@@ -254,26 +258,48 @@ private fun Tabs(
     val shortsViewModel: ShortsViewModel = viewModel()
     val shortsSession by shortsViewModel.session.collectAsStateWithLifecycle()
 
-    // Videos stop when the app goes to the background, but not when the activity is only being
-    // recreated because the screen rotated. Music plays on in its service.
+    // Out of sight, a video plays on with its sound alone, unless it is to pause, and Shorts stop, but not when the activity
+    // is only being recreated because the screen rotated. Music plays on in its service.
     val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { videoViewModel.onAppShown() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (activity?.isChangingConfigurations != true) {
-            videoViewModel.pause()
+            videoViewModel.onAppHidden()
             shortsViewModel.pause()
         }
     }
 
     val playerSheet = rememberPlayerSheetState()
+
+    // Leaving the app while a video plays leaves it playing in a small window, unless something else
+    // was picked in Settings. It shows the full player, which has only the picture then, and which going back to the app leads to.
+    val pictureInPicture = LocalPictureInPicture.current
+    val isSmallWindow = pictureInPicture?.isActive == true
+    val videoPlays by videoViewModel.isPlaying.collectAsStateWithLifecycle()
+    val onLeaving by videoViewModel.onLeaving.collectAsStateWithLifecycle()
+    LaunchedEffect(pictureInPicture, videoPlays, onLeaving) {
+        pictureInPicture?.isWanted = videoPlays && onLeaving == VideoOnLeaving.SMALL_WINDOW
+    }
+    DisposableEffect(pictureInPicture, videoViewModel) {
+        pictureInPicture?.onClosed = videoViewModel::stop
+        onDispose { pictureInPicture?.onClosed = {} }
+    }
+    LaunchedEffect(isSmallWindow) { if (isSmallWindow) playerSheet.open() }
+    val goesOn = videoPlays && onLeaving != VideoOnLeaving.PAUSE
+    BackHandler(enabled = current == Destination.HOME && goesOn && pictureInPicture != null) {
+        pictureInPicture?.leave()
+    }
+
     val openArtist: (MusicArtistLink) -> Unit = { link ->
         openMusicPage(MusicRoute.Artist(link))
         playerSheet.collapse()
     }
 
     val context = LocalContext.current
-    // The devices nearby see the phone only while the app is on screen.
-    LifecycleStartEffect(activity) {
-        Transfers.appShown(context)
+    // The devices nearby see the phone only while the app is on screen. The small window has no room
+    // for what they ask.
+    LifecycleStartEffect(activity, isSmallWindow) {
+        if (!isSmallWindow) Transfers.appShown(context)
         onStopOrDispose { if (activity?.isChangingConfigurations != true) Transfers.appHidden() }
     }
 
@@ -527,8 +553,10 @@ private fun Tabs(
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
         // Wherever the app is, over whatever is open.
-        PairingSheet()
-        Addressed()
+        if (!isSmallWindow) {
+            PairingSheet()
+            Addressed()
+        }
         if (assistantOpen) {
             AssistantSheet(
                 onDismiss = {
@@ -884,7 +912,9 @@ private fun TabsScaffold(
                                     isOnTop = isOnTop,
                                     onBack = onCloseMusicPage,
                                     onPlay = onPlayTracks,
-                                    onPlayTrack = onPlayTrack,
+                                    onOpenVideo = { video ->
+                                        onOpenVideo(VideoSource.YouTube(YouTube.videoUrl(video.videoId), video.title, isLive = false))
+                                    },
                                     onOpenCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                                     onOpenArtist = { onOpenMusicPage(MusicRoute.Artist(it)) },
                                     onArtwork = { artistArtwork = it },

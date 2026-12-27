@@ -14,6 +14,7 @@ import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.settings.KnownUpdates
 import dev.odest.some.settings.NewVersion
 import dev.odest.some.settings.ThemeMode
+import dev.odest.some.settings.VideoOnLeaving
 import dev.odest.some.youtube.FeedCache
 import dev.odest.some.youtube.Subscription
 import dev.odest.some.youtube.Subscriptions
@@ -58,6 +59,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** The quality videos start in, or null until it is read. */
     val videoQuality: StateFlow<DefaultVideoQuality?> = settings.videoQuality.stateInScope()
+
+    /** What a video does once the app is left, or null until it is read. */
+    val videoOnLeaving: StateFlow<VideoOnLeaving?> = settings.videoOnLeaving.stateInScope()
 
     /** Whether a video's quality is asked for before it is downloaded, or null until it is read. */
     val asksDownloadQuality: StateFlow<Boolean?> = settings.asksDownloadQuality.stateInScope()
@@ -111,6 +115,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setVideoQuality(quality: DefaultVideoQuality) {
         viewModelScope.launch { settings.setVideoQuality(quality) }
+    }
+
+    fun setVideoOnLeaving(choice: VideoOnLeaving) {
+        viewModelScope.launch { settings.setVideoOnLeaving(choice) }
     }
 
     fun setSkipSponsors(skip: Boolean) {

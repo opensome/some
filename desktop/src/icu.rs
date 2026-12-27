@@ -21,7 +21,7 @@ use windows::{
     core::PCSTR,
 };
 
-use crate::{language::of_texts, system::text};
+use crate::{computer::text, language::of_texts};
 
 /// What time is counted in.
 #[derive(Clone, Copy)]

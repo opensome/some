@@ -31,7 +31,7 @@ const MOST_ADDRESSES: usize = 16;
 /// How few songs are left when more of the radio is asked for.
 const RADIO_LEFT: usize = 3;
 /// How far into a song the button to the one before goes back to its start instead.
-const STARTS_OVER: f64 = 3.;
+pub const STARTS_OVER: f64 = 3.;
 
 /// What follows the queue's songs, once they come to an end.
 struct Radio {
@@ -56,7 +56,7 @@ pub struct Deck {
     pub joining: Option<Task<()>>,
     /// Where the songs' sound is, by their IDs, and when that was asked. The last one is first.
     addresses: Vec<(String, Instant, String)>,
-    player: Option<Player>,
+    pub player: Option<Player>,
     changes: Option<Task<()>>,
     loading: Option<Task<()>>,
     /// Asks for the address of the next song
@@ -393,6 +393,7 @@ impl SomeApp {
         }
         if self.deck.player.is_none() {
             let player = Player::sound();
+            self.tune(&player);
             let changes = player.changes.clone();
             let window = self.window;
             self.deck.player = Some(player);
@@ -562,6 +563,11 @@ impl SomeApp {
         if let Some(player) = &self.deck.player {
             player.pause(!playing);
         }
+    }
+
+    /// Goes back or forward in the song by `seconds`.
+    pub fn step_song(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        self.seek_song(self.deck.status.position + seconds, cx);
     }
 
     /// Goes to `second` of the song.

@@ -72,6 +72,9 @@ fun canWatchLater(video: KeptVideo) = !video.isLocal && !video.isLive
 private fun keptId(url: String): String =
     parseYouTubeLink(url)?.videoId?.let { "https://www.youtube.com/watch?v=$it" } ?: url
 
+/** YouTube's own thumbnail for the video with [videoId]. */
+internal fun youTubeThumbnail(videoId: String) = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+
 /** A file's address, if it is one MediaStore knows; files other apps shared aren't. */
 private fun Uri.mediaStoreId(): Long? =
     takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority == MediaStore.AUTHORITY }
@@ -105,7 +108,7 @@ fun VideoSource.toKeptVideo(title: String?, channelName: String?): KeptVideo? = 
         id = keptId(url),
         title = title ?: this.title.orEmpty(),
         channelName = channelName,
-        thumbnailUrl = parseYouTubeLink(url)?.videoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
+        thumbnailUrl = parseYouTubeLink(url)?.videoId?.let(::youTubeThumbnail),
         isLive = isLive,
     )
     is VideoSource.Local -> uri.mediaStoreId()?.let { mediaId ->

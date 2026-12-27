@@ -128,6 +128,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.core.ktx)
+    // The small window that a video goes on in when the app is left.
+    implementation(libs.androidx.core.pip)
     implementation(libs.androidx.datastore.preferences)
     // The home screen widgets.
     implementation(libs.androidx.glance.appwidget)

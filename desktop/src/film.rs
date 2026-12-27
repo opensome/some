@@ -18,8 +18,10 @@ use some_core::{
 
 use crate::{
     app::{Player as Open, SomeApp},
+    deck::STARTS_OVER,
     feeds::away,
-    language::texts,
+    icu,
+    language::{self, texts},
     media::{self, Items},
     player::{Media, Player, State, Status, Track, TrackKind},
 };
@@ -83,6 +85,18 @@ pub type Picture = Arc<SharedTexture>;
 /// The speeds to choose from.
 pub const SPEEDS: [f32; 7] = [0.25, 0.5, 1., 1.25, 1.5, 2., 3.];
 
+/// How long it says what was just done.
+pub const TELL: Duration = Duration::from_secs(2);
+
+/// `speed` as it is put in the options.
+pub fn speed_name(speed: f32) -> SharedString {
+    if speed == 1. {
+        texts::player_speed_normal().into()
+    } else {
+        format!("{speed}x").into()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     /// The address of its stream is being asked for, or it is being asked for again.
@@ -119,6 +133,8 @@ pub struct Film {
     pub sound: usize,
     /// Which of the subtitles show, if any do
     pub subtitles: Option<usize>,
+    /// Which showed before they were turned off with a key
+    hidden: Option<usize>,
     /// Their text
     text: Option<String>,
     pub speed: f32,
@@ -152,7 +168,7 @@ pub struct Film {
     held: bool,
     /// Whether the press that ended last held it down
     was_held: bool,
-    player: Option<Player>,
+    pub player: Option<Player>,
     changes: Option<Task<()>>,
     loading: Option<Task<()>>,
     /// Asks for what is around it, or for the Shorts beside it
@@ -162,6 +178,8 @@ pub struct Film {
     marking: Option<Task<()>>,
     /// Takes away the offer to undo a skip
     offering: Option<Task<()>>,
+    /// A word on what was just done to it, and what takes that away
+    told: Option<(SharedString, Task<()>)>,
 }
 
 impl Film {
@@ -181,6 +199,7 @@ impl Film {
             playing_quality: 0,
             sound: 0,
             subtitles: None,
+            hidden: None,
             text: None,
             speed: 1.,
             repeats: false,
@@ -206,6 +225,7 @@ impl Film {
             captions: None,
             marking: None,
             offering: None,
+            told: None,
         }
     }
 
@@ -330,6 +350,26 @@ impl Film {
             .iter()
             .rposition(|chapter| chapter.start as f64 <= time)
             .unwrap_or(0)
+    }
+
+    /// Where the chapter after this one starts, or this one, or, soon after its start, the one before.
+    fn chapter_beside(&self, forward: bool) -> Option<f64> {
+        let now = self.chapter();
+        let start = |chapter: usize| Some(self.chapters().get(chapter)?.start as f64);
+        if forward {
+            return start(now + 1);
+        }
+        let begun = start(now)?;
+        if self.time() - begun > STARTS_OVER {
+            Some(begun)
+        } else {
+            start(now.saturating_sub(1))
+        }
+    }
+
+    /// The word on what was just done to it.
+    pub fn told(&self) -> Option<SharedString> {
+        self.told.as_ref().map(|(word, _)| word.clone())
     }
 
     /// The part to skip, as playing came from `before` to `now`. One that was gone into from
@@ -775,6 +815,7 @@ impl SomeApp {
         };
         if self.film.player.is_none() {
             let player = Player::video(adapter);
+            self.tune(&player);
             if let Some(place) = self.film.shown.get() {
                 place.tell(&player);
             }
@@ -1082,8 +1123,49 @@ impl SomeApp {
 
     /// Goes `seconds` forward, or back.
     pub fn step(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        self.jump(self.film.status.position + seconds, cx);
+    }
+
+    /// Goes to `second` of the video, and shows on its timeline where that is.
+    pub fn jump(&mut self, second: f64, cx: &mut Context<Self>) {
         self.film.point();
-        self.seek(self.film.status.position + seconds, cx);
+        self.seek(second, cx);
+    }
+
+    /// Goes to the next chapter, or back to the start of this one or to the one before.
+    pub fn turn_chapter(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if let Some(second) = self.film.chapter_beside(forward) {
+            self.jump(second, cx);
+        }
+    }
+
+    /// Says `word` over the video for a moment.
+    pub fn tell(&mut self, word: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let over = cx.spawn(async move |app, cx| {
+            cx.background_executor().timer(TELL).await;
+            let _ = app.update(cx, |app, cx| {
+                app.film.told = None;
+                cx.notify();
+            });
+        });
+        self.film.told = Some((word.into(), over));
+        cx.notify();
+    }
+
+    /// Plays the video at the next speed to choose from, or at the one before.
+    pub fn turn_speed(&mut self, faster: bool, cx: &mut Context<Self>) {
+        if self.film.is_live() {
+            return;
+        }
+        let now = self.film.speed;
+        let next = if faster {
+            SPEEDS.into_iter().find(|speed| *speed > now)
+        } else {
+            SPEEDS.into_iter().rfind(|speed| *speed < now)
+        };
+        let speed = next.unwrap_or(now);
+        self.pick_speed(speed);
+        self.tell(speed_name(speed), cx);
     }
 
     /// Goes to what happens now in a live stream.
@@ -1121,6 +1203,45 @@ impl SomeApp {
         let track = picked.and_then(|index| self.film.inside(kind).nth(index));
         if let Some(player) = &self.film.player {
             player.pick(kind, track.map(|track| track.id));
+        }
+    }
+
+    /// Hides the subtitles, or shows those that showed before, those in the app's language, or else
+    /// the first.
+    pub fn toggle_subtitles(&mut self, cx: &mut Context<Self>) {
+        let film = &self.film;
+        let is_file = film.video.file.is_some();
+        let (shown, languages) = match film.tracks() {
+            Some(tracks) => {
+                let languages = tracks.subtitles.iter().map(|track| Some(&*track.language));
+                (film.subtitles, languages.collect::<Vec<_>>())
+            }
+            None => {
+                let inside = || film.inside(TrackKind::Sub);
+                let languages = inside().map(|track| track.language.as_deref());
+                (inside().position(|track| track.picked), languages.collect())
+            }
+        };
+        let name = |code: &str| icu::language_name(code, false);
+        let spoken = name(language::code());
+        let picked = match shown {
+            Some(_) => None,
+            None => film
+                .hidden
+                .or_else(|| {
+                    let is_spoken = |code: &Option<&str>| code.and_then(name) == spoken;
+                    languages.iter().position(is_spoken)
+                })
+                .or((!languages.is_empty()).then_some(0)),
+        };
+        if shown.is_none() && picked.is_none() {
+            return;
+        }
+        self.film.hidden = shown;
+        if is_file {
+            self.pick_inside(TrackKind::Sub, picked);
+        } else {
+            self.pick_subtitles(picked, cx);
         }
     }
 

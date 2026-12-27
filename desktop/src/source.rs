@@ -10,7 +10,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use some_core::{
-    Error, Http, Page, Result, Saving, Store,
+    Error, Http, Origin, Page, Result, Saving, Store,
     hls::Subtitles,
     library::Library,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
@@ -23,10 +23,10 @@ use some_core::{
 };
 
 use crate::{
-    language,
+    computer, language,
     library::Keeper,
     media::{Items, Media},
-    microphone, shell, system, updates, words,
+    microphone, shell, updates, words,
 };
 
 /// What a list asks for.
@@ -123,7 +123,7 @@ impl Part {
 }
 
 /// Answers what the app asks for. The calls block until the answer is there.
-pub trait Source: Send + Sync {
+pub trait Source: Origin {
     /// The start of a list, or what follows `after` in it.
     fn part(&self, query: &Query, after: Option<&str>) -> Result<Part>;
 
@@ -133,9 +133,6 @@ pub trait Source: Send + Sync {
 
     /// What others search for that starts with `words`.
     fn suggestions(&self, words: &str) -> Result<Vec<String>>;
-
-    /// The video `id`, ready to play.
-    fn stream(&self, id: &str) -> Result<Stream>;
 
     /// What is around the video `id`.
     fn details(&self, id: &str) -> Result<Details>;
@@ -149,27 +146,8 @@ pub trait Source: Send + Sync {
     /// The start of what YouTube Music plays for `watch`, or what follows `after` in it.
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>>;
 
-    /// The song or the music video `id`, as a song.
-    fn song(&self, id: &str) -> Result<Song>;
-
-    /// The ID of the video of the song `id`, if it has one.
-    fn video_of(&self, id: &str) -> Result<Option<String>>;
-
-    /// Saves `stream` at `path`, as [`YouTube::save`] does.
-    fn save(
-        &self,
-        stream: &Stream,
-        saving: Saving,
-        path: &Path,
-        stop: &AtomicBool,
-        progress: &dyn Fn(f32),
-    ) -> Result<()>;
-
     /// The song in what is being heard, if it is known, as [`Shazam::recognize`] finds it.
     fn recognize(&self, listening: &Listening) -> Result<Option<Recognized>>;
-
-    /// The file at `url`.
-    fn file(&self, url: &str) -> Result<Vec<u8>>;
 
     /// What the channel `id` uploaded last.
     fn newest(&self, id: &str) -> Result<Newest>;
@@ -213,7 +191,7 @@ impl Services {
             folder.map_or_else(Store::default, |folder| Store::new(folder.join("Some")))
         };
         let me = Me {
-            name: system::computer_name(),
+            name: computer::name(),
             model: "Windows".into(),
             kind: Kind::Computer,
         };
@@ -245,7 +223,7 @@ impl Services {
             cache,
             plays: true,
             folders: Some(shell::media_folders),
-            saved: Some(shell::save_folder),
+            saved: Some(computer::save_folder),
             nearby: None,
             sync: None,
             microphone: microphone::record,
@@ -324,7 +302,7 @@ struct Online {
 impl Online {
     fn new(cache: Store) -> Self {
         let http = Http::default();
-        let region = system::region();
+        let region = computer::region();
         Self {
             youtube: YouTube::new(http.clone(), &region),
             music: Music::new(http.clone(), &region),
@@ -362,6 +340,37 @@ impl Online {
             self.cache.write(MUSIC_HOME, &kept);
         }
         Ok(kept.home.into())
+    }
+}
+
+impl Origin for Online {
+    fn song(&self, id: &str) -> Result<Song> {
+        self.music().song(id)
+    }
+
+    fn video_of(&self, id: &str) -> Result<Option<String>> {
+        self.music().video_of(id)
+    }
+
+    fn stream(&self, id: &str) -> Result<Stream> {
+        self.youtube.stream(id)
+    }
+
+    fn save(
+        &self,
+        stream: &Stream,
+        saving: Saving,
+        path: &Path,
+        stop: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> Result<()> {
+        let file = File::create(path)?;
+        self.youtube
+            .save(stream, saving, file, None, stop, progress)
+    }
+
+    fn file(&self, url: &str) -> Result<Vec<u8>> {
+        self.http.bytes(url, &[])
     }
 }
 
@@ -437,10 +446,6 @@ impl Source for Online {
         self.youtube.suggestions(words, language::code())
     }
 
-    fn stream(&self, id: &str) -> Result<Stream> {
-        self.youtube.stream(id)
-    }
-
     fn details(&self, id: &str) -> Result<Details> {
         self.youtube.details(id)
     }
@@ -459,31 +464,6 @@ impl Source for Online {
 
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {
         self.music().queue(watch, after)
-    }
-
-    fn song(&self, id: &str) -> Result<Song> {
-        self.music().song(id)
-    }
-
-    fn video_of(&self, id: &str) -> Result<Option<String>> {
-        self.music().video_of(id)
-    }
-
-    fn save(
-        &self,
-        stream: &Stream,
-        saving: Saving,
-        path: &Path,
-        stop: &AtomicBool,
-        progress: &dyn Fn(f32),
-    ) -> Result<()> {
-        let file = File::create(path)?;
-        self.youtube
-            .save(stream, saving, file, None, stop, progress)
-    }
-
-    fn file(&self, url: &str) -> Result<Vec<u8>> {
-        self.http.bytes(url, &[])
     }
 
     fn newest(&self, id: &str) -> Result<Newest> {

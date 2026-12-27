@@ -368,6 +368,10 @@ fn about(app: &SomeApp, ui: &Ui) -> Vec<Entry> {
             ),
             Box::new(ui.act(|app, _, cx| app.set_updates(!app.settings.updates, cx))),
         ),
+        Entry::opens(
+            icon_row("shortcuts", "keyboard", texts::shortcuts()),
+            Box::new(ui.act(|app, _, _| app.ask(Dialog::Shortcuts))),
+        ),
         link("github", "code", texts::about_github(), updates::GITHUB),
         link(
             "website",

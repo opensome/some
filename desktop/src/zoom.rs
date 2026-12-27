@@ -1,8 +1,6 @@
 //! Filling the window with a video of another shape, which cuts it off at two sides. As on the phone a
 //! pinch does it, on a touchpad, and so does the wheel with Ctrl held, which is a mouse's pinch.
 
-use std::time::Duration;
-
 use gpui_kit::*;
 
 use crate::{
@@ -12,8 +10,6 @@ use crate::{
 
 /// How far two fingers have to spread, or come together.
 const SPREAD: f32 = 1.1;
-/// How long it says what a pinch did.
-const TELL: Duration = Duration::from_secs(2);
 
 /// How a video lies in a window that it has for itself.
 #[derive(Default)]
@@ -21,20 +17,6 @@ pub struct Zoom {
     fills: bool,
     /// How far the fingers have spread since a pinch started, until it did something
     spread: Option<f32>,
-    /// Takes away the word on what a pinch did
-    telling: Option<Task<()>>,
-}
-
-impl Zoom {
-    /// What a pinch just did.
-    pub fn told(&self) -> Option<&'static str> {
-        self.telling.as_ref()?;
-        Some(if self.fills {
-            texts::player_zoom_fill()
-        } else {
-            texts::player_zoom_original()
-        })
-    }
 }
 
 impl SomeApp {
@@ -67,21 +49,19 @@ impl SomeApp {
     /// Fills the window with the video, or shows all of it again.
     pub fn fill_window(&mut self, fills: bool, cx: &mut Context<Self>) {
         self.zoom.fills = fills;
-        self.zoom.telling = Some(cx.spawn(async move |app, cx| {
-            cx.background_executor().timer(TELL).await;
-            let _ = app.update(cx, |app, cx| {
-                app.zoom.telling = None;
-                cx.notify();
-            });
-        }));
-        cx.notify();
+        let done = if fills {
+            texts::player_zoom_fill()
+        } else {
+            texts::player_zoom_original()
+        };
+        self.tell(done, cx);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sample;
+    use crate::{film::TELL, sample};
     use core::prelude::v1::test;
 
     #[gpui_kit::test]
@@ -113,17 +93,17 @@ mod tests {
                 });
             }
             cx.run_until_parked();
-            app.read_with(cx, |app, _| (app.fills(true), app.zoom.told()))
+            app.read_with(cx, |app, _| (app.fills(true), app.film.told()))
         };
         assert_eq!(pinch(cx, &[0.05, -0.04]), (false, None));
-        let filled = Some("Zoomed to fill");
-        assert_eq!(pinch(cx, &[0.06, 0.06]), (true, filled));
+        let filled = || Some("Zoomed to fill".into());
+        assert_eq!(pinch(cx, &[0.06, 0.06]), (true, filled()));
         // The other way in the same pinch.
-        assert_eq!(pinch(cx, &[0.2, -0.3]), (true, filled));
-        assert_eq!(pinch(cx, &[-0.2]), (false, Some("Original")));
+        assert_eq!(pinch(cx, &[0.2, -0.3]), (true, filled()));
+        assert_eq!(pinch(cx, &[-0.2]), (false, Some("Original".into())));
         cx.executor().advance_clock(TELL);
         cx.run_until_parked();
-        assert_eq!(app.read_with(cx, |app, _| app.zoom.told()), None);
+        assert_eq!(app.read_with(cx, |app, _| app.film.told()), None);
 
         // A mouse has the wheel for it.
         let wheel = |cx: &mut VisualTestContext, lines, modifiers| {
@@ -142,14 +122,15 @@ mod tests {
         assert!(!wheel(cx, -3., Modifiers::control()));
 
         // On its page a video is there as a whole.
-        assert_eq!(pinch(cx, &[0.2]), (true, filled));
+        assert_eq!(pinch(cx, &[0.2]), (true, filled()));
         app.update(cx, |app, cx| {
             app.full = false;
             cx.notify();
         });
         cx.run_until_parked();
         assert!(!app.read_with(cx, |app, _| app.fills(true)));
-        app.update(cx, |app, cx| app.zoom.telling.take().map(|_| cx.notify()));
+        cx.executor().advance_clock(TELL);
+        cx.run_until_parked();
         assert_eq!(pinch(cx, &[0.2]), (false, None));
     }
 }

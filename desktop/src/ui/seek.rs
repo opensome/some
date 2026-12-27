@@ -6,15 +6,15 @@ use super::*;
 
 /// A thin track on `ground` that is, in `primary`, full up to `at` percent and stands out up to `loaded` percent, cut
 /// where its `parts` start, with `marks` standing out, both in percent. The library's slider lies over
-/// it unseen and does the seeking.
+/// it unseen, by the name of `label`, and does the seeking.
 pub fn seek_bar(
     state: &Entity<SliderState>,
+    label: &'static str,
     at: f32,
     loaded: f32,
     parts: impl IntoIterator<Item = f32>,
     marks: impl IntoIterator<Item = (f32, f32)>,
-    primary: Hsla,
-    ground: Hsla,
+    [primary, ground]: [Hsla; 2],
 ) -> Div {
     const HEIGHT: f32 = 24.;
     const TRACK: f32 = 4.;
@@ -85,6 +85,6 @@ pub fn seek_bar(
                 .absolute()
                 .inset_0()
                 .opacity(0.)
-                .child(MaterialSlider::new(state, texts::player_position())),
+                .child(MaterialSlider::new(state, label)),
         )
 }

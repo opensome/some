@@ -74,6 +74,38 @@
     <string name="player_shrink">Küçük pencere</string>
     <string name="player_grow">Geri büyüt</string>
 
+    <!-- The list of what the keys do -->
+    <string name="player_mute">Sesi kapat</string>
+    <string name="player_unmute">Sesi aç</string>
+    <string name="player_muted">Ses kapalı</string>
+    <string name="player_volume">Ses düzeyi</string>
+    <string name="shortcuts">Klavye kısayolları</string>
+    <string name="shortcuts_space">Boşluk</string>
+    <string name="shortcuts_playing">Oynatma</string>
+    <string name="shortcuts_play">Oynat veya duraklat</string>
+    <string name="shortcuts_tenth">%0–90 arasına git</string>
+    <string name="shortcuts_previous_song">Önceki şarkı</string>
+    <string name="shortcuts_next_song">Sonraki şarkı</string>
+    <string name="shortcuts_repeat">Tekrarla</string>
+    <string name="shortcuts_previous_chapter">Önceki bölüm</string>
+    <string name="shortcuts_next_chapter">Sonraki bölüm</string>
+    <string name="shortcuts_louder">Sesi yükselt</string>
+    <string name="shortcuts_quieter">Sesi azalt</string>
+    <string name="shortcuts_slower">Yavaşlat</string>
+    <string name="shortcuts_faster">Hızlandır</string>
+    <string name="shortcuts_previous_short">Önceki Short</string>
+    <string name="shortcuts_next_short">Sonraki Short</string>
+    <string name="shortcuts_app">Uygulama</string>
+    <string name="shortcuts_tabs">Sekme aç</string>
+    <string name="shortcuts_navigation">Gezinmeyi genişlet veya daralt</string>
+    <string name="shortcuts_choose_file">Dosya seç</string>
+    <string name="shortcuts_paste">Gönderilecek dosya veya metin yapıştır</string>
+    <string name="shortcuts_save">Yeni dosyayı kaydet</string>
+    <string name="shortcuts_second_back">1 saniye geri</string>
+    <string name="shortcuts_second_forward">1 saniye ileri</string>
+    <string name="shortcuts_to_start">Parçanın başına git</string>
+    <string name="shortcuts_to_end">Parçanın sonuna git</string>
+
     <!-- Settings -->
     <string name="settings_video_quality_summary">Otomatik, bağlantına göre ayarlanır</string>
     <string name="about_report_message">GitHub\'da yeni bir bildirim açılır. Log dosyası kendiliğinden gönderilmez; işe yarayacaksa bildirime sen ekle.</string>
