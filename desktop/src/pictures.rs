@@ -24,7 +24,8 @@ use some_core::{FileCache, Http, read_cover};
 use crate::{
     app::SomeApp,
     computer::Shell,
-    local::{self, form},
+    files::{self, form},
+    local,
     player::still,
     shell::thumbnail,
 };
@@ -296,16 +297,16 @@ fn local(path: &Path, side: u32) -> Option<RgbaImage> {
             .ok()
     };
     match form(path)? {
-        local::Form::Song => match read_cover(path) {
+        files::Form::Song => match read_cover(path) {
             Some(cover) => decode(&cover),
             None => by_windows(),
         },
-        local::Form::Video => by_windows().or_else(|| {
+        files::Form::Video => by_windows().or_else(|| {
             let still = still(path, enough)
                 .inspect_err(|error| log::info!("a video has no picture: {error}"));
             decode(&still.ok()?)
         }),
-        local::Form::Picture => decode(&fs::read(path).ok()?),
+        files::Form::Picture => decode(&fs::read(path).ok()?),
     }
 }
 

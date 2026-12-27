@@ -4,11 +4,11 @@ use std::{
     collections::HashMap,
     fs,
     os::windows::fs::OpenOptionsExt,
-    path::{Path, PathBuf},
+    path::Path,
     rc::Rc,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -20,6 +20,7 @@ use some_core::{Found, Saving, Unsaved, Wanted, youtube::Stream};
 use crate::{
     app::{Dialog, SomeApp},
     feeds::away,
+    files::{PartFile, folder_of_parts},
     language::texts,
     media::{Items, Media},
     settings::QUALITIES,
@@ -162,13 +163,6 @@ pub fn can_be_saved(media: &Media) -> bool {
     }
 }
 
-/// Where files are put together before they are moved to where the user finds them.
-pub fn folder_of_parts() -> PathBuf {
-    let folder = dirs::cache_dir().filter(|_| !cfg!(test));
-    let folder = folder.unwrap_or_else(std::env::temp_dir);
-    folder.join("Some").join("parts")
-}
-
 /// Deletes what was being saved when the app was closed.
 pub fn clear_parts() {
     clear(&folder_of_parts(), Duration::from_secs(60));
@@ -191,56 +185,6 @@ fn clear(folder: &Path, rested: Duration) {
     }
 }
 
-/// A file that is put together, and deleted unless it is moved away.
-#[derive(Debug, PartialEq, Eq, Hash)]
-pub struct PartFile(PathBuf);
-
-impl PartFile {
-    pub fn new() -> std::io::Result<Self> {
-        let folder = folder_of_parts();
-        fs::create_dir_all(&folder)?;
-        Ok(Self(folder.join(Self::name())))
-    }
-
-    /// One whose name ends in `ending`, for what goes by that.
-    pub fn ending_in(ending: &str) -> std::io::Result<Self> {
-        let mut file = Self::new()?;
-        file.0.set_extension(ending);
-        Ok(file)
-    }
-
-    /// One for a file that will be in `folder`. It is on the same drive, if it can be, so that even
-    /// a large one is moved there in no time.
-    pub fn bound_for(folder: &Path) -> std::io::Result<Self> {
-        let drive = |path: &Path| path.components().next().map(|it| it.as_os_str().to_owned());
-        if drive(folder) != drive(&folder_of_parts()) {
-            let part = folder.join(format!("{}.part", Self::name()));
-            if fs::File::create_new(&part).is_ok() {
-                return Ok(Self(part));
-            }
-        }
-        Self::new()
-    }
-
-    fn name() -> String {
-        static NUMBER: AtomicU64 = AtomicU64::new(0);
-        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-        format!("{}-{number}", std::process::id())
-    }
-}
-
-impl PartFile {
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for PartFile {
-    fn drop(&mut self) {
-        _ = fs::remove_file(&self.0);
-    }
-}
-
 /// Saves `wanted` in `folder`, a video with at most `lines`, and says what it is called there.
 fn save(
     source: &dyn Source,
@@ -251,7 +195,7 @@ fn save(
     progress: &dyn Fn(f32),
 ) -> Result<String, Unsaved> {
     let found = Found::new(source, wanted, lines, stop)?;
-    let part = PartFile::new().map_err(|error| Unsaved::Other(error.to_string()))?;
+    let part = PartFile::new("").map_err(|error| Unsaved::Other(error.to_string()))?;
     found.save(source, part.path(), folder, stop, progress)?;
     Ok(found.name())
 }
@@ -498,7 +442,7 @@ mod tests {
         music::{Song, names},
         read_tags,
     };
-    use std::sync::LazyLock;
+    use std::{path::PathBuf, sync::LazyLock};
 
     /// A folder of its own, which is gone with it.
     struct Folder(PathBuf);
@@ -584,9 +528,9 @@ mod tests {
         assert_eq!(fails(Wanted::Video("stream-1".into())), Unsaved::Live);
         assert!(folder.files().is_empty());
 
-        let part = PartFile::new().unwrap();
-        fs::write(&part.0, "half of it").unwrap();
-        let path = part.0.clone();
+        let part = PartFile::new("").unwrap();
+        fs::write(part.path(), "half of it").unwrap();
+        let path = part.path().to_owned();
         drop(part);
         assert!(!path.exists());
     }

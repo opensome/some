@@ -21,14 +21,13 @@ use gpui_kit_material::prelude::*;
 use some_core::{
     Saving,
     media::{self, About, Details, Keep, Make, Media, Work},
-    place,
 };
 
 use crate::{
     app::{Page, SomeApp, Tab},
     details::Desk,
-    downloads::PartFile,
     feeds::away,
+    files,
     film::Picture,
     language::texts,
     pictures::{decode, to_image},
@@ -627,30 +626,6 @@ fn look(path: PathBuf, tool: Tool) -> Result<Found, Trouble> {
     })
 }
 
-/// Writes what `make` says of the file at `path`, and puts it beside that as `name`, or into the
-/// folder `elsewhere` if nothing can be written there.
-fn write(
-    path: &Path,
-    media: &Media,
-    make: &Make,
-    name: &str,
-    elsewhere: impl FnOnce() -> Option<PathBuf>,
-    work: &Work,
-) -> media::Result<PathBuf> {
-    let mut file = File::open(path)?;
-    let folder = path.parent().unwrap_or(Path::new("."));
-    let part = PartFile::bound_for(folder)?;
-    let mut out = File::create(part.path())?;
-    media.make(&mut file, make, &mut out, work)?;
-    drop(out);
-    let ending = media.ending(make.keep);
-    let placed = place(part.path(), folder, name, ending).or_else(|error| {
-        let folder = elsewhere().ok_or(error)?;
-        place(part.path(), &folder, name, ending)
-    });
-    Ok(placed?)
-}
-
 impl SomeApp {
     /// Opens the page of `tool`. What was begun there and not saved is still there, but not a file that
     /// was only opened.
@@ -1201,7 +1176,8 @@ impl SomeApp {
                     progress: &progress,
                 };
                 let elsewhere = || elsewhere?(saving);
-                let path = write(&path, &media, &make, &name, elsewhere, &work)?;
+                let beside = path.parent().unwrap_or(Path::new("."));
+                let path = files::make(&path, &media, &make, beside, &name, elsewhere, &work)?;
                 let name = path.file_name().unwrap_or_default();
                 Ok(Made {
                     name: name.to_string_lossy().into_owned(),

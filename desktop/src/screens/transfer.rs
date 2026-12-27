@@ -7,7 +7,8 @@ use some_core::nearby::{Device, End, Failure, Fate, Kind, Offer, Stage, Text, Tr
 use crate::{
     app::{Dialog, Page, SomeApp},
     dimens::*,
-    local::{self, Form, form},
+    files::{Form, form},
+    local,
     pictures::{self, picture},
     transfers::{Picked, Transfers, What, status},
     ui::*,

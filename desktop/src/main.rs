@@ -2,6 +2,7 @@
 
 mod actions;
 mod app;
+mod arrivals;
 mod bench;
 #[cfg(feature = "capture")]
 mod capture;
@@ -12,6 +13,7 @@ mod details;
 mod dimens;
 mod downloads;
 mod feeds;
+mod files;
 mod film;
 mod frame;
 mod gather;

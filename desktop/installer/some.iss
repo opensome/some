@@ -54,7 +54,7 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "target\release\vulkan-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installer\libmpv.txt"; DestDir: "{app}"; Flags: ignoreversion
 
-; What the app plays, as in src\local.rs, where a test compares both.
+; What the app plays, as in src\files.rs, where a test compares both.
 #define Songs "aac ac3 aif aiff ape flac m4a m4b mka mp3 mpc oga ogg opus spx wav wma wv"
 #define Videos "3gp avi flv m2ts m4v mkv mov mp4 mpeg mpg mts ogv ts vob webm wmv"
 

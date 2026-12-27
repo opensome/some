@@ -6,27 +6,20 @@ use std::{
     io, mem,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    thread,
 };
 
 use gpui_kit::*;
-use some_core::{
-    Saving,
-    nearby::{
-        Arriving, Device, End, Local, Offer, Outgoing, Receiving, Sending, Stage, State, Transfer,
-    },
-    place_file,
-};
+use some_core::nearby::{Device, End, Local, Offer, Outgoing, Sending, Stage, State, Transfer};
 
 use crate::{
-    app::{Dialog, Page, Section, SomeApp, Tab},
-    computer,
-    downloads::{PartFile, folder_of_parts},
+    app::{Dialog, Page, SomeApp, Tab},
+    arrivals::{self, Saved, room_for},
     feeds::away,
+    files::PartFile,
     language::texts,
-    local::{self, Form, form},
+    local,
     media::Media,
-    system, words,
+    words,
 };
 
 /// Something that was picked to be sent.
@@ -67,7 +60,7 @@ impl Picked {
             ImageFormat::Tiff => "tiff",
             _ => "png",
         };
-        let file = PartFile::ending_in(ending)?;
+        let file = PartFile::new(ending)?;
         std::fs::write(file.path(), image.bytes())?;
         Ok(Self {
             name: format!("{}.{ending}", texts::transfer_copied_picture()),
@@ -112,14 +105,6 @@ impl Picked {
         let path = self.path().ok_or(io::ErrorKind::Unsupported)?;
         File::open(path)
     }
-}
-
-/// Where a file that came is now.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Saved {
-    pub path: PathBuf,
-    /// Where the library shows it, if it does
-    pub section: Option<Section>,
 }
 
 /// By the transfers they came with, and their places in these.
@@ -303,103 +288,6 @@ fn look_through(copied: Vec<ClipboardEntry>) -> Vec<Picked> {
         .collect()
 }
 
-/// Where a file with this `name` goes, and where the library shows it then.
-fn destination(name: &str) -> (Option<PathBuf>, Option<Section>) {
-    let form = form(Path::new(name)).filter(|_| !name.contains('/'));
-    match form {
-        Some(Form::Song) => (computer::save_folder(Saving::Sound), Some(Section::Music)),
-        Some(Form::Video) => (computer::save_folder(Saving::Video), Some(Section::Video)),
-        _ => (dirs::download_dir(), None),
-    }
-}
-
-/// The folders that came with one transfer, by what they are called there. Each is put in a new one,
-/// so that nothing gets mixed up with what is in a folder of that name already.
-#[derive(Default)]
-struct Folders(Mutex<HashMap<String, PathBuf>>);
-
-impl Folders {
-    /// Where the folder `name` is, which is made in `within` when its first file comes.
-    fn of(&self, name: &str, within: &Path) -> io::Result<PathBuf> {
-        let mut made = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(folder) = made.get(name) {
-            return Ok(folder.clone());
-        }
-        std::fs::create_dir_all(within)?;
-        let mut number = 1;
-        let folder = loop {
-            let folder = within.join(match number {
-                1 => name.to_owned(),
-                _ => format!("{name} ({number})"),
-            });
-            match std::fs::create_dir(&folder) {
-                Ok(()) => break folder,
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
-                Err(error) => return Err(error),
-            }
-        };
-        made.insert(name.to_owned(), folder.clone());
-        Ok(folder)
-    }
-
-    /// Puts the file `part` where one goes that came as `name`: a folder stays together among the
-    /// downloads, whatever is in it.
-    fn place(&self, part: &Path, name: &str) -> io::Result<Saved> {
-        let nowhere = || io::Error::other("there is no folder for it");
-        let Some((folder, within)) = name.split_once('/') else {
-            let (folder, section) = destination(name);
-            let path = place_file(part, &folder.ok_or_else(nowhere)?, name)?;
-            return Ok(Saved { path, section });
-        };
-        let folder = self.of(folder, &dirs::download_dir().ok_or_else(nowhere)?)?;
-        let (folder, name) = match within.rsplit_once('/') {
-            Some((inner, name)) => (folder.join(inner), name),
-            None => (folder, within),
-        };
-        Ok(Saved {
-            path: place_file(part, &folder, name)?,
-            section: None,
-        })
-    }
-}
-
-/// Saves what comes with `receiving` until it has ended, and gives `saved` each file that is there with
-/// its place among them.
-fn receive(receiving: &Receiving, saved: impl Fn(usize, Saved) + Sync) {
-    let folders = Folders::default();
-    thread::scope(|scope| {
-        while let Some(arriving) = receiving.next() {
-            let (saved, folders) = (&saved, &folders);
-            scope.spawn(move || {
-                let result = save(&arriving, folders);
-                arriving.end(result.map(|file| saved(arriving.index(), file)));
-            });
-        }
-    });
-}
-
-fn save(arriving: &Arriving, folders: &Folders) -> io::Result<Saved> {
-    // It isn't seen where it goes before all of it is there.
-    let part = PartFile::new()?;
-    arriving.write(File::create(part.path())?)?;
-    folders.place(part.path(), arriving.name())
-}
-
-/// The least room there is on the way of files with these `names`.
-fn room_for(names: &[String]) -> Option<u64> {
-    let mut folders: Vec<_> = names
-        .iter()
-        .filter_map(|name| destination(name).0)
-        .collect();
-    folders.push(folder_of_parts());
-    folders.sort();
-    folders.dedup();
-    let room = folders
-        .iter()
-        .filter_map(|folder| system::free_space(folder));
-    room.min()
-}
-
 impl SomeApp {
     /// Puts this computer on the network if it was there before. The first time waits until the
     /// user opens the tool: the firewall asks about it then, and not everybody wants to be seen.
@@ -538,7 +426,7 @@ impl SomeApp {
             let id = transfer.id;
             let in_library = |index| {
                 let saved = self.transfers.saved(id, index);
-                saved.is_some_and(|saved| saved.section.is_some())
+                saved.is_some_and(|saved| saved.form.is_some())
             };
             if self.device.is_known() && (0..transfer.count()).any(in_library) {
                 self.look_through_device(cx);
@@ -559,7 +447,7 @@ impl SomeApp {
             self.transfers.room = None;
             let names: Vec<String> = offer.files.iter().map(|file| file.name.clone()).collect();
             cx.spawn(async move |app, cx| {
-                let room = away(cx, move || room_for(&names)).await;
+                let room = away(cx, move || room_for(&names, None)).await;
                 let _ = app.update(cx, |app, cx| {
                     app.transfers.room = room;
                     cx.notify();
@@ -814,7 +702,7 @@ impl SomeApp {
         };
         let (id, saved) = (receiving.id(), self.transfers.saved.clone());
         let receiving = blocking::unblock(move || {
-            receive(&receiving, |index, file| {
+            arrivals::receive(&receiving, None, |index, file| {
                 lock(&saved).insert((id, index), file);
             });
         });
@@ -964,30 +852,6 @@ mod tests {
         fn drop(&mut self) {
             _ = std::fs::remove_dir_all(&self.0);
         }
-    }
-
-    #[test]
-    fn files_go_where_they_are_looked_for() {
-        assert_eq!(destination("Example.MP3").1, Some(Section::Music));
-        assert_eq!(destination("Example.mkv").1, Some(Section::Video));
-        for name in ["Example.jpg", "Example", ".mp3", "Folder/Example.mp3"] {
-            assert_eq!(destination(name), (dirs::download_dir(), None), "{name}");
-        }
-    }
-
-    #[test]
-    fn a_folder_that_came_is_a_new_one() {
-        let within = Folder::new();
-        std::fs::create_dir_all(within.0.join("Example (2)")).unwrap();
-        let named = |folders: &Folders, name| {
-            let folder = folders.of(name, &within.0).unwrap();
-            folder.file_name().unwrap().to_owned()
-        };
-        let folders = Folders::default();
-        assert_eq!(named(&folders, "Example"), "Example");
-        assert_eq!(named(&folders, "Example"), "Example");
-        assert_eq!(named(&folders, "Other"), "Other");
-        assert_eq!(named(&Folders::default(), "Example"), "Example (3)");
     }
 
     #[test]

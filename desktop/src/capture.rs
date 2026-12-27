@@ -23,6 +23,7 @@ use some_core::{
 use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    arrivals::Saved,
     bench::{Grip, Tool, Trouble},
     film::Phase,
     language::{self, Language, texts},
@@ -34,7 +35,7 @@ use crate::{
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
-    transfers::{Picked, Saved},
+    transfers::Picked,
     ui::{Item, Select, Selection},
 };
 
@@ -482,7 +483,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             show_transfer(app, false, done);
             let saved = Saved {
                 path: "C:/Example/file".into(),
-                section: None,
+                form: None,
             };
             let id = sample::a_transfer(0, false, done).id;
             app.transfers.save(id, 0, saved);

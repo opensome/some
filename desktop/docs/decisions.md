@@ -221,7 +221,7 @@ the end of its section.
   A debug build has a pipe of its own, so it can be open beside the installed app.
 - **The installer registers what the app plays**, for "Open with" and Windows' own page of default apps. What
   files are opened with stays as it was: only the user can change that. A test compares the installer's list
-  with the one in `local.rs`.
+  with the one in `files.rs`.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
 

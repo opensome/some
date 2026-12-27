@@ -28,6 +28,7 @@ use crate::{
     app::{Kept, Page, SomeApp, Tab},
     computer::Shell,
     feeds::away,
+    files::{Form, form},
     language::texts,
     media::{Items, Media, Own},
     shell,
@@ -38,15 +39,6 @@ const READ: &str = "device";
 /// How a picture on this computer starts, where others have the address they are at.
 pub const PICTURE: &str = "file:";
 
-const SONGS: [&str; 18] = [
-    "aac", "aif", "aiff", "ape", "flac", "m4a", "mka", "mp3", "mpc", "oga", "ogg", "opus", "spx",
-    "wav", "wma", "wv", "m4b", "ac3",
-];
-const VIDEOS: [&str; 16] = [
-    "3gp", "avi", "flv", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "mts", "ogv", "ts",
-    "vob", "webm", "wmv",
-];
-const PICTURES: [&str; 4] = ["jpeg", "jpg", "png", "webp"];
 /// What the cover of an album is called beside its songs.
 const COVERS: [&str; 4] = ["cover", "folder", "front", "albumart"];
 
@@ -54,26 +46,6 @@ const COVERS: [&str; 4] = ["cover", "folder", "front", "albumart"];
 const READERS: usize = 4;
 /// How long after it was looked for them there are no other files, as far as the app cares.
 const FRESH: Duration = Duration::from_secs(2);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Form {
-    Song,
-    Video,
-    Picture,
-}
-
-/// What the file at `path` has, by its ending.
-pub fn form(path: &Path) -> Option<Form> {
-    let ending = path.extension()?.to_str()?.to_ascii_lowercase();
-    let is = |list: &[&str]| list.contains(&ending.as_str());
-    if is(&SONGS) {
-        Some(Form::Song)
-    } else if is(&VIDEOS) {
-        Some(Form::Video)
-    } else {
-        is(&PICTURES).then_some(Form::Picture)
-    }
-}
 
 /// A file that was come across.
 struct Seen {
@@ -740,22 +712,6 @@ mod tests {
         bytes.extend(length.to_le_bytes());
         bytes.resize(bytes.len() + length as usize, 128);
         bytes
-    }
-
-    #[test]
-    fn the_installer_registers_what_the_app_plays() {
-        let script = include_str!("../installer/some.iss");
-        let listed = |name: &str| {
-            let start = format!("#define {name} \"");
-            let line = script.lines().find_map(|line| line.strip_prefix(&start));
-            let list = line.expect("it is there").trim_end_matches('"');
-            list.split(' ').collect::<Vec<_>>()
-        };
-        for (name, endings) in [("Songs", &SONGS[..]), ("Videos", &VIDEOS[..])] {
-            let mut endings = endings.to_vec();
-            endings.sort();
-            assert_eq!(listed(name), endings);
-        }
     }
 
     fn titles(songs: &[Track]) -> Vec<(&str, Option<u64>)> {
