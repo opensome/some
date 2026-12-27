@@ -37,7 +37,7 @@ pub use download::{Saving, place, place_file};
 pub use error::{Error, Result};
 pub use files::File;
 pub use http::Http;
-pub use links::Linked;
+pub use links::{Linked, Listed};
 pub use page::Page;
 pub use pictures::sized;
 pub use store::Store;

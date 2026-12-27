@@ -266,19 +266,27 @@ the end of its section.
 
 ## Command line
 
-`some download <link>` and `some send <file>` do from a terminal what the app does, whether it is open or not.
+`some` does from a terminal what the app does, whether that is open or not.
 
 - **It is a program of its own**, in `cli/`, that uses the core, does one thing, and ends. Nothing stays in
   the background. The app is made for a window: Windows gives such a program no terminal to write to.
 - **It is `some-cli.exe` when it is built and `bin\some.exe` where it is installed.** The installer adds that
   folder, which has nothing else in it, to the user's path, and takes only that out again. Both programs
   have one version, and a release bumps both.
-- **What both programs ask Windows is one file**, `src/computer.rs`, which `cli/` takes in by its path. What a
-  link leads to, and how something is saved, is in the core.
+- **What both programs need of Windows is in files that `cli/` takes in by their path**, such as
+  `src/computer.rs` and `src/files.rs`. They know nothing of the interface. What a link leads to, and how
+  something is saved, is in the core.
 - **Downloads go where the app's go**, rather than to the folder one is in: the library shows them then, and
   a terminal opens in the user's folder, where nobody wants them. `--dir .` is the folder one is in. A video
   has the quality that is set in the app, whose settings are only read.
-- **A link to YouTube Music is saved as music and any other as a video**, unless `--music` is there.
+- **A link to YouTube Music is saved as music and any other as a video**, unless `--music` is there. An album is
+  always music. `--quality 720` takes the place of what is set in the app for once.
+- **A link to a playlist or an album downloads all of it**, one after the other, since each is fetched in five
+  parts at once already. One to a video within a playlist is only that video, which is what is on the screen it
+  was copied from. A mix has no end, so it is refused.
+- **What is there already isn't downloaded again**, unlike in the app, which adds a number: a playlist that was
+  stopped goes on where it was when the same line is run again, as with yt-dlp. It goes by the name of the
+  file, and the path is given all the same.
 - **The device to send to is `--to` its name, or is asked for.** Where nobody can answer, as in a script, the
   names that were found are said instead. It never sends to the only one there is by itself: that may be
   somebody else's.

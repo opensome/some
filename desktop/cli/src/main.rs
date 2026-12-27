@@ -4,7 +4,12 @@
 #[path = "../../src/computer.rs"]
 mod computer;
 mod download;
+#[path = "../../src/files.rs"]
+#[allow(dead_code, reason = "the app needs more of it")]
+mod files;
+mod online;
 mod send;
+mod terminal;
 
 use std::{
     path::PathBuf,
@@ -13,9 +18,9 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
-use console::style;
 
-use download::Link;
+use download::{How, Link};
+use terminal::complain;
 
 /// What a program ends with that Ctrl+C has stopped
 const STOPPED: u8 = 130;
@@ -25,9 +30,11 @@ const MISUSED: u8 = 2;
 const LINKS: &str = "\
 Examples:
   some download \"https://www.youtube.com/watch?v=VIDEO\"
+  some download --quality 720 \"https://www.youtube.com/playlist?list=PLAYLIST\"
   some download --music \"https://youtu.be/VIDEO\" --dir .
 
 Links to YouTube Music are saved as music, others as videos in the quality set in the app.
+What is there already isn't downloaded again, so a playlist that was stopped goes on where it was.
 Put links in quotes: many have an & in them, which means something else to the terminal.";
 
 const FILES: &str = "\
@@ -52,10 +59,10 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Save videos and songs to this computer
+    /// Save videos, songs, albums, and playlists to this computer
     #[command(arg_required_else_help = true, after_help = LINKS)]
     Download {
-        /// Links to videos or songs
+        /// Links to videos, songs, albums, or playlists
         #[arg(value_name = "LINK", required = true, value_parser = Link::read)]
         links: Vec<Link>,
 
@@ -63,9 +70,8 @@ enum Command {
         #[arg(short, long)]
         music: bool,
 
-        /// The folder to save to, instead of where the app does
-        #[arg(short, long, value_name = "FOLDER")]
-        dir: Option<PathBuf>,
+        #[command(flatten)]
+        how: How,
     },
     /// Send files and folders to a device on the same network
     #[command(arg_required_else_help = true, after_help = FILES)]
@@ -101,11 +107,6 @@ fn is_stopped() -> bool {
     STOP.load(Ordering::Relaxed)
 }
 
-/// Says what went wrong, below whatever is there.
-fn complain(what: &str) {
-    eprintln!("{} {what}", style("error:").red().bold().for_stderr());
-}
-
 fn main() -> ExitCode {
     // The Windows terminals leave names such as *.jpg as they are.
     let arguments = Arguments::parse_from(wild::args_os());
@@ -119,7 +120,7 @@ fn main() -> ExitCode {
         complain(&format!("Ctrl+C will leave things behind: {error}"));
     }
     let done = match arguments.command {
-        Command::Download { links, music, dir } => download::run(&links, music, dir),
+        Command::Download { links, music, how } => download::run(&links, music, &how),
         Command::Send { files, to } => send::run(&files, to.as_deref()),
     };
     let (what, code) = match done {
@@ -154,11 +155,11 @@ mod tests {
             "some download -m youtu.be/a-Video_123 youtu.be/a-Video_124 -d here",
             "some download youtu.be/a-Video_123 --music --dir here youtu.be/a-Video_124",
         ] {
-            let Ok(Command::Download { links, music, dir }) = read(line) else {
+            let Ok(Command::Download { links, music, how }) = read(line) else {
                 panic!("{line}");
             };
             assert_eq!((links.len(), music), (2, true));
-            assert_eq!(dir, Some("here".into()));
+            assert_eq!(how.dir, Some("here".into()));
         }
     }
 

@@ -2,27 +2,25 @@
 
 use std::{
     fs::File,
-    io::{self, BufRead, Write},
     path::PathBuf,
-    sync::atomic::Ordering,
     thread,
     time::{Duration, Instant},
 };
 
-use console::Term;
-use indicatif::{ProgressBar, ProgressStyle};
+use indicatif::ProgressStyle;
 use some_core::nearby::{
     Device, End, Failure, Fate, Kind, Local, Me, Nearby, Outgoing, Sending, Stage, State, Transfer,
 };
 
-use crate::{ASKING, Trouble, complain, computer, is_stopped};
+use crate::{
+    Trouble, computer, is_stopped,
+    terminal::{EVERY, ask, complain, counted, is_attended, waiting},
+};
 
 /// How long devices are looked for. After about three seconds every address of the network is asked.
 const SEARCH: Duration = Duration::from_secs(12);
 /// How long after the first one the others have, to be in the list with it
 const OTHERS: Duration = Duration::from_millis(1500);
-/// How often it is looked at what goes on
-const EVERY: Duration = Duration::from_millis(100);
 
 const NOBODY: &str =
     "no device was found. Open Some or LocalSend on it, and make sure it is on the same network";
@@ -75,11 +73,6 @@ fn join() -> Result<Nearby, Trouble> {
     Ok(nearby)
 }
 
-/// Whether there is somebody to look at what this writes, and to answer it.
-fn is_attended() -> bool {
-    Term::stderr().is_term() && io::IsTerminal::is_terminal(&io::stdin())
-}
-
 /// Looks for devices until there is what `enough` wants of them, or for as long as is worth it.
 fn look<T>(
     nearby: &Nearby,
@@ -88,8 +81,7 @@ fn look<T>(
 ) -> Result<Option<T>, Trouble> {
     // The app on this computer is no one to send to.
     let app = dirs::data_local_dir().and_then(|folder| Nearby::id_in(&folder.join("Some")));
-    let looking = ProgressBar::new_spinner().with_message(message);
-    looking.enable_steady_tick(EVERY);
+    let looking = waiting(message);
     let start = Instant::now();
     let found = loop {
         if is_stopped() {
@@ -172,35 +164,25 @@ fn choose(nearby: &Nearby) -> Result<Device, Trouble> {
                 model.unwrap_or_default()
             );
         }
-        if let Some(device) = ask(&seen)? {
+        if let Some(device) = which(&seen)? {
             return Ok(device);
         }
     }
 }
 
 /// Asks which of `devices` it is to be, until that is said. `None` if they are to be looked for again.
-fn ask(devices: &[Device]) -> Result<Option<Device>, Trouble> {
+fn which(devices: &[Device]) -> Result<Option<Device>, Trouble> {
     loop {
-        eprint!("Send to which one? Its number, or Enter to look again: ");
-        _ = io::stderr().flush();
-        let mut line = String::new();
-        ASKING.store(true, Ordering::Relaxed);
-        let read = io::stdin().lock().read_line(&mut line);
-        ASKING.store(false, Ordering::Relaxed);
-        // Ctrl+Z says that nothing more will come.
-        if read.is_err() || line.is_empty() {
-            return Err(Trouble::Stopped);
-        }
+        let line = ask("Send to which one? Its number, or Enter to look again:")?;
         match picked(devices, &line) {
             Ok(device) => return Ok(device.cloned()),
-            Err(()) => eprintln!("There is no {}.", line.trim()),
+            Err(()) => eprintln!("There is no {line}."),
         }
     }
 }
 
 /// Which of `devices` the `line` stands for, by its number or its name, or none if it is empty.
 fn picked<'a>(devices: &'a [Device], line: &str) -> Result<Option<&'a Device>, ()> {
-    let line = line.trim();
     if line.is_empty() {
         return Ok(None);
     }
@@ -243,8 +225,7 @@ fn move_all(sending: &Sending, files: &[Local]) {
 
 /// Shows how the transfer `id` goes, and gives it once it has ended.
 fn follow(nearby: &Nearby, id: u64) -> Option<Transfer> {
-    let bar = ProgressBar::new_spinner();
-    bar.enable_steady_tick(EVERY);
+    let bar = waiting(String::new());
     let mut is_moving = false;
     let ended = loop {
         let transfers = nearby.state().1.transfers;
@@ -277,13 +258,6 @@ fn follow(nearby: &Nearby, id: u64) -> Option<Transfer> {
     ended
 }
 
-fn files(count: usize) -> String {
-    match count {
-        1 => "1 file".into(),
-        _ => format!("{count} files"),
-    }
-}
-
 /// Says what became of `transfer`.
 fn conclude(transfer: &Transfer) -> Result<(), Trouble> {
     let name = &transfer.device.name;
@@ -314,8 +288,8 @@ fn conclude(transfer: &Transfer) -> Result<(), Trouble> {
     }
     let (arrived, all) = (transfer.arrived(), transfer.files.len());
     let sent = match arrived == all {
-        true => files(all),
-        false => format!("{arrived} of {}", files(all)),
+        true => counted(all, "file"),
+        false => format!("{arrived} of {}", counted(all, "file")),
     };
     eprintln!("Sent {sent} to {name}");
     match transfer.failed() {
@@ -342,12 +316,12 @@ mod tests {
     fn a_device_is_picked_by_its_number_or_its_name() {
         let devices = ["Example phone", "7", "Tablet"].map(device);
         let pick = |line| picked(&devices, line).map(|it| it.map(|device| &*device.name));
-        assert_eq!(pick("1\r\n"), Ok(Some("Example phone")));
-        assert_eq!(pick("example PHONE\n"), Ok(Some("Example phone")));
+        assert_eq!(pick("1"), Ok(Some("Example phone")));
+        assert_eq!(pick("example PHONE"), Ok(Some("Example phone")));
         // There aren't that many, but one is called so.
-        assert_eq!(pick("7\n"), Ok(Some("7")));
-        assert_eq!(pick("\r\n"), Ok(None));
-        for line in ["0\n", "4\n", "phone\n"] {
+        assert_eq!(pick("7"), Ok(Some("7")));
+        assert_eq!(pick(""), Ok(None));
+        for line in ["0", "4", "phone"] {
             assert_eq!(pick(line), Err(()), "{line}");
         }
     }

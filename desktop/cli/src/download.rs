@@ -1,97 +1,71 @@
 //! Saves videos and songs as the app does.
 
 use std::{
-    fs::{self, File},
-    io::{self, Write},
+    collections::{HashMap, HashSet},
+    fs, io,
     path::{Path, PathBuf},
-    sync::atomic::AtomicBool,
-    time::Duration,
 };
 
-use indicatif::{ProgressBar, ProgressStyle};
+use clap::Args;
 use serde::Deserialize;
-use some_core::{
-    Found, Http, Linked, Origin, Result, Saving, Unsaved, Wanted,
-    music::{Music, Song},
-    youtube::{Stream, YouTube},
+use some_core::{Found, Linked, Listed, Origin, Unsaved, Wanted, music::Song};
+
+use crate::{
+    STOP, Trouble, computer,
+    files::PartFile,
+    is_stopped,
+    online::Online,
+    terminal::{advance, complain, give, progress, waiting},
 };
-
-use crate::{STOP, Trouble, complain, computer, is_stopped};
-
-/// How fine the progress is told
-const STEPS: u64 = 1000;
 
 /// A link to something that can be saved.
 #[derive(Clone, Debug)]
 pub struct Link {
     typed: String,
-    linked: Linked,
+    to: To,
+}
+
+#[derive(Clone, Debug)]
+enum To {
+    One(Linked),
+    All(Listed),
 }
 
 impl Link {
-    pub fn read(typed: &str) -> std::result::Result<Self, &'static str> {
-        let linked = Linked::read(typed);
-        let linked = linked.ok_or("it isn't a link to a video or a song on YouTube")?;
+    pub fn read(typed: &str) -> Result<Self, &'static str> {
+        let to = match (Linked::read(typed), Listed::read(typed)) {
+            (Some(one), _) => To::One(one),
+            (_, Some(all)) if is_mix(&all) => return Err("it is a mix, which has no end"),
+            (_, Some(all)) => To::All(all),
+            _ => return Err("it isn't a link to a video, a song, or a playlist on YouTube"),
+        };
         let typed = typed.trim().to_owned();
-        Ok(Self { typed, linked })
-    }
-
-    /// What it is saved as, with only its sound if that is wanted as `music`.
-    fn wanted(&self, music: bool) -> Wanted {
-        match &self.linked {
-            Linked::Video(id) if !music => Wanted::Video(id.clone()),
-            Linked::Video(id) | Linked::Song(id) => Wanted::SoundOf(id.clone()),
-        }
+        Ok(Self { typed, to })
     }
 }
 
-/// YouTube and YouTube Music.
-struct Online {
-    http: Http,
-    youtube: YouTube,
-    music: Music,
+/// Whether YouTube makes `list` up while it is watched, unlike what YouTube Music's editors put together.
+fn is_mix(list: &Listed) -> bool {
+    list.id.starts_with("RD") && !list.id.starts_with("RDCLAK5uy_")
 }
 
-impl Online {
-    fn new() -> Self {
-        let (http, region) = (Http::default(), computer::region());
-        Self {
-            youtube: YouTube::new(http.clone(), &region),
-            music: Music::new(http.clone(), &region),
-            http,
-        }
-    }
+/// How something is saved.
+#[derive(Args, Clone, Debug, Default)]
+pub struct How {
+    /// The most lines the picture of a video has, such as 720, instead of what is set in the app
+    #[arg(short, long, value_name = "LINES", value_parser = lines)]
+    pub quality: Option<u32>,
+
+    /// The folder to save to, instead of where the app does
+    #[arg(short, long, value_name = "FOLDER")]
+    pub dir: Option<PathBuf>,
 }
 
-impl Origin for Online {
-    fn song(&self, id: &str) -> Result<Song> {
-        self.music.song(id)
-    }
-
-    fn video_of(&self, id: &str) -> Result<Option<String>> {
-        self.music.video_of(id)
-    }
-
-    fn stream(&self, id: &str) -> Result<Stream> {
-        self.youtube.stream(id)
-    }
-
-    fn save(
-        &self,
-        stream: &Stream,
-        saving: Saving,
-        path: &Path,
-        stop: &AtomicBool,
-        progress: &dyn Fn(f32),
-    ) -> Result<()> {
-        let file = File::create(path)?;
-        self.youtube
-            .save(stream, saving, file, None, stop, progress)
-    }
-
-    fn file(&self, url: &str) -> Result<Vec<u8>> {
-        self.http.bytes(url, &[])
-    }
+/// The number of lines in `typed`, which is "720" or "720p".
+fn lines(typed: &str) -> Result<u32, &'static str> {
+    let number = typed.trim().trim_end_matches(['p', 'P']);
+    let lines = number.parse().ok().filter(|lines| *lines >= 100);
+    lines.ok_or("it isn't a number of lines, such as 720 or 1080")
 }
 
 /// What the app's settings say about downloads.
@@ -120,93 +94,202 @@ impl Settings {
     }
 }
 
-/// The file something is put together in, which is deleted unless it is moved away.
-struct Part(PathBuf);
-
-impl Part {
-    /// It is where the app has its own, which deletes those that were left behind.
-    fn new() -> io::Result<Self> {
-        let folder = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
-        let folder = folder.join("Some").join("parts");
-        fs::create_dir_all(&folder)?;
-        Ok(Self(
-            folder.join(format!("terminal-{}", std::process::id())),
-        ))
-    }
-}
-
-impl Drop for Part {
-    fn drop(&mut self) {
-        _ = fs::remove_file(&self.0);
-    }
-}
-
-pub fn run(links: &[Link], music: bool, dir: Option<PathBuf>) -> std::result::Result<(), Trouble> {
-    if let Some(dir) = dir.as_ref().filter(|dir| dir.is_file()) {
-        let what = format!("{} is a file, not a folder", dir.display());
-        return Err(Trouble::Misused(what));
-    }
-    let origin = Online::new();
-    let lines = Settings::of(dirs::data_dir()).download_quality;
-    let mut all_saved = true;
+/// Saves what `links` lead to, of videos only the sound if that is wanted as `music`.
+pub fn run(links: &[Link], music: bool, how: &How) -> Result<(), Trouble> {
+    let online = Online::new();
+    let mut wanted = Vec::new();
+    let mut is_whole = true;
     for link in links {
-        match save(&origin, link, music, lines, dir.as_deref()) {
-            Ok(path) => {
-                // Nobody may be reading it anymore, which is no reason to stop.
-                _ = writeln!(io::stdout(), "{}", path.display());
+        let list = match &link.to {
+            To::One(Linked::Video(id)) if !music => {
+                wanted.push(Wanted::Video(id.clone()));
+                continue;
             }
-            Err(Unsaved::Stopped) => return Err(Trouble::Stopped),
+            To::One(Linked::Video(id) | Linked::Song(id)) => {
+                wanted.push(Wanted::SoundOf(id.clone()));
+                continue;
+            }
+            To::All(list) => list,
+        };
+        let looking = waiting(format!("Looking through {}", link.typed));
+        let all = online.all(list, music, |count| {
+            looking.set_message(format!("Looking through {}: {count}", link.typed));
+        });
+        looking.finish_and_clear();
+        match all {
+            Ok(all) if all.is_empty() => {
+                complain(&format!("there is nothing to download in {}", link.typed));
+                is_whole = false;
+            }
+            Ok(all) => wanted.extend(all),
+            Err(some_core::Error::Stopped) => return Err(Trouble::Stopped),
             Err(why) => {
-                complain(&format!("couldn't download {}: {}", link.typed, said(&why)));
-                all_saved = false;
+                let why = match why {
+                    // It can be private, too. YouTube doesn't tell.
+                    some_core::Error::Status(400 | 404) => "there is no such playlist".into(),
+                    why => why.to_string(),
+                };
+                complain(&format!("couldn't look through {}: {why}", link.typed));
+                is_whole = false;
             }
         }
     }
-    if all_saved {
-        Ok(())
-    } else {
-        Err(Trouble::Said)
+    let saved = save_all(&online, &wanted, how);
+    saved.and(if is_whole { Ok(()) } else { Err(Trouble::Said) })
+}
+
+/// Saves all that is `wanted` one after the other, and gives where each is. What fails doesn't keep the
+/// others from being saved.
+pub fn save_all(origin: &dyn Origin, wanted: &[Wanted], how: &How) -> Result<(), Trouble> {
+    if let Some(dir) = how.dir.as_ref().filter(|dir| dir.is_file()) {
+        let what = format!("{} is a file, not a folder", dir.display());
+        return Err(Trouble::Misused(what));
+    }
+    let dir = how.dir.as_ref().map(std::path::absolute).transpose();
+    let mut saver = Saver {
+        origin,
+        lines: how
+            .quality
+            .unwrap_or_else(|| Settings::of(dirs::data_dir()).download_quality),
+        dir: dir.map_err(|error| Trouble::Failed(error.to_string()))?,
+        named: HashMap::new(),
+    };
+    let mut seen = HashSet::new();
+    let all: Vec<_> = wanted
+        .iter()
+        .filter(|wanted| seen.insert((id(wanted), wanted.saving())))
+        .collect();
+    let (mut new, mut there, mut failed) = (0, 0, 0);
+    for (index, wanted) in all.iter().enumerate() {
+        let place = match all.len() {
+            1 => String::new(),
+            count => format!("{}/{count} ", index + 1),
+        };
+        match saver.save(wanted, &place) {
+            Ok(Saved::New(path)) => {
+                new += 1;
+                give(path.display());
+            }
+            Ok(Saved::There(path)) => {
+                there += 1;
+                eprintln!("{} is there already", named(&path));
+                give(path.display());
+            }
+            Err(Unsaved::Stopped) => return Err(Trouble::Stopped),
+            Err(why) => {
+                failed += 1;
+                complain(&format!(
+                    "couldn't download {}: {}",
+                    link(wanted),
+                    said(&why)
+                ));
+            }
+        }
+    }
+    if all.len() > 1 {
+        let parts = [
+            (new, "downloaded"),
+            (there, "there already"),
+            (failed, "failed"),
+        ];
+        let parts = parts.iter().filter(|(count, _)| *count > 0);
+        let parts: Vec<_> = parts
+            .map(|(count, what)| format!("{count} {what}"))
+            .collect();
+        eprintln!("{}", parts.join(", "));
+    }
+    match failed {
+        0 => Ok(()),
+        _ => Err(Trouble::Said),
     }
 }
 
-/// Saves what `link` leads to in `dir`, or else where the app does, and says where it is now.
-fn save(
-    origin: &dyn Origin,
-    link: &Link,
-    music: bool,
-    lines: u32,
-    dir: Option<&Path>,
-) -> std::result::Result<PathBuf, Unsaved> {
-    let failed = |error: io::Error| Unsaved::Other(error.to_string());
-    if is_stopped() {
-        return Err(Unsaved::Stopped);
+fn id(wanted: &Wanted) -> &str {
+    match wanted {
+        Wanted::Song(Song { id, .. })
+        | Wanted::SoundOf(id)
+        | Wanted::Video(id)
+        | Wanted::VideoOf(id) => id,
     }
-    let wanted = link.wanted(music);
-    let folder = match dir {
-        Some(dir) => std::path::absolute(dir).map_err(failed)?,
-        None => computer::save_folder(wanted.saving()).ok_or_else(|| {
+}
+
+/// Where `wanted` can be looked at.
+fn link(wanted: &Wanted) -> String {
+    match wanted {
+        Wanted::Song(song) => format!(
+            "{} (https://music.youtube.com/watch?v={})",
+            song.title, song.id
+        ),
+        _ => format!("https://youtu.be/{}", id(wanted)),
+    }
+}
+
+fn named(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Where something is that was wanted.
+#[derive(Debug, PartialEq)]
+enum Saved {
+    New(PathBuf),
+    /// It was saved before.
+    There(PathBuf),
+}
+
+struct Saver<'a> {
+    origin: &'a dyn Origin,
+    lines: u32,
+    /// Where everything goes, if not where the app saves it
+    dir: Option<PathBuf>,
+    /// How many there have been so far that would be at this path
+    named: HashMap<String, usize>,
+}
+
+impl Saver<'_> {
+    /// Saves `wanted`, whose `place` among the others is said before its name, unless it is there.
+    fn save(&mut self, wanted: &Wanted, place: &str) -> Result<Saved, Unsaved> {
+        let failed = |error: io::Error| Unsaved::Other(error.to_string());
+        if is_stopped() {
+            return Err(Unsaved::Stopped);
+        }
+        let folder = self.dir.clone();
+        let folder = folder.or_else(|| computer::save_folder(wanted.saving()));
+        let folder = folder.ok_or_else(|| {
             Unsaved::Other("there is no folder for it, name one with --dir".into())
-        })?,
-    };
+        })?;
+        let looking = waiting(format!("{place}Looking up {}", link(wanted)));
+        let found = Found::new(self.origin, wanted, self.lines, &STOP);
+        looking.finish_and_clear();
+        let found = found?;
+        let path = found.place_in(&folder);
+        let same = self.named.entry(path.to_string_lossy().to_lowercase());
+        let number = same.and_modify(|count| *count += 1).or_insert(1);
+        let path = numbered(&path, *number);
+        if path.is_file() {
+            return Ok(Saved::There(path));
+        }
 
-    // It is gone again at the end, and not there at all where nobody could see it move.
-    let looking = ProgressBar::new_spinner().with_message(format!("Looking up {}", link.typed));
-    looking.enable_steady_tick(Duration::from_millis(100));
-    let found = Found::new(origin, &wanted, lines, &STOP);
-    looking.finish_and_clear();
-    let found = found?;
+        let bar = progress(format!("{place}{}", found.name()));
+        let part = PartFile::bound_for(&folder).map_err(failed)?;
+        let saved = found.save(self.origin, part.path(), &folder, &STOP, &|share| {
+            advance(&bar, share);
+        });
+        bar.finish_and_clear();
+        saved.map(Saved::New)
+    }
+}
 
-    let style = ProgressStyle::with_template("{wide_msg} {bar:24} {percent:>3}%");
-    let bar = ProgressBar::new(STEPS)
-        .with_style(style.expect("the template is right"))
-        .with_message(found.name());
-    bar.tick();
-    let part = Part::new().map_err(failed)?;
-    let saved = found.save(origin, &part.0, &folder, &STOP, &|progress| {
-        bar.set_position((f64::from(progress) * STEPS as f64) as u64);
-    });
-    bar.finish_and_clear();
-    saved
+/// The `number`th file that would be at `path`, as [`some_core::place`] names it.
+fn numbered(path: &Path, number: usize) -> PathBuf {
+    if number == 1 {
+        return path.to_owned();
+    }
+    let [name, ending] = [path.file_stem(), path.extension()]
+        .map(|part| part.unwrap_or_default().to_string_lossy().into_owned());
+    path.with_file_name(format!("{name} ({number}).{ending}"))
 }
 
 /// `why` something wasn't saved, for the end of a sentence.
@@ -223,18 +306,116 @@ fn said(why: &Unsaved) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::folder_of_parts;
+    use some_core::{Error, Saving, hls::Tracks, youtube::Stream};
+    use std::sync::atomic::AtomicBool;
+
+    /// Videos that are all called the same, of which some are gone.
+    struct Same;
+
+    impl Origin for Same {
+        fn song(&self, _: &str) -> some_core::Result<Song> {
+            Err(Error::Status(404))
+        }
+
+        fn video_of(&self, _: &str) -> some_core::Result<Option<String>> {
+            Ok(None)
+        }
+
+        fn stream(&self, id: &str) -> some_core::Result<Stream> {
+            if id == "gone" {
+                return Err(Error::Unavailable("it is gone".into()));
+            }
+            Ok(Stream {
+                id: id.into(),
+                title: "Example: a video".into(),
+                channel: None,
+                channel_id: None,
+                live: id == "live",
+                seconds: None,
+                storyboard: None,
+                list: String::new(),
+                tracks: Tracks::default(),
+            })
+        }
+
+        fn save(
+            &self,
+            stream: &Stream,
+            _: Saving,
+            path: &Path,
+            _: &AtomicBool,
+            _: &dyn Fn(f32),
+        ) -> some_core::Result<()> {
+            Ok(fs::write(path, &stream.id)?)
+        }
+
+        fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
+            Err(Error::Status(404))
+        }
+    }
 
     #[test]
-    fn a_link_says_what_it_is_saved_as() {
-        let saving = |link, music| Link::read(link).unwrap().wanted(music).saving();
-        let (song, video) = (
-            "music.youtube.com/watch?v=a-Video_123",
-            "youtu.be/a-Video_123",
+    fn a_link_says_what_it_leads_to() {
+        fn read(link: &str) -> Result<To, &'static str> {
+            Link::read(link).map(|link| link.to)
+        }
+        let list = |id: &str| read(&format!("https://www.youtube.com/playlist?list={id}"));
+        let video = read("youtu.be/a-Video_123");
+        assert!(matches!(video, Ok(To::One(Linked::Video(_)))));
+        for id in ["PLabc", "OLAK5uy_abc", "RDCLAK5uy_abc"] {
+            assert!(matches!(list(id), Ok(To::All(_))), "{id}");
+        }
+        assert!(list("RDabc").unwrap_err().contains("no end"));
+        assert!(read("https://www.youtube.com/@example").is_err());
+    }
+
+    #[test]
+    fn a_quality_is_a_number_of_lines() {
+        assert_eq!(lines("720"), Ok(720));
+        assert_eq!(lines("1080p"), Ok(1080));
+        for typed in ["", "p", "best", "4k", "-720", "7"] {
+            assert!(lines(typed).is_err(), "{typed}");
+        }
+    }
+
+    #[test]
+    fn what_is_there_isnt_saved_again() {
+        let dir = std::env::temp_dir().join(format!("some-cli-there-{}", std::process::id()));
+        let how = How {
+            dir: Some(dir.clone()),
+            quality: None,
+        };
+        let videos = |ids: &[&str]| {
+            ids.iter()
+                .map(|id| Wanted::Video((*id).into()))
+                .collect::<Vec<_>>()
+        };
+        let content = |name: &str| fs::read_to_string(dir.join(name)).ok();
+        let [first, second] = ["Example_ a video.mp4", "Example_ a video (2).mp4"];
+
+        // Asked for twice, it is still one.
+        save_all(&Same, &videos(&["one", "one"]), &how).unwrap();
+        assert_eq!(
+            (content(first).as_deref(), content(second)),
+            (Some("one"), None)
         );
-        assert_eq!(saving(video, false), Saving::Video);
-        assert_eq!(saving(video, true), Saving::Sound);
-        assert_eq!(saving(song, false), Saving::Sound);
-        assert!(Link::read("https://www.youtube.com/playlist?list=abc").is_err());
+        // Another one with the same name isn't it, and what fails doesn't stop the rest.
+        let some = videos(&["one", "gone", "live", "other"]);
+        assert_eq!(save_all(&Same, &some, &how), Err(Trouble::Said));
+        assert_eq!(content(second).as_deref(), Some("other"));
+        fs::write(dir.join(first), "mine").unwrap();
+        save_all(&Same, &videos(&["one", "other"]), &how).unwrap();
+        assert_eq!(content(first).as_deref(), Some("mine"));
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        fs::remove_dir_all(dir).unwrap();
+        let left = fs::read_dir(folder_of_parts())
+            .into_iter()
+            .flatten()
+            .flatten();
+        let mine = format!("{}-", std::process::id());
+        let mut names = left.map(|file| file.file_name().to_string_lossy().into_owned());
+        assert!(!names.any(|name| name.starts_with(&mine)));
     }
 
     #[test]

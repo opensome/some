@@ -9,6 +9,7 @@ use std::{
 
 use crate::{
     Error, Result, Saving, Tags,
+    download::named,
     music::{Song, names},
     place, sized, write_tags,
     youtube::Stream,
@@ -152,6 +153,18 @@ impl Found {
         }
     }
 
+    /// Where it goes in `folder`, unless a file has this name already.
+    pub fn place_in(&self, folder: &Path) -> PathBuf {
+        named(folder, &self.name(), self.ending())
+    }
+
+    fn ending(&self) -> &'static str {
+        match self.saving {
+            Saving::Sound => "m4a",
+            Saving::Video => "mp4",
+        }
+    }
+
     /// Saves it in `folder` and says where it is there. It is put together at `part`, which is on the
     /// caller to delete if this fails.
     pub fn save(
@@ -163,18 +176,14 @@ impl Found {
         progress: &dyn Fn(f32),
     ) -> std::result::Result<PathBuf, Unsaved> {
         origin.save(&self.stream, self.saving, part, stop, progress)?;
-        let ending = match &self.song {
-            Some(song) => {
-                let (tags, cover) = about(origin, song);
-                write_tags(part, &tags, cover.as_deref())?;
-                "m4a"
-            }
-            None => "mp4",
-        };
+        if let Some(song) = &self.song {
+            let (tags, cover) = about(origin, song);
+            write_tags(part, &tags, cover.as_deref())?;
+        }
         if stop.load(Ordering::Relaxed) {
             return Err(Unsaved::Stopped);
         }
-        let placed = place(part, folder, &self.name(), ending);
+        let placed = place(part, folder, &self.name(), self.ending());
         placed.map_err(|error| Unsaved::Other(error.to_string()))
     }
 }
