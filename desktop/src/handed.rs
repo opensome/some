@@ -12,7 +12,7 @@ use std::{
         ffi::{OsStrExt, OsStringExt},
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
     },
-    path::{self, PathBuf},
+    path::{self, Path, PathBuf},
     thread,
     time::Duration,
 };
@@ -34,8 +34,9 @@ use windows::{
 };
 
 use crate::{
-    app::SomeApp,
+    app::{Player, SomeApp},
     feeds::away,
+    files::{Form, form},
     language::texts,
     local,
     media::{Items, Media},
@@ -56,6 +57,28 @@ const PLAY: &str = "--play";
 /// What the app was started with.
 pub fn given() -> Vec<OsString> {
     std::env::args_os().skip(1).filter_map(whole).collect()
+}
+
+/// What the window opens for if the app is started with what is `given`: what that is to be played in, as
+/// far as links and the endings of files tell.
+pub fn starts(given: &[OsString]) -> Option<Player> {
+    if !given.iter().any(|it| it == PLAY) {
+        return None;
+    }
+    let player = |music| if music { Player::Music } else { Player::Video };
+    if let Some(linked) = given.iter().find_map(|it| link(it, Linked::read)) {
+        return Some(player(matches!(linked, Linked::Song(_))));
+    }
+    if let Some(listed) = given.iter().find_map(|it| link(it, Listed::read)) {
+        return Some(player(listed.music));
+    }
+    // The first one says it for all, as when they are opened.
+    let playable = given.iter().filter_map(|it| {
+        let form = form(Path::new(it)).filter(|form| *form != Form::Picture)?;
+        Some((it.to_string_lossy(), form))
+    });
+    let (_, form) = playable.min_by(|(a, _), (b, _)| system::compare(a, b))?;
+    Some(player(form == Form::Song))
 }
 
 /// `given` as it is understood from anywhere. A file can be named from a folder that only this process
@@ -314,13 +337,8 @@ impl SomeApp {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::*;
-    use crate::{
-        app::{Page, Player},
-        sample, theme,
-    };
+    use crate::{app::Page, sample, theme};
     use core::prelude::v1::test;
 
     #[test]
@@ -335,6 +353,27 @@ mod tests {
         let here = std::env::current_dir().unwrap();
         let file = whole("song.mp3".into()).unwrap();
         assert_eq!(file, here.join("song.mp3").into_os_string());
+    }
+
+    #[test]
+    fn the_window_opens_for_what_is_played() {
+        let starts = |given: &[&str]| {
+            let given: Vec<_> = given.iter().map(OsString::from).collect();
+            starts(&given)
+        };
+        let (music, video) = (Some(Player::Music), Some(Player::Video));
+        assert_eq!(starts(&[PLAY, "https://youtu.be/a-Video_123"]), video);
+        for link in ["watch?v=a-Video_123", "playlist?list=PLa"] {
+            let of = |host: &str| starts(&[PLAY, &format!("https://{host}/{link}")]);
+            assert_eq!(of("music.youtube.com"), music);
+            assert_eq!(of("www.youtube.com"), video);
+        }
+        assert_eq!(starts(&[PLAY, r"C:\b.mp4", r"C:\a.mp3"]), music);
+        assert_eq!(starts(&[PLAY, r"C:\b.mp3", r"C:\a.mp4"]), video);
+        // It is opened as always.
+        assert_eq!(starts(&[r"C:\a.mp3"]), None);
+        assert_eq!(starts(&[PLAY]), None);
+        assert_eq!(starts(&[]), None);
     }
 
     #[test]
