@@ -445,6 +445,9 @@ impl SomeApp {
             deck.tries = 0;
         }
         let started = status.state == State::Ready && before.state != State::Ready;
+        if started {
+            self.starting = false;
+        }
         let broken = status.broken.is_some_and(|at| status.position >= at - 1.);
         if status.state == State::Failed || broken {
             self.mend_song(cx);
@@ -511,6 +514,7 @@ impl SomeApp {
         let Some(wait) = rest_before(deck.tries + 1).filter(|_| playing) else {
             deck.phase = Phase::Failed;
             self.playing = false;
+            self.stop_starting(cx);
             return self.say(otherwise, cx);
         };
         deck.phase = Phase::Loading;
@@ -536,6 +540,7 @@ impl SomeApp {
             None => {
                 self.deck.phase = Phase::Failed;
                 self.playing = false;
+                self.stop_starting(cx);
             }
         }
     }

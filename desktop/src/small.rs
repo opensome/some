@@ -50,6 +50,54 @@ fn shape(player: Player) -> Option<(Shape, f32)> {
 }
 
 impl SomeApp {
+    /// Has the window, which was just made and isn't shown yet, open as it is for `player`: small for
+    /// music, and over the whole screen for a video. What plays in it is on its way.
+    #[cfg_attr(feature = "capture", allow(dead_code))]
+    pub fn start_for(&mut self, player: Player, window: &mut Window, cx: &mut Context<Self>) {
+        self.staged = true;
+        self.starting = true;
+        let small = player == Player::Music;
+        if small {
+            self.small = Some(player);
+        } else {
+            self.full = true;
+        }
+        let Some(handle) = system::handle(window) else {
+            return;
+        };
+        // GPUI shows a window as large as it was made before anything else can be done with it.
+        frame::veil(handle, true);
+        if let Some((shape, _)) = shape(player).filter(|_| small) {
+            frame::foresee(handle, shape);
+        }
+        window.activate_window();
+        let window = self.window;
+        cx.spawn(async move |app, cx| {
+            // By now it is as large as it was made, which it comes back to.
+            if small {
+                let width = window.update(cx, |_, window, _| design_width(window));
+                _ = app.update(cx, |app, cx| {
+                    app.width = width.unwrap_or(app.width);
+                    app.small = None;
+                    app.turn_small(Some(player), cx);
+                });
+            }
+            // After the tasks that give it its size, which were all there before this one.
+            cx.spawn(async |_| {}).await;
+            frame::veil(handle, false);
+        })
+        .detach();
+    }
+
+    /// Gives the window its size back if it was opened for something that doesn't play: what is said of
+    /// that has no room in the small one.
+    pub fn stop_starting(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.starting) {
+            self.full = false;
+            self.grow(cx);
+        }
+    }
+
     /// Shrinks the window to the small one for what plays.
     pub fn shrink(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(player) = self.player.filter(|player| shape(*player).is_some()) else {
@@ -69,6 +117,8 @@ impl SomeApp {
     /// Gives the window its size from before it was small.
     pub fn grow(&mut self, cx: &mut Context<Self>) {
         if self.small.is_some() {
+            // What is still waited for doesn't shrink it again.
+            self.staged = false;
             self.turn_small(None, cx);
         }
     }
@@ -138,7 +188,7 @@ impl SomeApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{sample, theme};
+    use crate::{language::texts, sample, theme};
     use core::prelude::v1::test;
     use gpui_kit::*;
     use some_core::nearby::State;
@@ -214,6 +264,61 @@ mod tests {
         cx.simulate_resize(size(px(1280.), px(840.)));
         assert!(cx.debug_bounds("small-window").is_none());
         assert!(cx.debug_bounds("mini-player").is_some());
+        assert!(app.read_with(cx, |app, _| app.small.is_none()));
+    }
+
+    /// The app as it opens for `player`, with nothing playing yet.
+    fn start(player: Player, cx: &mut TestAppContext) -> (Entity<SomeApp>, &mut VisualTestContext) {
+        let (app, cx) = open(cx);
+        app.update_in(cx, |app, window, cx| {
+            app.player = None;
+            app.start_for(player, window, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        (app, cx)
+    }
+
+    #[gpui_kit::test]
+    fn it_can_be_there_before_the_music(cx: &mut TestAppContext) {
+        let (app, cx) = start(Player::Music, cx);
+        assert!(cx.debug_bounds("small-window").is_some());
+        reach(&app, cx);
+        assert!(cx.debug_bounds("grow").is_some());
+        assert!(cx.debug_bounds("next").is_none(), "there is no song yet");
+        app.update(cx, |app, cx| {
+            app.play_songs(&sample::songs(2), 0, None, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.small == Some(Player::Music)));
+        assert!(cx.debug_bounds("next").is_some());
+    }
+
+    #[gpui_kit::test]
+    fn what_does_not_play_is_said_in_the_whole_window(cx: &mut TestAppContext) {
+        for player in [Player::Music, Player::Video] {
+            let (app, cx) = start(player, cx);
+            app.read_with(cx, |app, _| {
+                assert_eq!(app.small.is_some(), player == Player::Music);
+                assert_eq!(app.full, player == Player::Video);
+            });
+            app.update(cx, |app, cx| app.miss(texts::load_failed(), cx));
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                assert!(app.small.is_none() && !app.full);
+                assert_eq!(app.message.as_deref(), Some(texts::load_failed()));
+            });
+        }
+    }
+
+    #[gpui_kit::test]
+    fn who_grows_it_early_keeps_the_whole_window(cx: &mut TestAppContext) {
+        let (app, cx) = start(Player::Music, cx);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        app.update(cx, |app, cx| app.play_songs(&sample::songs(2), 0, None, cx));
+        cx.run_until_parked();
         assert!(app.read_with(cx, |app, _| app.small.is_none()));
     }
 

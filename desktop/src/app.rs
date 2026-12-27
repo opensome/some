@@ -375,6 +375,8 @@ pub struct SomeApp {
     /// Whether what is gathered takes the whole screen or the small window once it plays, whichever
     /// suits it
     pub staged: bool,
+    /// Whether the window was opened for something that hasn't played yet
+    pub starting: bool,
     /// Asks for the rest of the playlist whose videos play
     pub joining: Option<Task<()>>,
     /// The songs that play, one after the other.
@@ -415,7 +417,7 @@ pub struct SomeApp {
     /// The files that are being dragged over the window
     pub dragged: Option<Rc<ExternalPaths>>,
     /// The window's width when it was last drawn.
-    width: f32,
+    pub width: f32,
     pub panel: Option<Panel>,
     pub selection: Option<Selection>,
     pub dialog: Option<Dialog>,
@@ -579,6 +581,7 @@ impl SomeApp {
             queue_place: QueuePlace::Docked,
             gathering: None,
             staged: false,
+            starting: false,
             joining: None,
             deck: Deck::default(),
             film: Film::new(Video::default()),
@@ -780,6 +783,8 @@ impl SomeApp {
             self.close_search(window, cx);
         } else if self.full {
             self.full = false;
+            // What is still waited for leaves the window as the user has it now.
+            self.staged = false;
         } else if self.player_open && self.queue_open && !self.is_wide() {
             self.toggle_queue();
         } else if self.player_open {
@@ -869,6 +874,8 @@ impl SomeApp {
         self.full = false;
         self.panel = None;
         if player != Player::Music {
+            // A video says itself that it doesn't play.
+            self.starting = false;
             // It is of the music that has made way.
             self.queue_was_open = false;
             self.show_queue(false);
