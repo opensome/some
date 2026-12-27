@@ -150,7 +150,7 @@ impl From<Playlist> for youtube::Playlist {
             avatar: playlist.avatar,
             videos: count(playlist.videos),
             mix: playlist.mix,
-            ..Self::default()
+            kind: playlist.kind.into(),
         }
     }
 }
