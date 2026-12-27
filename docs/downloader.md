@@ -23,6 +23,13 @@ desktop/src/screens/downloader.rs   The page
 desktop/src/host.rs                 Takes what the extension hands over
 desktop/src/browser.rs              Tells the browsers where the app is
 
+mobile/bridge/src/downloader.rs              The core for Kotlin
+mobile/app/src/main/java/dev/odest/some/
+  download/LinkDownloads.kt                 What the app does with it
+  download/LinkDownloadService.kt           Keeps the app going meanwhile
+  ui/tools/DownloaderScreen.kt              The page
+  ui/tools/DownloadChoiceSheet.kt           Asks what is wanted of a video
+
 desktop/extension/src/              Finds videos and takes downloads over
 desktop/extension/popup/            What its button opens
 desktop/extension/tests/            Run them with `npm test` there
@@ -82,6 +89,16 @@ desktop/extension/tests/            Run them with `npm test` there
 - **The extension isn't in a store.** It is installed beside the app and loaded from there with the browser's developer
   mode. The page's button says how.
 
+### On Android
+
+- **Links are typed or pasted.** The extension is for the desktop only.
+- **A file is downloaded in the app's own folder and then copied** to Music, Movies, or Download, as MediaStore takes
+  nothing that was written elsewhere. For that moment it needs its room twice.
+- **A foreground service keeps the app going** while something is on its way. Since Android 15 it may stay for six
+  hours a day while the app is away. Then the downloads are paused, and nothing of them is lost.
+- **Without a connection the phone may sleep.** It is only kept awake while something is coming.
+- **Links to YouTube show in their own notifications**, as from anywhere else in the app, and not on the page.
+
 ## Done
 
 - The core, in tests against a server that breaks off, refuses, lies about sizes, and changes files, and with public
@@ -91,7 +108,10 @@ desktop/extension/tests/            Run them with `npm test` there
   going on; a video in parts that went on after the app was closed; several links at once; a link to YouTube.
 - The extension with the app, in Edge without a window: a download that needs a cookie, with the app open and closed,
   a video of a page, and giving a download back.
+- The Android app, on an emulator with Android 15: files of 300 MB that came out the same, with the screen off, after
+  the app was killed, and after the network was lost; pausing on the page and in the notification; a video in parts and
+  its sound alone; a link to YouTube; narrow, wide, and sideways screens; the release build.
 
 ## Next
 
-- To be tried in a browser with a window, Brave above all, and on real sites.
+- To be tried in a browser with a window, Brave above all, on real sites, and on a phone.

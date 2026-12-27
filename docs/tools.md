@@ -11,7 +11,7 @@ built, what was decided on the way, and how far the work is.
 | A card, and a row of the list | `ui/tools/ToolCard.kt` | `src/screens/tools.rs` |
 | Music recognition | `ui/tools/RecognitionSheet.kt`, `recognition/` | `src/screens/dialogs.rs`, `src/recognition.rs` |
 | File transfer | `ui/tools/`, `transfer/` | `src/screens/transfer.rs`, `src/transfers.rs` |
-| Downloader | | `src/screens/downloader.rs`, `src/downloader.rs` |
+| Downloader | `ui/tools/DownloaderScreen.kt`, `ui/tools/DownloadChoiceSheet.kt`, `download/LinkDownloads.kt` | `src/screens/downloader.rs`, `src/downloader.rs` |
 | Media tools | `ui/tools/MediaToolScreen.kt`, `ui/tools/SongDetailsScreen.kt`, `media/` | `src/screens/bench.rs`, `src/screens/details.rs` |
 
 The media tools cut songs and videos, take the sound out of a video or remove it, and correct what a song says
@@ -32,9 +32,8 @@ LocalSend's core in `core/localsend/`.
 - **Music recognition, file transfer, and the downloader have large cards, the other tools small ones under
   them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
   have the icon on a Material shape of its own, the name, and what the tool does.
-- **The page's width decides, on both apps.** The large cards are side by side from 220 dp each on, so also on
-  a phone that is held sideways. The desktop's three are so from 200 on, and one below the other in less. The
-  small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
+- **The page's width decides, on both apps.** The three large cards are side by side from 200 dp each on, so also
+  on a phone that is held sideways, and one below the other in less, never two and one. The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
   in a row, and their edges are those of the large ones.
 - **A tool opens over the page, not in the card.** Going back from it returns to the cards, however it was
   opened.
@@ -43,8 +42,8 @@ LocalSend's core in `core/localsend/`.
 
 ### On Android
 
-- The large cards are one below the other on a phone, and only so high that on the smallest one the list
-  shows under them.
+- The large cards are one below the other on a phone, and only so high that the list begins under them. On a
+  small phone it takes a scroll.
 - The app shortcut, the Search widget's button, and the Quick Settings tile open the Tools tab listening.
   Going back closes the panel, then goes to Home as from any tab, then leaves the app.
 - "Search for it" closes the panel before it goes to the Search tab, which searches right away without
@@ -128,7 +127,7 @@ LocalSend's flow, in the apps' own look.
 
 - The media tools on both. [What was tried](media-tools.md#done) is with their decisions.
 
-- The downloader on the desktop. [What was tried](downloader.md#done) is with its decisions.
+- The downloader on both. [What was tried](downloader.md#done) is with its decisions.
 
 - The core's file exchange, over a copy of LocalSend's core, and its bridge to Kotlin. Tried between the
   emulator and a computer both ways, with files of 30 and 25 MB that came out the same.
