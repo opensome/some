@@ -231,7 +231,7 @@
     <string name="downloader_summary">Büyük dosyaları ve videoları bağlantısıyla indir.</string>
     <string name="downloader_link">Bağlantı</string>
     <string name="downloader_no_link">Bu bir bağlantı değil</string>
-    <string name="downloader_going">İndirilenler</string>
+    <string name="downloader_going">İndiriliyor</string>
     <string name="downloader_finished">Tamamlananlar</string>
     <string name="downloader_empty">Henüz indirme yok</string>
     <string name="downloader_looking">Bağlantıya bakılıyor…</string>
