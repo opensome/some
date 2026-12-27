@@ -22,6 +22,9 @@ enum class AppEntry {
 
     /** The page of the files that go to other devices and come from them, over the Tools tab. */
     TRANSFERS,
+
+    /** The page of what is downloaded from links, over the Tools tab. */
+    DOWNLOADER,
 }
 
 private const val ACTION_OPEN = "dev.odest.some.action.OPEN"

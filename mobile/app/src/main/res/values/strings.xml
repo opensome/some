@@ -60,6 +60,7 @@
     <string name="download_notification_done">Downloaded</string>
     <string name="download_notification_failed">Couldn\'t download</string>
     <string name="download_saving">Saving</string>
+    <string name="downloader_empty_message">Paste the link of a file or a video.</string>
 
     <string name="share_play">Play in Some</string>
     <string name="share_download_video">Download as video with Some</string>

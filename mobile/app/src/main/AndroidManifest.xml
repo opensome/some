@@ -268,6 +268,12 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- Keeps the downloads of links going while the app is away. -->
+        <service
+            android:name=".download.LinkDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Runs downloads, which WorkManager moves into the foreground while they last. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
