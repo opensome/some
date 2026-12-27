@@ -27,6 +27,7 @@ use url::Url;
 
 use crate::Saving;
 use entry::Entry;
+pub use names::links;
 pub use stream::{Choice, Quality, Video};
 pub use web::{Asked, Cookies};
 use work::{End, Job, Work};

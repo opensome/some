@@ -191,6 +191,21 @@ fn named(header: &[u8]) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// The links in what was `typed` or copied: one, or several of them with spaces or lines between.
+pub fn links(typed: &str) -> Vec<String> {
+    let link = |word: &str| match word.split_once("://") {
+        Some((scheme, _)) => ["http", "https"]
+            .iter()
+            .any(|it| scheme.eq_ignore_ascii_case(it))
+            .then(|| word.to_owned()),
+        // As browsers show them.
+        None => (!word.contains('\\') && word.split('/').next()?.contains('.'))
+            .then(|| format!("https://{word}")),
+    };
+    let links: Option<Vec<_>> = typed.split_whitespace().map(link).collect();
+    links.unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,5 +255,21 @@ mod tests {
             name(None, None, "", &url("https://example.com/v1.2 final")),
             "v1.2 final"
         );
+    }
+
+    #[test]
+    fn links_are_found_in_what_is_pasted() {
+        assert_eq!(
+            links(" https://example.com/a.zip\n"),
+            ["https://example.com/a.zip"]
+        );
+        assert_eq!(links("example.com/a.zip"), ["https://example.com/a.zip"]);
+        let several = links("https://example.com/a HTTP://example.com/b\r\nexample.com/c");
+        assert_eq!(several.len(), 3);
+        for typed in ["", "  ", "two words", "ftp://example.com/a", "C:\\file.zip"] {
+            assert!(links(typed).is_empty(), "{typed}");
+        }
+        // It would only download a part of what was meant.
+        assert!(links("see https://example.com/a").is_empty());
     }
 }
