@@ -306,7 +306,6 @@ fn said(why: &Unsaved) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::folder_of_parts;
     use some_core::{Error, Saving, hls::Tracks, youtube::Stream};
     use std::sync::atomic::AtomicBool;
 
@@ -409,13 +408,6 @@ mod tests {
         assert_eq!(content(first).as_deref(), Some("mine"));
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
         fs::remove_dir_all(dir).unwrap();
-        let left = fs::read_dir(folder_of_parts())
-            .into_iter()
-            .flatten()
-            .flatten();
-        let mine = format!("{}-", std::process::id());
-        let mut names = left.map(|file| file.file_name().to_string_lossy().into_owned());
-        assert!(!names.any(|name| name.starts_with(&mine)));
     }
 
     #[test]

@@ -303,6 +303,9 @@ the end of its section.
 - **`cut`, `extract-sound`, and `remove-sound` are the tools of the app**, with the same rules and names for the
   new files. `extract-audio` and `remove-audio` are understood, too, as other programs call it so. Where a
   video starts earlier than was asked, that is said, as the app shows it on its timeline.
+- **`tags` shows what songs say and corrects it**, as the app's page for that, but in several files at once: an
+  album is set for all of its songs with one line. What goes is named with `--remove`, since the old PowerShell
+  leaves an empty text such as `--title ""` out, and the next word would become the title.
 - **Several files are worked on one after the other**, and one that fails doesn't keep the rest from being done.
 - **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
   With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it

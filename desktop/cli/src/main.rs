@@ -7,7 +7,6 @@ mod arrivals;
 mod computer;
 mod download;
 #[path = "../../src/files.rs"]
-#[allow(dead_code, reason = "the app needs more of it")]
 mod files;
 mod media;
 mod nearby;
@@ -15,6 +14,7 @@ mod online;
 mod receive;
 mod search;
 mod send;
+mod tags;
 mod terminal;
 
 use std::{
@@ -80,6 +80,15 @@ A video starts at the last picture before the time that can be shown on its own.
 
 const VIDEOS: &str = "\
 The new file is beside the video. Nothing is coded anew, so nothing of the quality is lost.";
+
+const SONGS: &str = "\
+Examples:
+  some tags song.mp3
+  some tags song.mp3 --title \"Example song\" --year 2020 --cover cover.jpg
+  some tags *.m4a --album \"Example album\" --remove album-artist
+
+Without anything to set or remove it shows what the songs say.
+The files themselves are changed, and everything else in them stays as it is.";
 
 /// Download, share, and edit music and videos from the terminal
 #[derive(Parser)]
@@ -166,6 +175,9 @@ enum Command {
         #[arg(value_name = "FILE", required = true)]
         files: Vec<PathBuf>,
     },
+    /// Show or correct what songs say about themselves
+    #[command(arg_required_else_help = true, after_help = SONGS)]
+    Tags(tags::Tags),
 }
 
 fn track(typed: &str) -> Result<usize, &'static str> {
@@ -214,6 +226,7 @@ fn main() -> ExitCode {
         Command::Cut(cut) => media::cut(&cut),
         Command::ExtractSound { files, track } => media::sound(&files, Sound::Alone(track)),
         Command::RemoveSound { files } => media::sound(&files, Sound::Gone),
+        Command::Tags(tags) => tags::run(&tags),
         Command::Devices { json } => nearby::list(json),
     };
     let (what, code) = match done {
@@ -270,6 +283,9 @@ mod tests {
             error("some send file.txt --text a"),
             Some(ErrorKind::ArgumentConflict)
         );
+        // What PowerShell leaves an empty text out of.
+        let empty = Arguments::try_parse_from(["some", "tags", "song.mp3", "--title", ""]);
+        assert_eq!(empty.err().unwrap().kind(), ErrorKind::ValueValidation);
         assert_eq!(error("some uplaod"), Some(ErrorKind::InvalidSubcommand));
         let help = ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand;
         for line in ["some", "some download", "some search", "some send"] {
