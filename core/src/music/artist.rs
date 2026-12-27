@@ -61,7 +61,12 @@ impl Music {
             Some(after) => json!({"continuation": after}),
             None => json!({"browseId": whole.id, "params": whole.params}),
         };
-        everything(&self.ask("browse", fields)?, &whole.artist)
+        let page = everything(&self.ask("browse", fields)?, &whole.artist)?;
+        // There is more of it than its shelf holds, so YouTube Music left it out this time.
+        if after.is_none() && page.items.is_empty() {
+            return Err(Error::unreadable("a shelf without anything"));
+        }
+        Ok(page)
     }
 }
 
@@ -166,10 +171,13 @@ fn everything(answer: &Value, artist: &Link) -> Result<Page<Item>> {
     let read = |entry: &Value| {
         let row = entry.at("musicResponsiveListItemRenderer");
         if row.is_null() {
-            rows::tile(entry.at("musicTwoRowItemRenderer"))
-        } else {
-            rows::found(row, false)
+            return rows::tile(entry.at("musicTwoRowItemRenderer"));
         }
+        let mut item = rows::found(row, false)?;
+        if let Item::Video(clip) = &mut item {
+            clip.video.seconds = clip.video.seconds.or_else(|| rows::length(row));
+        }
+        Some(item)
     };
     let mut items: Vec<Item> = list
         .iter()
@@ -286,6 +294,9 @@ mod tests {
             "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
                 "text": {"runs": [{"text": "Cubes"}]},
             }}],
+            "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {
+                "text": {"runs": [{"text": "3:45"}]},
+            }}],
         }});
         let more = json!({"continuationItemRenderer": {
             "continuationEndpoint": {"continuationCommand": {"token": "the rest"}},
@@ -298,7 +309,10 @@ mod tests {
             ]}),
         ] {
             let page = everything(&answer, &by).unwrap();
-            assert!(matches!(&page.items[..], [Item::Video(_)]), "{page:?}");
+            let [Item::Video(clip)] = &page.items[..] else {
+                panic!("not a video: {page:?}")
+            };
+            assert_eq!(clip.video.seconds, Some(225));
             assert_eq!(page.next.as_deref(), Some("the rest"));
         }
     }
@@ -380,6 +394,15 @@ mod tests {
         assert!(page.shelves.len() > 3);
         for watch in [page.shuffle.unwrap(), page.mix.unwrap()] {
             assert!(music.queue(&watch, None).unwrap().items.len() > 10);
+        }
+        let whole: Vec<&Whole> = page
+            .shelves
+            .iter()
+            .filter_map(|it| it.whole.as_ref())
+            .collect();
+        assert_eq!(whole.len(), 3);
+        for whole in whole {
+            assert!(music.whole(whole, None).unwrap().items.len() > 3);
         }
         assert!(music.artist("UCaaaaaaaaaaaaaaaaaaaaaa").is_err());
     }
