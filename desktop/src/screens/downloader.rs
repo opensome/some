@@ -208,7 +208,7 @@ fn going_row(ui: &Ui, download: &Download, corners: Corners<Pixels>) -> Div {
     )
     .details(status(ui, download))
     .failed(matches!(download.stage, Stage::Failed(_)))
-    .below(bar.map(|bar| div().w_full().pt(rem(8.)).pb(rem(4.)).child(bar)))
+    .below(bar.map(|bar| row().w_full().h(rem(24.)).child(bar)))
     .corners(corners)
     .trailing(
         // The bars end below each other.

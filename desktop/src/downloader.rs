@@ -169,6 +169,7 @@ impl SomeApp {
             going,
             wanted,
             choosing,
+            leaving,
             ..
         } = &mut self.downloader;
         let stage = |id: &str| {
@@ -195,6 +196,12 @@ impl SomeApp {
             // It is being looked at once more, or was taken back.
             *choosing = None;
             self.dialog = self.dialog.filter(|it| *it != Dialog::DownloadVideo);
+        }
+        // One that is there by now has nothing left to lose.
+        let is_done = |id: &String| matches!(stage(id), None | Some(Stage::Done(_)));
+        if leaving.as_ref().is_some_and(is_done) {
+            *leaving = None;
+            self.dialog = self.dialog.filter(|it| *it != Dialog::DropDownload);
         }
         let next = self.downloader.wanted.iter().find(|id| {
             let download = self.downloader.get(id);
@@ -565,6 +572,12 @@ mod tests {
         });
         app.read_with(cx, |app, _| {
             assert_eq!(app.dialog, Some(Dialog::DropDownload));
+        });
+        update(&app, cx, |app, window, cx| {
+            let mut state = sample::downloads();
+            state.downloads[1].stage = Stage::Done("C:/Example/example.iso".into());
+            app.downloads_are(state, window, cx);
+            assert_eq!(app.dialog, None, "all of it is there");
         });
     }
 }
