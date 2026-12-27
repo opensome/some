@@ -68,7 +68,11 @@ fn main() {
     logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
     // Before anything of the user's is opened, which another Some may have.
     #[cfg(not(feature = "capture"))]
-    let Some(given) = handed::claim(&handed::pipe(), handed::given()) else {
+    let given = handed::given();
+    #[cfg(not(feature = "capture"))]
+    let starts = handed::starts(&given);
+    #[cfg(not(feature = "capture"))]
+    let Some(given) = handed::claim(&handed::pipe(), given) else {
         return;
     };
     #[cfg(not(feature = "capture"))]
@@ -102,12 +106,22 @@ fn main() {
             let mut options =
                 title_bar_window_options("Some", px(dimens::TITLE_BAR), window_size, cx);
             options.window_min_size = Some(size(px(400.), px(480.)));
+            #[cfg(not(feature = "capture"))]
+            {
+                // It shows once it is as large as it is to be.
+                options.show = starts.is_none();
+            }
 
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
                 theme::init(settings.theme, cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(not(feature = "capture"))]
-                app.update(cx, |app, cx| app.follow_handed(given, cx));
+                app.update(cx, |app, cx| {
+                    if let Some(player) = starts {
+                        app.start_for(player, window, cx);
+                    }
+                    app.follow_handed(given, cx);
+                });
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);
                 app

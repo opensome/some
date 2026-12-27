@@ -48,6 +48,15 @@ fn close_button(ui: &Ui) -> Div {
     button(close, "close-small", label)
 }
 
+/// What is over the window while a song is on its way: only the way back.
+fn waiting_buttons(ui: &Ui) -> Div {
+    row()
+        .p(rem(8.))
+        .justify_between()
+        .child(grow_button(ui))
+        .child(close_button(ui))
+}
+
 /// What a song has over its cover: the way back, its controls, and its name.
 fn song_buttons(app: &SomeApp, ui: &Ui, playing: Playing) -> Div {
     let skip = |next: bool| {
@@ -248,23 +257,27 @@ pub fn small_window(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut Contex
     // It is as dark over a light picture, whatever the theme.
     let content = theme::build_over_video("small-window", window, cx, |_, _| {
         let video = app.has_film();
+        // What the app was started for isn't known yet.
+        let waits = app.player.is_none();
         let playing = Playing::of(app);
         let picture = if video {
             film(app, ui)
         } else {
             // The buttons take its place.
-            song(&playing, ui, 1. - shown)
+            song(&playing, ui, if waits { 0. } else { 1. - shown })
         };
         let buttons = (shown > 0.).then(|| {
-            let buttons = if video {
+            let buttons = if waits {
+                waiting_buttons(ui)
+            } else if video {
                 video_buttons(app, ui, playing)
             } else {
                 song_buttons(app, ui, playing)
             };
             div().absolute().inset_0().opacity(shown).child(buttons)
         });
-        let loading = (video && is_loading(app)).then(|| {
-            middle().child(LoadingIndicator::new("video-loading", texts::loading()).contained(true))
+        let loading = (waits || video && is_loading(app)).then(|| {
+            middle().child(LoadingIndicator::new("small-loading", texts::loading()).contained(true))
         });
         div()
             .size_full()

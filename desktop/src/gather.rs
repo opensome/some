@@ -190,6 +190,7 @@ impl SomeApp {
     pub fn miss(&mut self, why: &'static str, cx: &mut Context<Self>) {
         self.staged = false;
         self.say(why, cx);
+        self.stop_starting(cx);
     }
 
     /// Puts `items`, which are songs or lists of them, after the current song or at the end.

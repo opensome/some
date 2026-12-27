@@ -7,6 +7,7 @@ use std::{cell::Cell, mem::size_of};
 use serde::{Deserialize, Serialize};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+    Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute},
     Graphics::Gdi::{
         ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
         MonitorFromWindow,
@@ -58,6 +59,8 @@ struct Held {
 thread_local! {
     /// How the app's window is held, while it is. There is only one, and it lives on this thread.
     static HELD: Cell<Option<Held>> = const { Cell::new(None) };
+    /// What it is to be held in, from before it is shown until it is.
+    static COMING: Cell<Option<Shape>> = const { Cell::new(None) };
 }
 
 /// The edges Windows has around what a window shows, most of which nobody sees. There is none at its
@@ -167,6 +170,22 @@ fn warn(what: &str, done: windows::core::Result<()>) {
     }
 }
 
+/// Hears what Windows asks `window` before GPUI does.
+fn listen(window: HWND) {
+    // SAFETY: the window is open, and `answer` stays for as long as the app runs.
+    if !unsafe { SetWindowSubclass(window, Some(answer), 0, 0) }.as_bool() {
+        log::warn!("the small window has no limits");
+    }
+}
+
+/// Lets `window`, which isn't shown yet, be as small as `shape` once it is. A moment after Windows has
+/// shown a window, it gives one that is smaller than it could be at first that size again.
+#[cfg_attr(feature = "capture", allow(dead_code))]
+pub fn foresee(window: HWND, shape: Shape) {
+    COMING.set(Some(shape));
+    listen(window);
+}
+
 /// Holds `window` in `shape` at `spot`, over all others. Windows asks the window while this runs, so
 /// GPUI must not be in the middle of something.
 pub fn hold(window: HWND, shape: Shape, spot: Spot) {
@@ -182,6 +201,7 @@ pub fn hold(window: HWND, shape: Shape, spot: Spot) {
         before
     });
     HELD.set(Some(Held { shape, before }));
+    COMING.set(None);
     let_maximize(window, false);
     let room = || {
         let mut screen = MONITORINFO {
@@ -200,11 +220,9 @@ pub fn hold(window: HWND, shape: Shape, spot: Spot) {
     };
     let room = room();
     let place = || shape.place(spot, room, Edges::of(window), scale(window));
-    // SAFETY: the window is open, and `answer` stays for as long as the app runs.
+    listen(window);
+    // SAFETY: the window is open.
     unsafe {
-        if !SetWindowSubclass(window, Some(answer), 0, 0).as_bool() {
-            log::warn!("the small window has no limits");
-        }
         if IsZoomed(window).as_bool() {
             let small = WINDOWPLACEMENT {
                 showCmd: SW_SHOWNORMAL.0 as u32,
@@ -257,6 +275,21 @@ pub fn release(window: HWND) {
     }
 }
 
+/// Keeps `window` from the user's eyes although it is open, or shows it again.
+#[cfg_attr(feature = "capture", allow(dead_code))]
+pub fn veil(window: HWND, veiled: bool) {
+    let veiled = i32::from(veiled);
+    // SAFETY: it reads a BOOL, which is as long as this.
+    warn("veil the window or show it", unsafe {
+        DwmSetWindowAttribute(
+            window,
+            DWMWA_CLOAK,
+            (&raw const veiled).cast(),
+            size_of::<i32>() as u32,
+        )
+    });
+}
+
 /// Where `window` is, while it is held and not minimized.
 pub fn spot(window: HWND) -> Option<Spot> {
     HELD.get()?;
@@ -307,7 +340,13 @@ unsafe extern "system" fn answer(
                 return LRESULT(1);
             }
         }
-        DefSubclassProc(window, message, wparam, lparam)
+        let answered = DefSubclassProc(window, message, wparam, lparam);
+        if let Some(shape) = COMING.get().filter(|_| message == WM_GETMINMAXINFO) {
+            let limits = &mut *(lparam.0 as *mut MINMAXINFO);
+            let (x, y) = shape.outside(shape.least * scale(window), Edges::of(window));
+            limits.ptMinTrackSize = POINT { x, y };
+        }
+        answered
     }
 }
 
