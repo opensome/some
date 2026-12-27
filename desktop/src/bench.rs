@@ -274,19 +274,6 @@ fn tenths(second: f64) -> f64 {
     (second * 10.).round() / 10.
 }
 
-/// The seconds that somebody typed, such as "1:02.4", "62.4", or "62,4".
-pub fn read_time(text: &str) -> Option<f64> {
-    let parts = text.trim().split(':').rev();
-    let mut whole = 0.;
-    for (index, part) in parts.enumerate() {
-        let part = part.replace(',', ".");
-        let is_time = index < 3 && part.chars().all(|it| it.is_ascii_digit() || it == '.');
-        let part: f64 = part.parse().ok().filter(|_| is_time)?;
-        whole += part * 60_f64.powi(index as i32);
-    }
-    Some(whole)
-}
-
 /// What the timeline is drawn with, as far as it is there.
 pub enum Look {
     Frames(Vec<Arc<RenderImage>>),
@@ -1094,7 +1081,7 @@ impl SomeApp {
         if *typed == words::exact(now) {
             return;
         }
-        if let Some(second) = read_time(&typed) {
+        if let Some(second) = media::read_time(&typed) {
             self.rest_preview();
             self.change_span(grip, |span| match grip {
                 Grip::Start => span.start_with(second),
@@ -1358,17 +1345,6 @@ pub mod tests {
         cx.simulate_mouse_move(to, left, Modifiers::default());
         cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
         cx.run_until_parked();
-    }
-
-    #[test]
-    fn times_are_read_as_people_type_them() {
-        assert_eq!(read_time("62.4"), Some(62.4));
-        assert_eq!(read_time(" 62,4 "), Some(62.4));
-        assert_eq!(read_time("1:02.4"), Some(62.4));
-        assert_eq!(read_time("1:00:05"), Some(3605.));
-        for wrong in ["", ":", "1:", "-3", "1e3", "a", "1:2:3:4", "NaN", "1.2.3"] {
-            assert_eq!(read_time(wrong), None, "{wrong}");
-        }
     }
 
     #[test]

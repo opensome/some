@@ -300,6 +300,10 @@ the end of its section.
   the standard output. What somebody else has written can't move the cursor or color anything.
 - **`devices` ends once no other one was found for three seconds.** Asking every address of the network takes
   twelve, which it only does while there is nobody.
+- **`cut`, `extract-sound`, and `remove-sound` are the tools of the app**, with the same rules and names for the
+  new files. `extract-audio` and `remove-audio` are understood, too, as other programs call it so. Where a
+  video starts earlier than was asked, that is said, as the app shows it on its timeline.
+- **Several files are worked on one after the other**, and one that fails doesn't keep the rest from being done.
 - **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
   With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it
   ends. The others see it as "Windows terminal" under the same name. It refuses whatever is offered to it unless

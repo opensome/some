@@ -9,6 +9,7 @@ mod download;
 #[path = "../../src/files.rs"]
 #[allow(dead_code, reason = "the app needs more of it")]
 mod files;
+mod media;
 mod nearby;
 mod online;
 mod receive;
@@ -25,6 +26,7 @@ use std::{
 use clap::{Parser, Subcommand};
 
 use download::{How, Link};
+use media::Sound;
 use terminal::complain;
 
 /// What a program ends with that Ctrl+C has stopped
@@ -68,7 +70,18 @@ It waits until something is sent to this computer from Some or LocalSend, takes 
 Songs go to your music, videos to your videos, and everything else to your downloads.
 A text is only shown.";
 
-/// Download from YouTube and YouTube Music, and send files to the devices nearby
+const PART: &str = "\
+Examples:
+  some cut film.mp4 --from 1:02 --to 2:30
+  some cut song.mp3 --to 3:15.5 --output short.mp3
+
+Nothing is coded anew, so it is quick and nothing of the quality is lost.
+A video starts at the last picture before the time that can be shown on its own.";
+
+const VIDEOS: &str = "\
+The new file is beside the video. Nothing is coded anew, so nothing of the quality is lost.";
+
+/// Download, share, and edit music and videos from the terminal
 #[derive(Parser)]
 #[command(
     name = "some",
@@ -132,6 +145,32 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Keep only a part of a song or a video, as a new file
+    #[command(arg_required_else_help = true, after_help = PART)]
+    Cut(media::Cut),
+    /// Save the sound of videos as songs
+    #[command(alias = "extract-audio", arg_required_else_help = true, after_help = VIDEOS)]
+    ExtractSound {
+        /// The videos
+        #[arg(value_name = "FILE", required = true)]
+        files: Vec<PathBuf>,
+
+        /// Which of its sounds, if a video has more than one, instead of the first
+        #[arg(short, long, value_name = "NUMBER", value_parser = track)]
+        track: Option<usize>,
+    },
+    /// Save copies of videos without their sound
+    #[command(alias = "remove-audio", arg_required_else_help = true, after_help = VIDEOS)]
+    RemoveSound {
+        /// The videos
+        #[arg(value_name = "FILE", required = true)]
+        files: Vec<PathBuf>,
+    },
+}
+
+fn track(typed: &str) -> Result<usize, &'static str> {
+    let number = typed.parse().ok().filter(|number| *number > 0);
+    number.ok_or("it isn't the number of a track, which start at 1")
 }
 
 /// Why it ends without having done what it was asked for.
@@ -172,6 +211,9 @@ fn main() -> ExitCode {
         Command::Search(search) => search::run(&search),
         Command::Send { files, text, to } => send::run(&files, text, to.as_deref()),
         Command::Receive { dir, yes } => receive::run(dir, yes),
+        Command::Cut(cut) => media::cut(&cut),
+        Command::ExtractSound { files, track } => media::sound(&files, Sound::Alone(track)),
+        Command::RemoveSound { files } => media::sound(&files, Sound::Gone),
         Command::Devices { json } => nearby::list(json),
     };
     let (what, code) = match done {
@@ -219,6 +261,15 @@ mod tests {
         let error = |line| read(line).err();
         let link = "some download https://example.com/watch?v=a-Video_123";
         assert_eq!(error(link), Some(ErrorKind::ValueValidation));
+        let missing = ErrorKind::MissingRequiredArgument;
+        for line in ["some cut film.mp4", "some cut --from 1:02"] {
+            assert_eq!(error(line), Some(missing), "{line}");
+        }
+        assert_eq!(error("some cut film.mp4 --to 1:02"), None);
+        assert_eq!(
+            error("some send file.txt --text a"),
+            Some(ErrorKind::ArgumentConflict)
+        );
         assert_eq!(error("some uplaod"), Some(ErrorKind::InvalidSubcommand));
         let help = ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand;
         for line in ["some", "some download", "some search", "some send"] {
