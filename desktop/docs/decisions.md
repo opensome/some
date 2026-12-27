@@ -231,6 +231,10 @@ the end of its section.
   a second one hands its files over a named pipe to the first, which comes to the front, and ends. Files that
   come within a fifth of a second of each other were picked together, and play in the order of their names.
   A debug build has a pipe of its own, so it can be open beside the installed app.
+- **It can be started with a link instead**, which goes the same way. One to something that plays does so, as
+  when it is pasted, and one to a playlist or an album opens its page, where one sees what it is before
+  playing it. YouTube Music doesn't say with the songs what a list is called, so YouTube is asked for that
+  first. Browsers don't offer the app for links: on Windows a website has to name the apps that may take its.
 - **The installer registers what the app plays**, for "Open with" and Windows' own page of default apps. What
   files are opened with stays as it was: only the user can change that. A test compares the installer's list
   with the one in `files.rs`.

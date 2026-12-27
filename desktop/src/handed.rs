@@ -1,10 +1,11 @@
-//! The files Windows opens the app with, such as from "Open with" in the Explorer.
+//! What the app is started with: files, such as from "Open with" in the Explorer, or a link to YouTube
+//! or YouTube Music from the terminal.
 //!
-//! One Some is open at a time. Another one that is started hands its files to the first over a named
-//! pipe, and ends.
+//! One Some is open at a time. Another one that is started hands that to the first over a named pipe,
+//! and ends.
 
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs::{File, OpenOptions},
     io::{self, Read, Write},
     os::windows::{
@@ -18,6 +19,7 @@ use std::{
 
 use async_channel::{Receiver, Sender};
 use gpui_kit::*;
+use some_core::{Linked, Listed, youtube::Playlist};
 use windows::{
     Win32::{
         Foundation::{ERROR_PIPE_BUSY, HANDLE, INVALID_HANDLE_VALUE},
@@ -32,11 +34,12 @@ use windows::{
 };
 
 use crate::{
-    app::SomeApp,
+    app::{Page, SomeApp},
     feeds::away,
     language::texts,
     local,
     media::{Items, Media},
+    source::{About, Query},
     system,
 };
 
@@ -47,13 +50,23 @@ const TOGETHER: Duration = Duration::from_millis(200);
 const TRIES: u32 = 100;
 const REST: Duration = Duration::from_millis(20);
 
-/// The files the app was started with.
-pub fn files() -> Vec<PathBuf> {
-    // They can be named from a folder that only this process is in.
-    std::env::args_os()
-        .skip(1)
-        .filter_map(|file| path::absolute(file).ok())
-        .collect()
+/// What the app was started with.
+pub fn given() -> Vec<OsString> {
+    std::env::args_os().skip(1).filter_map(whole).collect()
+}
+
+/// `given` as it is understood from anywhere. A file can be named from a folder that only this process
+/// is in.
+fn whole(given: OsString) -> Option<OsString> {
+    if link(&given, Linked::read).is_some() || link(&given, Listed::read).is_some() {
+        return Some(given);
+    }
+    path::absolute(given).ok().map(PathBuf::into_os_string)
+}
+
+/// What `given` leads to, if it is a link that `read` knows.
+fn link<T>(given: &OsStr, read: fn(&str) -> Option<T>) -> Option<T> {
+    given.to_str().and_then(read)
 }
 
 /// What the pipe is called. It is of the user's own data, which only one Some may have open.
@@ -66,31 +79,31 @@ pub fn pipe() -> String {
     format!(r"\\.\pipe\Some{build} {folder}")
 }
 
-/// Tells what this Some and those started later are to open, or hands `files` to the one that is open
-/// already, for which there is `None`. That one comes to the front even without any.
-pub fn claim(pipe: &str, files: Vec<PathBuf>) -> Option<Receiver<Vec<PathBuf>>> {
+/// Tells what this Some and those started later are to open, or hands what is `given` to the one that is
+/// open already, for which there is `None`. That one comes to the front even without any.
+pub fn claim(pipe: &str, given: Vec<OsString>) -> Option<Receiver<Vec<OsString>>> {
     let (tell, told) = async_channel::unbounded();
     match listen(pipe) {
         Ok(listener) => {
             let tell = tell.clone();
             let listening = thread::Builder::new()
-                .name("handed files".into())
+                .name("handed over".into())
                 .spawn(move || take(listener, &tell));
             if let Err(error) = listening {
-                log::warn!("files can't be handed to this Some: {error}");
+                log::warn!("nothing can be handed to this Some: {error}");
             }
         }
-        Err(_) => match hand(pipe, &files) {
+        Err(_) => match hand(pipe, &given) {
             Ok(()) => {
                 log::info!("another Some is open and takes it from here");
                 return None;
             }
             // It may run as an administrator, whose pipe is closed to others.
-            Err(error) => log::warn!("couldn't hand the files to the other Some: {error}"),
+            Err(error) => log::warn!("couldn't hand anything to the other Some: {error}"),
         },
     }
-    if !files.is_empty() {
-        _ = tell.try_send(files);
+    if !given.is_empty() {
+        _ = tell.try_send(given);
     }
     Some(told)
 }
@@ -117,7 +130,7 @@ fn listen(pipe: &str) -> windows::core::Result<File> {
 }
 
 /// Tells of all that others hand over, for as long as somebody wants to know.
-fn take(mut listener: File, tell: &Sender<Vec<PathBuf>>) {
+fn take(mut listener: File, tell: &Sender<Vec<OsString>>) {
     let handle = HANDLE(listener.as_raw_handle());
     loop {
         // It fails if the other was sooner, and what that one says is there all the same.
@@ -132,13 +145,13 @@ fn take(mut listener: File, tell: &Sender<Vec<PathBuf>>) {
         }
         // SAFETY: as above.
         if let Err(error) = unsafe { DisconnectNamedPipe(handle) } {
-            return log::warn!("files can't be handed to this Some any more: {error}");
+            return log::warn!("nothing can be handed to this Some any more: {error}");
         }
     }
 }
 
-/// Gives `files` to the Some that listens at `pipe`, and waits until it has them.
-fn hand(pipe: &str, files: &[PathBuf]) -> io::Result<()> {
+/// Gives what is `given` to the Some that listens at `pipe`, and waits until it has all of it.
+fn hand(pipe: &str, given: &[OsString]) -> io::Result<()> {
     let mut tries = 0;
     let mut other = loop {
         match OpenOptions::new().write(true).open(pipe) {
@@ -154,61 +167,103 @@ fn hand(pipe: &str, files: &[PathBuf]) -> io::Result<()> {
     // Only who was just started by the user can let another come to the front.
     // SAFETY: it takes nothing but whom, and this is everybody.
     _ = unsafe { AllowSetForegroundWindow(u32::MAX) };
-    other.write_all(&written(files))?;
+    other.write_all(&written(given))?;
     // For a pipe this waits until all of it was read.
     other.sync_all()
 }
 
-/// `files` in UTF-16, each ended by a zero and all of them by another.
-fn written(files: &[PathBuf]) -> Vec<u8> {
-    let names = files
-        .iter()
-        .flat_map(|file| file.as_os_str().encode_wide().chain([0]));
-    names.chain([0]).flat_map(u16::to_le_bytes).collect()
+/// What is `given` in UTF-16, each ended by a zero and all of them by another.
+fn written(given: &[OsString]) -> Vec<u8> {
+    let each = given.iter().flat_map(|it| it.encode_wide().chain([0]));
+    each.chain([0]).flat_map(u16::to_le_bytes).collect()
 }
 
-/// The files in what [`written`] made.
-fn read(said: &[u8]) -> Vec<PathBuf> {
+/// What was given to [`written`].
+fn read(said: &[u8]) -> Vec<OsString> {
     let (letters, _) = said.as_chunks();
     let letters: Vec<u16> = letters.iter().copied().map(u16::from_le_bytes).collect();
     letters
         .split(|letter| *letter == 0)
-        .filter(|name| !name.is_empty())
-        .map(|name| OsString::from_wide(name).into())
+        .filter(|it| !it.is_empty())
+        .map(OsString::from_wide)
         .collect()
 }
 
 impl SomeApp {
-    /// Opens the files `told` tells of, and brings the window to the front for them.
-    pub fn follow_handed(&mut self, told: Receiver<Vec<PathBuf>>, cx: &mut Context<Self>) {
+    /// Opens what `told` tells of, and brings the window to the front for it.
+    pub fn follow_handed(&mut self, told: Receiver<Vec<OsString>>, cx: &mut Context<Self>) {
         let window = self.window;
         cx.spawn(async move |app, cx| {
-            while let Ok(mut files) = told.recv().await {
+            while let Ok(mut given) = told.recv().await {
                 let shown = cx.update_window(window, |_, window, _| window.activate_window());
                 if shown.is_err() {
                     break;
                 }
                 loop {
-                    let known = files.len();
+                    let known = given.len();
                     if known > 0 {
                         cx.background_executor().timer(TOGETHER).await;
                     }
                     while let Ok(more) = told.try_recv() {
-                        files.extend(more);
+                        given.extend(more);
                     }
-                    if files.len() == known {
+                    if given.len() == known {
                         break;
                     }
                 }
-                let _ = app.update(cx, |app, cx| app.open_files(files, cx));
+                let _ = cx.update_window(window, |_, window, cx| {
+                    app.update(cx, |app, cx| app.open_given(given, window, cx))
+                });
             }
         })
         .detach();
     }
 
+    /// Opens the link that is `given`, or else the files.
+    fn open_given(&mut self, given: Vec<OsString>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(linked) = given.iter().find_map(|it| link(it, Linked::read)) {
+            self.open_link(linked, window, cx);
+        } else if let Some(listed) = given.iter().find_map(|it| link(it, Listed::read)) {
+            self.open_listed(listed, window, cx);
+        } else {
+            self.open_files(given.into_iter().map(PathBuf::from).collect(), cx);
+        }
+    }
+
+    /// Opens the page of the album or the playlist that `listed` leads to.
+    fn open_listed(&mut self, listed: Listed, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_search(window, cx);
+        self.grow(cx);
+        if !listed.music {
+            // The page learns the rest with the videos.
+            return self.open(Page::VideoPlaylist(Playlist {
+                id: listed.id,
+                ..Playlist::default()
+            }));
+        }
+        // With its songs YouTube Music doesn't say what it is called, which YouTube does.
+        let source = self.services.source.clone();
+        self.gathering = Some(cx.spawn(async move |app, cx| {
+            let query = Query::Playlist(listed.id);
+            let answer = away(cx, move || source.part(&query, None)).await;
+            let _ = app.update(cx, |app, cx| {
+                match answer.map(|part| part.about) {
+                    Ok(Some(About::Playlist(list))) => app.open(Page::Collection(list.into())),
+                    answer => {
+                        if let Err(error) = answer {
+                            log::warn!("couldn't get the playlist of a link: {error}");
+                        }
+                        app.say(texts::playlist_load_error(), cx);
+                    }
+                }
+                cx.notify();
+            });
+        }));
+    }
+
     /// Plays `files` in the order of their names. If there are both, the first one says whether it is
     /// the songs or the videos.
-    pub fn open_files(&mut self, mut files: Vec<PathBuf>, cx: &mut Context<Self>) {
+    fn open_files(&mut self, mut files: Vec<PathBuf>, cx: &mut Context<Self>) {
         if files.is_empty() {
             return;
         }
@@ -242,17 +297,29 @@ mod tests {
     use core::prelude::v1::test;
 
     #[test]
-    fn another_some_hands_over_its_files() {
+    fn what_is_given_is_understood_anywhere() {
+        for link in [
+            "https://youtu.be/a-Video_123",
+            "https://music.youtube.com/playlist?list=PLa&si=xyz",
+        ] {
+            assert_eq!(whole(link.into()), Some(link.into()));
+        }
+        let here = std::env::current_dir().unwrap();
+        let file = whole("song.mp3".into()).unwrap();
+        assert_eq!(file, here.join("song.mp3").into_os_string());
+    }
+
+    #[test]
+    fn another_some_hands_over_what_it_is_given() {
         let pipe = format!(r"\\.\pipe\Some test {}", std::process::id());
-        let first = vec![PathBuf::from(r"C:\Music\a.mp3")];
+        let first = vec![OsString::from(r"C:\Music\a.mp3")];
         let told = claim(&pipe, first.clone()).expect("there is no other");
         assert_eq!(told.recv_blocking().unwrap(), first);
-        let files: Vec<PathBuf> = ["şarkı 🎵.mp3", "b.flac"]
-            .map(|name| PathBuf::from(r"D:\Some folder").join(name))
-            .into();
+        let files = [r"D:\Some folder\şarkı 🎵.mp3", r"D:\Some folder\b.flac"];
+        let files = files.map(OsString::from).to_vec();
         assert!(claim(&pipe, files.clone()).is_none());
         assert_eq!(told.recv_blocking().unwrap(), files);
-        // Without files it only comes to the front.
+        // Without anything it only comes to the front.
         assert!(claim(&pipe, Vec::new()).is_none());
         assert!(told.recv_blocking().unwrap().is_empty());
     }
@@ -291,6 +358,62 @@ mod tests {
         });
     }
 
+    #[gpui_kit::test]
+    fn a_link_opens_rather_than_files(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+            theme::init(theme::Mode::Dark, cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        let given = ["C:/gone.mp3", "https://youtu.be/a-Video_123"].map(OsString::from);
+        app.update_in(cx, |app, window, cx| {
+            app.open_given(given.into(), window, cx)
+        });
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.player, Some(Player::Video));
+            assert_eq!(app.film.video.id, "a-Video_123");
+            assert_eq!(app.message, None);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_link_to_a_playlist_opens_its_page(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+            theme::init(theme::Mode::Dark, cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        let open = |id: &str, music, cx: &mut VisualTestContext| {
+            let listed = Listed {
+                id: id.into(),
+                music,
+            };
+            app.update_in(cx, |app, window, cx| app.open_listed(listed, window, cx));
+            cx.run_until_parked();
+        };
+        let list = sample::a_playlist(1);
+        open(&list.id, false, cx);
+        open(&list.id, true, cx);
+        app.read_with(cx, |app, _| {
+            let [Page::VideoPlaylist(videos), Page::Collection(songs)] = &app.pages[..] else {
+                panic!("each has a page of its own kind");
+            };
+            assert_eq!((&videos.id, &songs.id), (&list.id, &list.id));
+            assert_eq!(songs.title, list.title);
+            assert_eq!(app.message, None);
+        });
+        open("gone", true, cx);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.message.as_deref(), Some(texts::playlist_load_error()));
+            assert_eq!(app.pages.len(), 2);
+        });
+    }
+
     #[test]
     fn many_can_come_at_once() {
         let pipe = format!(r"\\.\pipe\Some test of many {}", std::process::id());
@@ -302,7 +425,7 @@ mod tests {
             })
             .collect();
         assert!(others.into_iter().all(|other| other.join().unwrap()));
-        let mut files: Vec<PathBuf> = (0..12)
+        let mut files: Vec<OsString> = (0..12)
             .flat_map(|_| told.recv_blocking().unwrap())
             .collect();
         files.sort();

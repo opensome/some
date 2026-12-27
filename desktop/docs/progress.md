@@ -53,6 +53,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   with a song, three songs at once while the window was minimized, a video, and a file that is neither. The
   installer offers the app for them in "Open with": tried by installing it, asking Windows for that list,
   opening files the way it registered, and uninstalling it.
+- The app opens a link it is started with, in the window that is open already if there is one. Tried with a
+  video, a song, an album, a playlist, also from the small window, and playlists that are gone.
 - SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
   back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
   of one, and undoing a skip.

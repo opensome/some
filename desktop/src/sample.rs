@@ -325,6 +325,7 @@ impl Source for Samples {
             Query::MusicHome(mood) => return Ok(a_music_home(mood.as_deref())),
             Query::Artist(id) => return Ok(an_artist_page(id)),
             Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
+            Query::Playlist(id) if id == "gone" => return Err(some_core::Error::Status(404)),
             // In two parts.
             Query::Playlist(_) if after.is_some() => {
                 let videos = (16..24).map(|index| Media::Video(a_video(index)));

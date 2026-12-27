@@ -68,7 +68,7 @@ fn main() {
     logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
     // Before anything of the user's is opened, which another Some may have.
     #[cfg(not(feature = "capture"))]
-    let Some(files) = handed::claim(&handed::pipe(), handed::files()) else {
+    let Some(given) = handed::claim(&handed::pipe(), handed::given()) else {
         return;
     };
     #[cfg(not(feature = "capture"))]
@@ -107,7 +107,7 @@ fn main() {
                 theme::init(settings.theme, cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(not(feature = "capture"))]
-                app.update(cx, |app, cx| app.follow_handed(files, cx));
+                app.update(cx, |app, cx| app.follow_handed(given, cx));
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);
                 app

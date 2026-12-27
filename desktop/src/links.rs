@@ -6,7 +6,7 @@ use some_core::{Error, Linked, youtube::Video};
 use crate::{app::SomeApp, feeds::away, language::texts};
 
 impl SomeApp {
-    /// Plays what `linked` leads to, in place of a search.
+    /// Plays what `linked` leads to, in place of a search if there is one.
     pub fn open_link(&mut self, linked: Linked, window: &mut Window, cx: &mut Context<Self>) {
         self.close_search(window, cx);
         let id = match linked {
