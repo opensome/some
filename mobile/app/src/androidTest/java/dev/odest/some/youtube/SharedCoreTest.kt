@@ -15,11 +15,11 @@ class SharedCoreTest {
 
     @Test
     fun aSearchFindsVideosPageAfterPage() = runBlocking {
-        val first = SharedCore.ask { search("nature documentary", Search.VIDEOS) }
+        val first = SharedCore.ask { search("nature documentary", Search.VIDEOS).list }
         val videos = first.items.map { (it as Item.Video).video }
         assertTrue(videos.isNotEmpty() && videos.all { it.id.length == 11 && it.title.isNotBlank() })
 
-        val second = SharedCore.ask { searchAfter(checkNotNull(first.next), Search.VIDEOS) }
+        val second = SharedCore.ask { searchAfter(checkNotNull(first.next), Search.VIDEOS).list }
         assertTrue(second.items.isNotEmpty() && second.items.first() != first.items.first())
     }
 

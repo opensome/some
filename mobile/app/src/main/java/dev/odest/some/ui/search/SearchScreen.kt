@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -116,6 +117,7 @@ import dev.odest.some.ui.home.ArtistGridItem
 import dev.odest.some.ui.home.ArtistGridMinWidth
 import dev.odest.some.ui.home.CollectionGridItem
 import dev.odest.some.ui.home.CollectionGridMinWidth
+import dev.odest.some.ui.home.CollectionMenu
 import dev.odest.some.ui.home.fullBleed
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.FloatingControlElevation
@@ -132,17 +134,22 @@ import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.home.LocalOpenArtist
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
 import dev.odest.some.ui.home.MenuCollection
+import dev.odest.some.ui.home.ShortMinWidth
+import dev.odest.some.ui.home.ShortTile
+import dev.odest.some.ui.home.ShortsShelf
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Podcasts
 import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.SearchKind
+import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.animation.core.animate
+import dev.odest.some.core.ListKind
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -159,6 +166,7 @@ import kotlin.math.roundToInt
  * A YouTube or YouTube Music link isn't searched; it opens right away.
  *
  * @param onOpenVideo Called when a video is tapped.
+ * @param onOpenShort Called when a Short is tapped, with those around it and its index.
  * @param onPlayTrack Called when a song is tapped.
  * @param onOpenCollection Called when an album or playlist is tapped.
  * @param onOpenLink Called when a link to a video or song is entered instead of a search.
@@ -176,6 +184,7 @@ import kotlin.math.roundToInt
 fun SearchScreen(
     contentPadding: PaddingValues,
     onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
     onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
@@ -293,7 +302,7 @@ fun SearchScreen(
     // on stays out, having no file to download and being gone once it ends.
     val videoSelection = rememberKeptSelection(KEY_VIDEO_SELECTION)
     val musicSelection = rememberKeptSelection(KEY_MUSIC_SELECTION)
-    val loadedVideos = (filteredVideos as? SearchResults.Loaded)?.takeIf { videoFilter == SearchKind.VIDEOS }
+    val loadedVideos = (filteredVideos as? SearchResults.Loaded)?.takeIf { videoFilter in SelectableKinds }
     val loadedMusic = (filteredMusic as? SearchResults.Loaded)
         ?.takeIf { musicFilter == MusicSearchSection.Kind.SONGS || musicFilter == MusicSearchSection.Kind.VIDEOS }
     ClearSelectionOnChange(videoSelection, "$videoFilter ${(filteredVideos as? SearchResults.Loaded)?.items?.firstOrNull()?.url}")
@@ -423,8 +432,10 @@ fun SearchScreen(
                     .padding(top = ResultsTop, bottom = bottomPadding)
                 when (SearchSection.entries[page]) {
                     SearchSection.VIDEOS -> {
+                        // Kept as the results come and go, or the chip just picked would scroll away.
+                        val chipRow = rememberLazyListState()
                         val chips = @Composable { modifier: Modifier ->
-                            VideoFilterChips(selected = videoFilter, onSelect = filterVideos, modifier = modifier)
+                            VideoFilterChips(selected = videoFilter, onSelect = filterVideos, state = chipRow, modifier = modifier)
                         }
                         if (videoFilter == null) {
                             Results(videos, fill, onRetry = viewModel::retryVideos) { state ->
@@ -434,6 +445,8 @@ fun SearchScreen(
                                     contentPadding = videoPadding,
                                     chips = chips,
                                     onOpenVideo = onOpenVideo,
+                                    onOpenShort = onOpenShort,
+                                    onFilter = filterVideos,
                                     onLoadMore = viewModel::loadMoreVideos,
                                 )
                             }
@@ -446,9 +459,11 @@ fun SearchScreen(
                                     contentPadding = videoPadding,
                                     chips = chips,
                                     onOpenVideo = onOpenVideo,
+                                    onOpenShort = onOpenShort,
+                                    onFilter = filterVideos,
                                     onLoadMore = viewModel::loadMoreFilteredVideos,
-                                    filtered = true,
-                                    selection = videoSelection.takeIf { videoFilter == SearchKind.VIDEOS },
+                                    kind = videoFilter,
+                                    selection = videoSelection.takeIf { videoFilter in SelectableKinds },
                                 )
                             } else {
                                 // The chips stay while the results load, fail, or find nothing,
@@ -468,8 +483,9 @@ fun SearchScreen(
                         )
                         // The mini player shows the video while one is open, so only it is marked.
                         val isCurrent = isCurrentMusicItem(currentVideoId.takeIf { currentVideoUrl == null }, currentVideoUrl)
+                        val chipRow = rememberLazyListState()
                         val chips = @Composable { modifier: Modifier ->
-                            MusicFilterChips(selected = musicFilter, onSelect = filterMusic, modifier = modifier)
+                            MusicFilterChips(selected = musicFilter, onSelect = filterMusic, state = chipRow, modifier = modifier)
                         }
                         val kind = musicFilter
                         if (kind == null) {
@@ -807,7 +823,7 @@ private fun rememberOpenMusicItem(
             is MusicSearchItem.Video -> onOpenVideo(item.toVideo())
             is MusicSearchItem.Collection -> onOpenCollection(item.collection)
             is MusicSearchItem.Artist -> openArtist(MusicArtistLink(item.artist.browseId, item.artist.name))
-            is MusicSearchItem.Podcast -> openPlaylist(item.playlistUrl)
+            is MusicSearchItem.Podcast -> openPlaylist(item.playlistUrl, ListKind.PODCAST)
         }
     }
 }
@@ -823,6 +839,7 @@ private fun MusicSearchItem.Podcast.menu() = MenuCollection.Video(
     channelUrl = null,
     thumbnailUrl = thumbnailUrl,
     squareThumbnail = true,
+    listKind = ListKind.PODCAST,
 )
 
 /** Whether a music result is the song or video playing now. */
@@ -915,6 +932,7 @@ private val MusicSearchItem.selectionId: String?
 private fun MusicFilterChips(
     selected: MusicSearchSection.Kind?,
     onSelect: (MusicSearchSection.Kind?) -> Unit,
+    state: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     FilterChipRow(
@@ -924,6 +942,7 @@ private fun MusicFilterChips(
         label = { stringResource(it?.title ?: R.string.search_all) },
         onSelect = onSelect,
         modifier = modifier,
+        state = state,
     )
 }
 
@@ -1293,11 +1312,23 @@ private fun MusicResultItemRow(
 }
 
 /** The video results' filters, in YouTube's order; null is all of them. */
-private val VideoFilters = listOf(null, SearchKind.VIDEOS, SearchKind.CHANNELS, SearchKind.PLAYLISTS)
+private val VideoFilters = listOf(
+    null,
+    SearchKind.VIDEOS,
+    SearchKind.SHORTS,
+    SearchKind.LIVE,
+    SearchKind.CHANNELS,
+    SearchKind.PLAYLISTS,
+)
+
+/** What can be downloaded, and so selected. */
+private val SelectableKinds = setOf(SearchKind.VIDEOS, SearchKind.SHORTS)
 
 private val SearchKind.title: Int
     get() = when (this) {
         SearchKind.VIDEOS -> R.string.videos
+        SearchKind.SHORTS -> R.string.channel_shorts
+        SearchKind.LIVE -> R.string.channel_live
         SearchKind.CHANNELS -> R.string.channels
         SearchKind.PLAYLISTS -> R.string.playlists
     }
@@ -1310,6 +1341,7 @@ private val SearchKind.title: Int
 private fun VideoFilterChips(
     selected: SearchKind?,
     onSelect: (SearchKind?) -> Unit,
+    state: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     FilterChipRow(
@@ -1319,14 +1351,17 @@ private fun VideoFilterChips(
         label = { stringResource(it?.title ?: R.string.search_all) },
         onSelect = onSelect,
         modifier = modifier,
+        state = state,
     )
 }
 
 /**
  * The videos, channels, and playlists, mixed in YouTube's order or of one kind, under the filter
  * chips, in a lazy grid, which composes only the cards on screen, with the same columns as the
- * videos on Home. Scrolling near the end loads the next page; a footer shows its progress or a
- * retry button.
+ * videos on Home. Shorts alone are a grid of their pictures, as on a channel. Scrolling near the end
+ * loads the next page; a footer shows its progress or a retry button.
+ *
+ * @param kind What the results are narrowed to, or null for all of them.
  */
 @Composable
 private fun VideoResultList(
@@ -1335,19 +1370,34 @@ private fun VideoResultList(
     contentPadding: PaddingValues,
     chips: @Composable (Modifier) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
+    onFilter: (SearchKind) -> Unit,
     onLoadMore: () -> Unit,
-    filtered: Boolean = false,
+    kind: SearchKind? = null,
     selection: KeptSelection? = null,
 ) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val selecting = selection?.active == true
-    LoadMoreEffect(listState, state.items.size, onLoadMore)
+    // With those on the shelves, or a page that only adds to one wouldn't ask for the next.
+    LoadMoreEffect(listState, state.items.sumOf { if (it is SearchItem.Shelf) it.items.size else 1 }, onLoadMore)
     val titleLines = rememberGridTitleLines(listState)
+    val columns by remember(listState) { derivedStateOf { listState.layoutInfo.maxSpan.coerceAtLeast(1) } }
+    val items = remember(state.items, columns) { underFullRows(state.items, columns) }
+    // The Shorts between the others, which play one after the other.
+    val shorts = remember(state.items) { YouTube.videos(state.items).filter { it.isShort } }
+    val open = { video: YouTubeVideo ->
+        if (video.isShort) {
+            val among = if (video in shorts) shorts else listOf(video)
+            onOpenShort(among, among.indexOf(video))
+        } else {
+            onOpenVideo(video)
+        }
+    }
 
     val details = rememberVideoDetails()
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(VideoCardMinWidth),
+        columns = GridCells.Adaptive(if (kind == SearchKind.SHORTS) ShortMinWidth else VideoCardMinWidth),
         state = listState,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
@@ -1359,24 +1409,56 @@ private fun VideoResultList(
         item(key = KEY_FILTERS, contentType = KEY_FILTERS, span = { GridItemSpan(maxLineSpan) }) {
             chips(Modifier.fullBleed(EdgePadding))
         }
-        items(state.items, key = SearchItem::url, contentType = { it::class }) { item ->
+        items(
+            items,
+            key = SearchItem::url,
+            contentType = { it::class },
+            span = { GridItemSpan(if (it is SearchItem.Shelf) maxLineSpan else 1) },
+        ) { item ->
             when (item) {
                 is SearchItem.Video -> {
                     val video = item.video
                     // A live stream still on stays out of the selection.
                     val toggle = { if (!video.isLive) selection?.toggle(video.url); Unit }
-                    VideoCard(
-                        video = video,
-                        details = details(video),
-                        onClick = if (selecting) toggle else ({ onOpenVideo(video) }),
-                        onLongClick = if (selecting) toggle else ({ menuVideo = video }),
-                        titleMinLines = titleLines,
-                        checked = selection != null && video.url in selection.ids,
-                    )
+                    val click = if (selecting) toggle else ({ open(video) })
+                    val longClick = if (selecting) toggle else ({ menuVideo = video })
+                    val checked = selection != null && video.url in selection.ids
+                    if (kind == SearchKind.SHORTS) {
+                        ShortTile(video, Modifier, checked, click, longClick, details(video))
+                    } else {
+                        VideoCard(
+                            video = video,
+                            details = details(video),
+                            onClick = click,
+                            onLongClick = longClick,
+                            titleMinLines = titleLines,
+                            checked = checked,
+                        )
+                    }
                 }
                 is SearchItem.Channel -> ChannelCard(item)
-                // Under the Playlists chip, only a mix still needs saying what it is.
-                is SearchItem.Playlist -> PlaylistCard(item, titleMinLines = titleLines, showKind = !filtered || item.isMix)
+                // Under the Playlists chip, only what is another kind of list still needs saying so.
+                is SearchItem.Playlist -> PlaylistCard(
+                    item,
+                    titleMinLines = titleLines,
+                    showKind = kind == null || item.isMix || item.kind != ListKind.PLAYLIST,
+                )
+                is SearchItem.Shelf -> ResultShelf(
+                    shelf = item,
+                    details = details,
+                    onOpenVideo = open,
+                    onOpenShort = onOpenShort,
+                    onLongClick = { menuVideo = it },
+                    onShowShorts = { onFilter(SearchKind.SHORTS) },
+                    // Another shelf before it has the gap below it, and below the chips the header
+                    // keeps enough above its title.
+                    modifier = Modifier
+                        .fullBleed(EdgePadding)
+                        .padding(
+                            top = if (items.getOrNull(items.indexOf(item) - 1) is SearchItem.Shelf?) 0.dp else ShelfGap,
+                            bottom = ShelfGap,
+                        ),
+                )
             }
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
@@ -1391,6 +1473,59 @@ private fun VideoResultList(
             onDismiss = { menuVideo = null },
             onSelect = if (selection != null && !video.isLive) ({ selection.toggle(video.url) }) else null,
         )
+    }
+}
+
+/** Above and below a shelf, which with the grid's own gap is as far as groups are apart. */
+private val ShelfGap = GroupGap - VideoCardGap
+
+/** Results beside each other between the others, under a title that says what they are. */
+@Composable
+private fun ResultShelf(
+    shelf: SearchItem.Shelf,
+    details: (YouTubeVideo) -> String,
+    onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
+    onLongClick: (YouTubeVideo) -> Unit,
+    onShowShorts: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        when (val of = shelf.of) {
+            SearchItem.Shelf.Of.Shorts -> Column {
+                val shorts = YouTube.videos(shelf.items)
+                ShelfHeader(stringResource(R.string.channel_shorts), action = { ShowAllButton(onShowShorts) })
+                ShortsShelf(shorts, details, onOpen = { onOpenShort(shorts, it) }, onLongClick = onLongClick)
+            }
+            is SearchItem.Shelf.Of.Newest -> VideoShelf(
+                title = stringResource(R.string.search_newest, of.channelName),
+                videos = YouTube.videos(shelf.items),
+                thumbnailUrl = { it.thumbnailUrl },
+                videoTitle = { it.title },
+                subtitle = details,
+                durationSeconds = { it.durationSeconds },
+                onClick = onOpenVideo,
+                onLongClick = onLongClick,
+            )
+            SearchItem.Shelf.Of.RelatedPlaylists -> {
+                val openPlaylist = LocalOpenVideoPlaylist.current
+                var menuPlaylist by remember { mutableStateOf<SearchItem.Playlist?>(null) }
+                menuPlaylist?.let { CollectionMenu(MenuCollection.of(it), onDismiss = { menuPlaylist = null }) }
+                VideoShelf(
+                    title = stringResource(R.string.search_related_playlists),
+                    videos = shelf.items.filterIsInstance<SearchItem.Playlist>(),
+                    thumbnailUrl = { it.thumbnailUrl },
+                    videoTitle = { it.title },
+                    subtitle = { it.channelName },
+                    onClick = { openPlaylist(it.url, it.kind) },
+                    onLongClick = { menuPlaylist = it },
+                    stacked = true,
+                    videoCount = { it.videoCount },
+                    squareThumbnail = { it.squareThumbnail },
+                    listKind = { it.kind },
+                )
+            }
+        }
     }
 }
 

@@ -42,7 +42,6 @@
     <string name="media_put_away">Dosyayı kapat</string>
 
     <!-- What can be done with songs and videos -->
-    <string name="podcast">Podcast</string>
     <string name="playlists_all">Tüm oynatma listeleri</string>
     <string name="subscriptions_import">İçe aktar</string>
     <string name="open_page">%1$s sayfasına git</string>

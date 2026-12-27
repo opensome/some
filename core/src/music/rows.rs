@@ -140,6 +140,13 @@ fn columns(row: &Value) -> Vec<Byline<'_>> {
         .collect()
 }
 
+/// The length at the end of a row, where it has one.
+pub(super) fn length(row: &Value) -> Option<u64> {
+    row.list("fixedColumns").iter().find_map(|column| {
+        numbers::length(&column.words("musicResponsiveListItemFixedColumnRenderer.text")?)
+    })
+}
+
 /// A song's row. `kind_first` says whether its byline starts with what it is.
 pub(super) fn song(row: &Value, kind_first: bool) -> Option<Song> {
     let title = "flexColumns.0.musicResponsiveListItemFlexColumnRenderer.text.runs.0";
@@ -147,9 +154,7 @@ pub(super) fn song(row: &Value, kind_first: bool) -> Option<Song> {
     if kind_first && columns.len() > 1 {
         columns[1] = columns[1].clone().without_kind();
     }
-    let fixed = row.list("fixedColumns").iter().find_map(|column| {
-        numbers::length(&column.words("musicResponsiveListItemFixedColumnRenderer.text")?)
-    });
+    let fixed = length(row);
     Some(Song {
         id: row
             .string("playlistItemData.videoId")

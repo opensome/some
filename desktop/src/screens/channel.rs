@@ -55,7 +55,7 @@ pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
         ))
         .children(page.and_then(|page| tabs(ui, page, tab?)))
         .child(feed(ui, &query, &list, &BLANK, |items| match tab {
-            Some(Tab::Shorts) => shorts(ui, items),
+            Some(Tab::Shorts) => short_grid(ui, "channel-short", items),
             Some(Tab::Videos | Tab::Live) | None => videos(ui, items),
             Some(_) => playlists(ui, items),
         }));
@@ -177,21 +177,11 @@ fn videos(ui: &Ui, videos: &Items) -> Div {
     })
 }
 
-fn shorts(ui: &Ui, shorts: &Items) -> Div {
-    const LIST: &str = "channel-short";
-    card_grid(ui, LIST, 160., shorts.len(), |index, width| {
-        short_card(ui, &Item::new(LIST, index, shorts), true).h(rem(width * 16. / 9.))
-    })
-}
-
 fn playlists(ui: &Ui, playlists: &Items) -> Div {
     const LIST: &str = "channel-playlist";
-    let of = |media: &Media| match media {
-        Media::Videos(playlist) => (playlist.square, playlist.videos),
-        _ => (false, None),
-    };
+    let is_square = |media: &Media| matches!(media, Media::Videos(playlist) if playlist.square);
     // Only where all covers are square, or those beside each other would differ in height.
-    let square = playlists.iter().all(|playlist| of(playlist).0);
+    let square = playlists.iter().all(is_square);
     let min = two_at_least(ui, 200.);
     card_grid(ui, LIST, min, playlists.len(), |index, _| {
         let item = Item::new(LIST, index, playlists).of(Select::Lists);
@@ -204,7 +194,6 @@ fn playlists(ui: &Ui, playlists: &Items) -> Div {
         } else {
             cover
         };
-        let videos = of(item.media()).1;
-        cover_tile(ui, &item, cover, videos.map(count_badge), None)
+        cover_tile(ui, &item, cover, count_badge(item.media()), None)
     })
 }

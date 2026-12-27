@@ -8,16 +8,27 @@ use crate::{
     dimens::*,
     feeds::Feed,
     media::{Items, Kind, Media, artists},
-    source::{Query, Shelf},
+    source::{Between, Of, Query, Shelf},
     ui::*,
     words,
 };
 
-const VIDEO_FILTERS: [TextFn; 4] = [
+const VIDEO_FILTERS: [TextFn; 6] = [
     texts::search_all,
     texts::videos,
+    texts::channel_shorts,
+    texts::channel_live,
     texts::channels,
     texts::playlists,
+];
+/// What they are for.
+const KINDS: [Search; 6] = [
+    Search::All,
+    Search::Videos,
+    Search::Shorts,
+    Search::Live,
+    Search::Channels,
+    Search::Playlists,
 ];
 /// What the filters of music after "All" are for.
 const MUSIC_KINDS: [music::Search; 6] = [
@@ -242,15 +253,10 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
 }
 
 fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
-    const KINDS: [Search; 4] = [
-        Search::All,
-        Search::Videos,
-        Search::Channels,
-        Search::Playlists,
-    ];
     let filter = app.picked(FILTERS[0]).unwrap_or(0);
-    let query = Query::Videos(words.to_owned(), KINDS[filter]);
-    let found = app.feeds.get(&query);
+    let kind = KINDS[filter];
+    let query = Query::Videos(words.to_owned(), kind);
+    let results = app.feeds.get(&query);
     column()
         .w_full()
         .gap(rem(16.))
@@ -260,17 +266,18 @@ fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
             Some(filter),
             VIDEO_FILTERS.map(|filter| filter()),
         ))
-        .child(feed(ui, &query, &found, &BLANK, |found| match filter {
-            1 => video_grid(ui, "found-videos", found),
-            2 => channel_cards(app, ui, found),
-            3 => {
+        .child(feed(ui, &query, &results, &BLANK, |found| match kind {
+            Search::Videos | Search::Live => video_grid(ui, "found-videos", found),
+            Search::Shorts => short_grid(ui, "found-short", found),
+            Search::Channels => channel_cards(app, ui, found),
+            Search::Playlists => {
                 let min = two_at_least(ui, VIDEO_CARD_MIN);
                 cover_card_grid(ui, "found-playlist", min, 0..found.len(), |index| {
                     let item = Item::new("found-playlist", index, found);
                     playlist_card(ui, &item.of(Select::Lists))
                 })
             }
-            _ => everything(app, ui, found),
+            Search::All => everything(app, ui, &results),
         }))
 }
 
@@ -281,22 +288,84 @@ fn channel_cards(app: &SomeApp, ui: &Ui, channels: &Items) -> Div {
     )
 }
 
-/// Everything that was found, in YouTube's order: channels across the page, and what is between
+/// The Shorts that a search finds along with everything else.
+fn found_shorts(ui: &Ui, shorts: &Items) -> Div {
+    // A few of them fill a wide window's page, and on a phone's the last one is cut off.
+    let width = if ui.wide {
+        let columns = card_columns(ui.content(), SHORT_MIN) as f32;
+        (ui.content() + ITEM_GAP) / columns - ITEM_GAP
+    } else {
+        SHORT_WIDTH
+    };
+    let filter = KINDS.iter().position(|kind| *kind == Search::Shorts);
+    let show = ui.act(move |app, _, _| app.pick(FILTERS[0], filter.unwrap_or(0)));
+    let tiles = shorts_shelf(ui, "found-shorts", width, shorts);
+    titled(
+        texts::channel_shorts(),
+        Some(show_all("more-shorts", show)),
+        tiles,
+    )
+}
+
+/// The shelf at `index` of those between the results.
+fn shelf_between(ui: &Ui, index: usize, shelf: &Between) -> Div {
+    let key = nth("found-shelf", index);
+    let items = &shelf.items;
+    // As wide as the cards above and below them, as far as the narrower gaps allow.
+    let width = if ui.wide {
+        let columns = grid_columns(ui, VIDEO_CARD_MIN) as f32;
+        (ui.content() + ITEM_GAP) / columns - ITEM_GAP
+    } else {
+        VIDEO_WIDTH
+    };
+    let cards = |draw: &dyn Fn(&Item) -> Div| {
+        tile_shelf(ui, key, width, items.len(), |index| {
+            draw(&Item::new(key, index, items))
+        })
+    };
+    match &shelf.of {
+        Of::Shorts => found_shorts(ui, items),
+        // The title says whose they are.
+        Of::Newest(channel) => titled(
+            texts::search_newest(channel),
+            None,
+            cards(&|item| video_card(ui, item, false)),
+        ),
+        Of::RelatedPlaylists => titled(
+            texts::search_related_playlists(),
+            None,
+            cards(&|item| playlist_card(ui, item)),
+        ),
+    }
+}
+
+/// Everything that was found, in YouTube's order: channels and shelves across the page, and what is between
 /// them in grids.
-fn everything(app: &SomeApp, ui: &Ui, found: &Items) -> Div {
+fn everything(app: &SomeApp, ui: &Ui, results: &Feed) -> Div {
+    let found = &results.items;
+    let mut shelves = results.between.iter().enumerate().peekable();
+    let shelf = |(index, shelf): (usize, &Between)| shelf_between(ui, index, shelf);
+    let columns = grid_columns(ui, VIDEO_CARD_MIN);
     let is_channel = |media: &Media| media.kind() == Kind::Channel;
     let mut groups = column()
         .w_full()
         .gap(rem(if ui.wide { GROUP_GAP } else { ITEM_GAP }));
     let mut start = 0;
     while start < found.len() {
+        while let Some(next) = shelves.next_if(|(_, next)| next.at <= start) {
+            groups = groups.child(shelf(next));
+        }
         if is_channel(&found[start]) {
             groups = groups.child(channel_card(app, ui, "found", start, found));
             start += 1;
             continue;
         }
         let rest = &found[start..];
-        let count = rest.iter().position(is_channel).unwrap_or(rest.len());
+        let mut count = rest.iter().position(is_channel).unwrap_or(rest.len());
+        if let Some((_, next)) = shelves.peek() {
+            // Under a full row, or there would be a hole above it.
+            count = count.min((next.at - start).next_multiple_of(columns));
+        }
         groups = groups.child(cover_card_grid(
             ui,
             "found",
@@ -312,7 +381,7 @@ fn everything(app: &SomeApp, ui: &Ui, found: &Items) -> Div {
         ));
         start += count;
     }
-    groups
+    groups.children(shelves.map(shelf))
 }
 
 /// A found channel, across the page.

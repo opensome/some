@@ -37,11 +37,13 @@ import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
+import dev.odest.some.ui.components.listCount
 import dev.odest.some.ui.library.YouTubeVideoSelectionToolbar
 import dev.odest.some.ui.library.rememberKeptSelection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import dev.odest.some.core.ListKind
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.youtube.SavedCollection
@@ -53,10 +55,12 @@ private val AuthorSize = 32.dp
 /** A square cover's size, the same as a music album's. */
 private val SquareCoverSize = 248.dp
 
+/** @param openedAs What the playlist is where it was opened, for its page doesn't say that it is a podcast. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun VideoPlaylistScreen(
     url: String,
+    openedAs: ListKind,
     bottomPadding: Dp,
     onBack: () -> Unit,
     onVideo: (YouTubeVideo) -> Unit,
@@ -69,6 +73,7 @@ internal fun VideoPlaylistScreen(
     val cover = playlist?.thumbnailUrl
     // A podcast's or an album's own cover is square; other playlists show a video's frame.
     val squareCover = playlist?.squareThumbnail == true
+    val kind = playlist?.kind?.takeIf { it != ListKind.PLAYLIST } ?: openedAs
     LaunchedEffect(cover) { onArtwork(cover) }
     val selection = rememberKeptSelection(url)
     val selecting = selection.active
@@ -114,7 +119,7 @@ internal fun VideoPlaylistScreen(
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 playlist?.videoCount?.let {
-                                    Text(stringResource(R.string.channel_video_count, it),
+                                    Text(listCount(it, kind),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -140,7 +145,8 @@ internal fun VideoPlaylistScreen(
                                     playlist?.channelName, cover,
                                     videoCount = playlist?.videoCount,
                                     squareThumbnail = squareCover,
-                                    channelUrl = playlist?.channelUrl),
+                                    channelUrl = playlist?.channelUrl,
+                                    listKind = kind),
                                 Modifier.size(PrimaryActionHeight),
                                 enabled = videos.isNotEmpty() && !model.loading)
                         }

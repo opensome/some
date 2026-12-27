@@ -303,6 +303,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "collection" => app.open(Page::Collection(sample::a_collection(1))),
         "video-playlist" => app.open(Page::VideoPlaylist(sample::a_playlist(1))),
         "artist" => app.open(Page::Artist(sample::an_artist(1))),
+        "artist-albums" => app.open(Page::Whole("Albums".into(), sample::albums_of(1))),
         "playlists" => app.open(Page::Playlists),
         "saved" => app.open(Page::Saved),
         "liked-songs" => app.open(Page::Kept(Kept::LikedSongs)),
@@ -613,6 +614,15 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 details: None,
                 picture: None,
             })),
+            // All of a shelf on the open artist's page, by its place.
+            Some(("open-shelf", place)) => {
+                if let Some(Page::Artist(artist)) = app.pages.last() {
+                    let feed = app.feeds.get(&Query::Artist(artist.id.clone()));
+                    let shelf = &feed.shelves[number::<usize>(place)];
+                    let whole = shelf.whole.clone().expect("more than there is");
+                    app.open(Page::Whole(shelf.title.clone(), whole));
+                }
+            }
             Some(("mood", place)) => app.pick("mood-filter", number(place)),
             // What the buttons on an artist's page play.
             Some(("play-artist", which)) => {

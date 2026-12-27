@@ -121,6 +121,7 @@ impl From<KeptClip> for youtube::Video {
             views: count(video.views),
             published: video.published,
             remark: None,
+            ..Self::default()
         }
     }
 }
@@ -149,6 +150,7 @@ impl From<Playlist> for youtube::Playlist {
             avatar: playlist.avatar,
             videos: count(playlist.videos),
             mix: playlist.mix,
+            kind: playlist.kind.into(),
         }
     }
 }

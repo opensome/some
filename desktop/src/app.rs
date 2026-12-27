@@ -18,7 +18,7 @@ use gpui_kit_material::{
 use some_core::{
     Linked,
     library::Uuid,
-    music::{Artist, Collection},
+    music::{Artist, Collection, Whole},
     nearby,
     youtube::{self, Channel, Playlist, Video},
 };
@@ -100,6 +100,8 @@ pub enum Page {
     /// An album or a playlist of songs
     Collection(Collection),
     Artist(Artist),
+    /// All of the shelf with this title on an artist's page
+    Whole(String, Whole),
     VideoPlaylist(Playlist),
     /// Every playlist in the library.
     Playlists,
@@ -124,6 +126,7 @@ impl Page {
             Self::Channel(channel) => &channel.name,
             Self::Collection(collection) => &collection.title,
             Self::Artist(artist) => &artist.name,
+            Self::Whole(title, _) => title,
             Self::VideoPlaylist(playlist) => &playlist.title,
             Self::Playlists => texts::playlists(),
             Self::Saved => texts::library_saved(),
@@ -143,6 +146,7 @@ impl PartialEq for Page {
             (Self::Channel(a), Self::Channel(b)) => a.id == b.id,
             (Self::Collection(a), Self::Collection(b)) => a.id == b.id,
             (Self::Artist(a), Self::Artist(b)) => a.id == b.id,
+            (Self::Whole(_, a), Self::Whole(_, b)) => a == b,
             (Self::VideoPlaylist(a), Self::VideoPlaylist(b)) => a.id == b.id,
             (Self::Kept(a), Self::Kept(b)) => a == b,
             (Self::Moving(a), Self::Moving(b)) => a == b,
@@ -821,6 +825,7 @@ impl SomeApp {
                 Then::Radio => self.play_song(song.clone(), cx),
                 Then::Rest(from) => self.play_from(&item.items, item.index, from, cx),
             },
+            Media::Video(video) if video.short => self.play_short(item, cx),
             Media::Video(video) => self.play_video(video.clone(), cx),
             media => {
                 if let Some(page) = media.page() {
@@ -915,8 +920,23 @@ impl SomeApp {
 
     /// Plays the Short `item`, with the others of its list above and below it.
     pub fn play_short(&mut self, item: &Item, cx: &mut Context<Self>) {
-        self.shorts = item.items.clone();
-        self.short = item.index;
+        let is_short = |media: &Media| media.video().is_some_and(|video| video.short);
+        (self.shorts, self.short) = if is_short(item.media()) {
+            // Between other videos.
+            let (before, after) = item.items.split_at(item.index);
+            let shorts = |list: &[Media]| {
+                list.iter()
+                    .filter(|media| is_short(media))
+                    .cloned()
+                    .collect()
+            };
+            let (mut list, after): (Vec<Media>, Vec<Media>) = (shorts(before), shorts(after));
+            let at = list.len();
+            list.extend(after);
+            (Items::new(list), at)
+        } else {
+            (item.items.clone(), item.index)
+        };
         self.shorts_opened += 1;
         self.play(Player::Shorts, cx);
         self.open_short(cx);
@@ -1428,6 +1448,7 @@ impl SomeApp {
             Some(Page::Collection(list)) => screens::collection::music(self, ui, list),
             Some(Page::VideoPlaylist(list)) => screens::collection::videos(self, ui, list),
             Some(Page::Artist(artist)) => screens::artist::page(self, ui, artist),
+            Some(Page::Whole(title, whole)) => screens::artist::whole(self, ui, title, whole),
             Some(Page::Playlists) => screens::library::all_playlists(self, ui),
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
@@ -2759,6 +2780,28 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_shelf_of_an_artist_opens_whole(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Artist(sample::an_artist(0)), cx);
+        cx.simulate_resize(size(px(1280.), px(3000.)));
+        click(cx, "whole-shelf-0");
+        app.read_with(cx, |app, _| {
+            let Some(Page::Whole(title, whole)) = app.pages.last() else {
+                panic!("not opened")
+            };
+            assert_eq!(title, "Albums");
+            let found = app.feeds.get(&crate::source::Query::Whole(whole.clone()));
+            assert_eq!(found.items.len(), 24);
+        });
+        // An album in it opens over it.
+        click(cx, "whole-0");
+        app.read_with(cx, |app, _| {
+            assert!(matches!(app.pages.last(), Some(Page::Collection(_))));
+            assert_eq!(app.pages.len(), 3);
+        });
+    }
+
+    #[gpui_kit::test]
     fn a_song_plays_without_leaving_the_page(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         show(&app, Page::Collection(sample::a_collection(0)), cx);
@@ -2928,6 +2971,26 @@ mod tests {
         assert_eq!(short(cx), 6);
         cx.simulate_keystrokes("up up");
         assert_eq!(short(cx), 4);
+    }
+
+    #[gpui_kit::test]
+    fn a_short_between_videos_opens_with_the_other_shorts(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut list = sample::videos(4).to_vec();
+        for index in [1, 3] {
+            if let Media::Video(video) = &mut list[index] {
+                video.short = true;
+            }
+        }
+        let list = Items::new(list);
+        app.update(cx, |app, cx| app.run(&Item::new("found", 3, &list), cx));
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.player, Some(Player::Shorts));
+            assert_eq!((app.shorts.len(), app.short), (2, 1));
+            assert_eq!(app.film.video.id, list[3].id());
+        });
+        app.update(cx, |app, cx| app.run(&Item::new("found", 0, &list), cx));
+        app.read_with(cx, |app, _| assert_eq!(app.player, Some(Player::Video)));
     }
 
     #[test]
@@ -3778,6 +3841,7 @@ mod tests {
                     Some(Page::Channel(sample::a_channel(0))),
                     Some(Page::Collection(sample::a_collection(0))),
                     Some(Page::Artist(sample::an_artist(0))),
+                    Some(Page::Whole("Albums".into(), sample::albums_of(0))),
                     Some(Page::VideoPlaylist(sample::a_playlist(0))),
                     Some(Page::Playlists),
                     Some(Page::Saved),

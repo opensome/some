@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Item, Playlist, YouTube, channel, items, mix};
+use super::{Item, ListKind, Playlist, YouTube, channel, items, mix};
 use crate::innertube::Client;
 use crate::json::Json;
 use crate::{Error, Page, Result, numbers};
@@ -57,6 +57,11 @@ fn read(answer: &Value, id: &str) -> Result<PlaylistPage> {
         let path = "microformat.microformatDataRenderer.thumbnail.thumbnails";
         answer.picture_from(path, items::COVER)
     });
+    // A course's page still has the older form.
+    let course = answer.at("header.playlistHeaderRenderer");
+    let is_course = course
+        .string("saveButton.toggleButtonRenderer.defaultTooltip")
+        .is_some_and(|text| text == "Save course");
     // What the page has under them are other playlists.
     let videos = channel::open_tab(answer).map_or(&[][..], |tab| {
         tab.list("sectionListRenderer.contents.0.itemSectionRenderer.contents")
@@ -65,10 +70,17 @@ fn read(answer: &Value, id: &str) -> Result<PlaylistPage> {
         playlist: Playlist {
             id: id.to_owned(),
             title,
+            kind: if is_course {
+                ListKind::Course
+            } else {
+                ListKind::Playlist
+            },
             square: image.as_ref().is_some_and(|image| image.is_square()),
             thumbnail: image.map(|image| image.url),
-            channel: name,
-            channel_id: owner.and_then(items::linked_channel),
+            channel: name.or_else(|| course.words("ownerText")),
+            channel_id: owner
+                .and_then(items::linked_channel)
+                .or_else(|| course.string("ownerEndpoint.browseEndpoint.browseId")),
             avatar: owner
                 .and_then(|owner| owner.picture("avatars.0.avatarViewModel.image.sources"))
                 .map(|image| image.url),
@@ -76,6 +88,7 @@ fn read(answer: &Value, id: &str) -> Result<PlaylistPage> {
                 .iter()
                 .filter_map(|part| part.words("text"))
                 .find(|text| ["video", "episode"].iter().any(|word| text.contains(word)))
+                .or_else(|| course.words("numVideosText"))
                 .and_then(|text| numbers::count(&text)),
             mix: false,
         },
@@ -87,6 +100,25 @@ fn read(answer: &Value, id: &str) -> Result<PlaylistPage> {
 mod tests {
     use super::*;
     use crate::youtube::tests::read as answer;
+
+    #[test]
+    fn a_course_is_read_from_its_own_header() {
+        let page = json!({
+            "metadata": {"playlistMetadataRenderer": {"title": "All about cubes"}},
+            "header": {"playlistHeaderRenderer": {
+                "ownerText": {"runs": [{"text": "Cubes"}]},
+                "ownerEndpoint": {"browseEndpoint": {"browseId": "UCa"}},
+                "numVideosText": {"runs": [{"text": "16"}, {"text": " videos"}]},
+                "saveButton": {"toggleButtonRenderer": {"defaultTooltip": "Save course"}},
+            }},
+        });
+        let course = read(&page, "PLa").unwrap().playlist;
+        assert_eq!((course.kind, course.videos), (ListKind::Course, Some(16)));
+        assert_eq!(
+            (course.channel.as_deref(), course.channel_id.as_deref()),
+            (Some("Cubes"), Some("UCa"))
+        );
+    }
 
     #[test]
     fn a_playlist_is_read_with_its_videos() {

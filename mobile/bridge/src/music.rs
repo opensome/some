@@ -194,12 +194,43 @@ pub struct Mood {
 pub struct Shelf {
     pub title: String,
     pub items: Vec<MusicItem>,
+    /// What asks for all of it, where an artist has more than fits here
+    pub whole: Option<Whole>,
+}
+
+/// What asks for all of a shelf on an artist's page.
+#[derive(uniffi::Record)]
+pub struct Whole {
+    pub artist: Link,
+    pub id: String,
+    pub params: Option<String>,
+}
+
+impl From<music::Whole> for Whole {
+    fn from(whole: music::Whole) -> Self {
+        Self {
+            artist: whole.artist.into(),
+            id: whole.id,
+            params: whole.params,
+        }
+    }
+}
+
+impl From<Whole> for music::Whole {
+    fn from(whole: Whole) -> Self {
+        Self {
+            artist: whole.artist.into(),
+            id: whole.id,
+            params: whole.params,
+        }
+    }
 }
 
 fn shelves(shelves: Vec<music::Shelf>) -> Vec<Shelf> {
     let shelf = |shelf: music::Shelf| Shelf {
         title: shelf.title,
         items: items(shelf.items),
+        whole: shelf.whole.map(Whole::from),
     };
     shelves.into_iter().map(shelf).collect()
 }
@@ -388,6 +419,11 @@ impl Core {
     /// The page of the artist `id`.
     pub fn artist(&self, id: &str) -> Result<ArtistPage> {
         Ok(self.music.artist(id)?.into())
+    }
+
+    /// All albums or videos of a shelf on an artist's page, or what follows `after` among them.
+    pub fn whole(&self, whole: Whole, after: Option<String>) -> Result<MusicItems> {
+        Ok(self.music.whole(&whole.into(), after.as_deref())?.into())
     }
 
     /// What YouTube Music finds for `words`, of every kind.

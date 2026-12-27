@@ -1,11 +1,11 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::music::{Artist, ArtistPage, Biography, Collection, Link, TopSongs, Watch};
+use some_core::music::{Artist, ArtistPage, Biography, Collection, Link, TopSongs, Watch, Whole};
 
 use crate::{
     app::{Page, SomeApp},
     dimens::*,
-    media::Items,
+    media::{Items, Media},
     source::{About, Query},
     ui::*,
 };
@@ -36,7 +36,15 @@ pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
                 .children(shelves.map(|(index, shelf)| {
                     let key = nth("artist-shelf", index);
                     let tiles = music_shelf(ui, key, &shelf.items, &Then::Radio);
-                    titled(shelf.title.clone(), None, tiles)
+                    let all = shelf.whole.clone().map(|whole| {
+                        let page = Page::Whole(shelf.title.clone(), whole);
+                        let id = nth("whole-shelf", index);
+                        div()
+                            .debug_selector(|| id.into())
+                            .child(show_all(id, ui.open(page)))
+                            .into_any_element()
+                    });
+                    titled(shelf.title.clone(), all, tiles)
                 }))
         }));
     div()
@@ -44,6 +52,24 @@ pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
         .size_full()
         .child(backdrop(artist.picture.as_deref(), ui.width, ui.height))
         .child(scroll_page(ui, "artist", 24., content))
+}
+
+/// All albums or videos of an artist's shelf called `title`.
+pub fn whole(app: &SomeApp, ui: &Ui, title: &str, whole: &Whole) -> Div {
+    const LIST: &str = "whole";
+    let query = Query::Whole(whole.clone());
+    let found = app.feeds.get(&query);
+    let content = feed(ui, &query, &found, &BLANK, |items| match items.first() {
+        Some(Media::Video(_)) => video_grid(ui, LIST, items),
+        _ => card_grid(ui, LIST, COLLECTION_GRID_MIN, items.len(), |index, _| {
+            collection_tile(ui, &Item::new(LIST, index, items))
+        }),
+    });
+    let title = format!("{} · {title}", whole.artist.name);
+    under_bar(
+        page_bar(ui, title, None, None),
+        scroll_page(ui, "whole", 0., content),
+    )
 }
 
 /// Who the artist is, and what plays their songs and others like them.

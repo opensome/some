@@ -12,7 +12,7 @@ use crate::innertube::InnerTube;
 use crate::youtube::{Playlist, Video};
 use crate::{File, Http};
 
-pub use artist::{ArtistPage, Biography, TopSongs};
+pub use artist::{ArtistPage, Biography, TopSongs, Whole};
 pub use home::{Home, Mood, Shelf};
 pub use queue::Watch;
 pub use search::{Found, Match, Search, by_kind};

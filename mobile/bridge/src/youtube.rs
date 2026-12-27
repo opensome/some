@@ -20,6 +20,8 @@ pub struct Video {
     pub views: Option<i64>,
     /// When it was uploaded, in seconds since 1970.
     pub published: Option<i64>,
+    #[uniffi(default = false)]
+    pub short: bool,
 }
 
 impl From<youtube::Video> for Video {
@@ -35,6 +37,7 @@ impl From<youtube::Video> for Video {
             seconds: video.seconds.map(|seconds| seconds as i64),
             views: video.views.map(|views| views as i64),
             published: video.published,
+            short: video.short,
         }
     }
 }
@@ -62,11 +65,43 @@ impl From<youtube::Channel> for Channel {
     }
 }
 
+/// What YouTube calls a playlist.
+#[derive(Clone, Copy, uniffi::Enum)]
+pub enum ListKind {
+    Playlist,
+    Course,
+    Podcast,
+    Album,
+}
+
+impl From<youtube::ListKind> for ListKind {
+    fn from(kind: youtube::ListKind) -> Self {
+        match kind {
+            youtube::ListKind::Playlist => Self::Playlist,
+            youtube::ListKind::Course => Self::Course,
+            youtube::ListKind::Podcast => Self::Podcast,
+            youtube::ListKind::Album => Self::Album,
+        }
+    }
+}
+
+impl From<ListKind> for youtube::ListKind {
+    fn from(kind: ListKind) -> Self {
+        match kind {
+            ListKind::Playlist => Self::Playlist,
+            ListKind::Course => Self::Course,
+            ListKind::Podcast => Self::Podcast,
+            ListKind::Album => Self::Album,
+        }
+    }
+}
+
 /// A playlist, which may be a podcast, or a mix YouTube puts together from a video.
 #[derive(uniffi::Record)]
 pub struct Playlist {
     pub id: String,
     pub title: String,
+    pub kind: ListKind,
     pub thumbnail: Option<String>,
     /// Whether the picture is a square cover rather than a video's frame.
     pub square: bool,
@@ -82,6 +117,7 @@ impl From<youtube::Playlist> for Playlist {
         Self {
             id: playlist.id,
             title: playlist.title,
+            kind: playlist.kind.into(),
             thumbnail: playlist.thumbnail,
             square: playlist.square,
             channel: playlist.channel,
@@ -220,6 +256,9 @@ pub struct Newest {
 pub enum Search {
     All,
     Videos,
+    Shorts,
+    /// What is live now
+    Live,
     Channels,
     Playlists,
 }
@@ -229,8 +268,52 @@ impl From<Search> for youtube::Search {
         match kind {
             Search::All => Self::All,
             Search::Videos => Self::Videos,
+            Search::Shorts => Self::Shorts,
+            Search::Live => Self::Live,
             Search::Channels => Self::Channels,
             Search::Playlists => Self::Playlists,
+        }
+    }
+}
+
+/// What a search finds.
+#[derive(uniffi::Record)]
+pub struct FoundItems {
+    pub list: Items,
+    pub shelves: Vec<FoundShelf>,
+}
+
+/// Things YouTube puts beside each other between the results of a search.
+#[derive(uniffi::Record)]
+pub struct FoundShelf {
+    /// Which of the results of the same [`FoundItems`] it comes before
+    pub at: i32,
+    pub of: FoundShelfOf,
+    pub items: Vec<Item>,
+}
+
+#[derive(uniffi::Enum)]
+pub enum FoundShelfOf {
+    /// The newest videos of the channel of this name
+    Newest {
+        channel: String,
+    },
+    RelatedPlaylists,
+}
+
+impl From<youtube::Found> for FoundItems {
+    fn from(found: youtube::Found) -> Self {
+        let shelf = |shelf: youtube::Shelf| FoundShelf {
+            at: shelf.at as i32,
+            of: match shelf.of {
+                youtube::ShelfOf::Newest(channel) => FoundShelfOf::Newest { channel },
+                youtube::ShelfOf::RelatedPlaylists => FoundShelfOf::RelatedPlaylists,
+            },
+            items: shelf.items.into_iter().map(Item::from).collect(),
+        };
+        Self {
+            list: found.list.into(),
+            shelves: found.shelves.into_iter().map(shelf).collect(),
         }
     }
 }
@@ -343,12 +426,12 @@ impl Core {
     }
 
     /// What YouTube finds for `words`.
-    pub fn search(&self, words: &str, kind: Search) -> Result<Items> {
+    pub fn search(&self, words: &str, kind: Search) -> Result<FoundItems> {
         Ok(self.youtube.search(words, kind.into())?.into())
     }
 
     /// The results of `kind` that `next` leads to.
-    pub fn search_after(&self, next: &str, kind: Search) -> Result<Items> {
+    pub fn search_after(&self, next: &str, kind: Search) -> Result<FoundItems> {
         Ok(self.youtube.search_after(next, kind.into())?.into())
     }
 

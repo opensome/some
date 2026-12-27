@@ -17,10 +17,12 @@ use serde::{Deserialize, Serialize};
 use crate::innertube::InnerTube;
 use crate::{File, Http};
 
+pub(crate) use items::following_list;
+
 pub use channel::{ChannelPage, Tab};
 pub use feed::Newest;
 pub use playlist::PlaylistPage;
-pub use search::Search;
+pub use search::{Found, Search, Shelf, ShelfOf};
 pub use storyboard::{Frame, Storyboard};
 pub use watch::{Chapter, Details, Stream};
 
@@ -49,6 +51,9 @@ pub struct Video {
     /// Where it is, for one on this computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<File>,
+    /// Whether YouTube says that it is a Short. It isn't kept, as some lists don't say it.
+    #[serde(skip)]
+    pub short: bool,
 }
 
 /// A channel, as search lists it.
@@ -64,11 +69,24 @@ pub struct Channel {
     pub verified: bool,
 }
 
+/// What YouTube calls a playlist.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ListKind {
+    #[default]
+    Playlist,
+    Course,
+    Podcast,
+    Album,
+}
+
 /// A playlist, which may be a podcast, or a mix YouTube puts together from a video.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Playlist {
     pub id: String,
     pub title: String,
+    /// Not every list says it.
+    #[serde(default)]
+    pub kind: ListKind,
     pub thumbnail: Option<String>,
     /// Whether the picture is a square cover, such as a podcast's, rather than a video's frame.
     pub square: bool,

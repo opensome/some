@@ -96,6 +96,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         items = SearchPage::items,
         hasNext = SearchPage::hasNext,
         key = SearchItem::url,
+        add = ::addResults,
     )
 
     private val _videoFilter = MutableStateFlow<SearchKind?>(null)
@@ -142,7 +143,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         key = MusicSearchItem::key,
     )
 
-    /** Videos, live streams, channels, and playlists on YouTube, mixed as YouTube orders them. */
+    /**
+     * Videos, live streams, Shorts, channels, and playlists on YouTube, mixed as YouTube orders
+     * them, with the shelves between them.
+     */
     val videos: StateFlow<SearchResults<SearchItem>> = videoSearch.state
 
     /**
@@ -238,6 +242,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
  * One service's results for the current search, a page of type [P] at a time.
  *
  * @param key Tells items apart, since result pages can overlap.
+ * @param add Puts those of a new page after the ones there are, each once.
  */
 private class PagedSearch<T, P>(
     private val scope: CoroutineScope,
@@ -247,6 +252,7 @@ private class PagedSearch<T, P>(
     private val items: (P) -> List<T>,
     private val hasNext: (P) -> Boolean,
     private val key: (T) -> String,
+    private val add: (List<T>, List<T>) -> List<T> = { before, found -> (before + found).distinctBy(key) },
 ) {
     private val _state = MutableStateFlow<SearchResults<T>>(SearchResults.Idle)
     val state: StateFlow<SearchResults<T>> = _state.asStateFlow()
@@ -266,7 +272,7 @@ private class PagedSearch<T, P>(
             _state.value = try {
                 val page = first(query)
                 lastPage = page
-                SearchResults.Loaded(items(page).distinctBy(key), hasMore = hasNext(page))
+                SearchResults.Loaded(add(emptyList(), items(page)), hasMore = hasNext(page))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -300,9 +306,8 @@ private class PagedSearch<T, P>(
                 lastPage = nextPage
                 _state.update { current ->
                     if (current !is SearchResults.Loaded) return@update current
-                    val known = current.items.mapTo(HashSet(), key)
                     current.copy(
-                        items = current.items + items(nextPage).filter { known.add(key(it)) },
+                        items = add(current.items, items(nextPage)),
                         hasMore = hasNext(nextPage),
                         isLoadingMore = false,
                     )

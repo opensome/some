@@ -57,6 +57,7 @@ import dev.odest.some.ui.components.RowLeadingGap
 import dev.odest.some.ui.components.RowCoverSize
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.ui.components.listKindName
 import dev.odest.some.ui.home.CollectionMenu
 import dev.odest.some.ui.home.LocalOpenChannel
 import dev.odest.some.ui.home.MenuCollection
@@ -351,11 +352,11 @@ private fun ChannelPicture(channel: SearchItem.Channel) {
 
 /**
  * A playlist found by a search, as a video card set apart from the videos: covers stacked behind
- * its own, the number of videos on it, and "Playlist" or "Mix" and who made it below. A square
+ * its own, the number of videos on it, and what it is and who made it below. A square
  * cover, such as a podcast's, shows whole. Tapping it opens the playlist; a long press opens its
  * menu.
  *
- * @param showKind Whether the line below names it a playlist or a mix, left out where the chip
+ * @param showKind Whether the line below names what it is, left out where the chip
  *   picked already says so.
  */
 @Composable
@@ -363,18 +364,9 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, mod
     val openPlaylist = LocalOpenVideoPlaylist.current
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) {
-        val menu = MenuCollection.Video(
-            url = playlist.url,
-            title = playlist.title,
-            channelName = playlist.channelName,
-            channelUrl = playlist.channelUrl,
-            thumbnailUrl = playlist.thumbnailUrl,
-            videoCount = playlist.videoCount,
-            squareThumbnail = playlist.squareThumbnail,
-        )
-        CollectionMenu(menu, onDismiss = { menuOpen = false })
+        CollectionMenu(MenuCollection.of(playlist), onDismiss = { menuOpen = false })
     }
-    val kind = stringResource(if (playlist.isMix) R.string.search_mix else R.string.playlist)
+    val kind = if (playlist.isMix) stringResource(R.string.search_mix) else listKindName(playlist.kind)
     VideoCard(
         title = playlist.title,
         // Search results don't carry the maker's picture, so the maker goes in the details instead
@@ -386,12 +378,13 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, mod
         durationSeconds = null,
         details = listOfNotNull(kind.takeIf { showKind }, playlist.channelName).joinToString(" · "),
         downloadKeys = emptyList(),
-        onClick = { openPlaylist(playlist.url) },
+        onClick = { openPlaylist(playlist.url, playlist.kind) },
         onLongClick = { menuOpen = true },
         modifier = modifier,
         titleMinLines = titleMinLines,
         videoCount = playlist.videoCount,
         squareThumbnail = playlist.squareThumbnail,
         stacked = true,
+        listKind = playlist.kind,
     )
 }

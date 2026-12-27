@@ -178,6 +178,7 @@ import dev.odest.some.ui.components.PressedCoverCorner
 import dev.odest.some.ui.home.MediaRow
 import dev.odest.some.ui.components.ImageScrim
 import dev.odest.some.ui.components.OnImage
+import dev.odest.some.ui.components.listKindName
 import androidx.compose.material.icons.filled.GraphicEq
 import dev.odest.some.library.CollectionSort
 import dev.odest.some.library.ListLayout
@@ -394,12 +395,13 @@ internal fun LibraryScreen(
                     thumbnailUrl = SavedCollection::thumbnailUrl,
                     videoTitle = SavedCollection::title,
                     subtitle = SavedCollection::subtitle,
-                    onClick = { card -> openVideoPlaylist(card.id) },
+                    onClick = { card -> openVideoPlaylist(card.id, card.listKind) },
                     onLongClick = { savedMenu = MenuCollection.of(it) },
                     action = showAll(SavedKind.VIDEO),
                     stacked = true,
                     videoCount = SavedCollection::videoCount,
                     squareThumbnail = SavedCollection::squareThumbnail,
+                    listKind = SavedCollection::listKind,
                 )
             }
         }
@@ -525,7 +527,7 @@ internal fun LibraryScreen(
                     onOrder = savedVideoOrder.onOrder,
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
-                    onOpen = { openVideoPlaylist(it.id) },
+                    onOpen = { openVideoPlaylist(it.id, it.listKind) },
                     selection = savedSelection,
                 )
             } else if (!videoGranted) {
@@ -918,7 +920,6 @@ private fun AllSaved(
     selection: KeptSelection? = null,
 ) {
     val gap = if (isVideo) VideoCardGap else ItemGap
-    val playlistLabel = stringResource(R.string.playlist)
     // The collection whose menu is open, with the menu.
     var menu by remember { mutableStateOf<Pair<String, MenuCollection>?>(null) }
     val selecting = selection?.active == true
@@ -989,7 +990,7 @@ private fun AllSaved(
                     durationSeconds = null,
                     // As a playlist in Search: the kind and who made it below, the number of
                     // videos on the cover.
-                    details = listOfNotNull(playlistLabel, item.subtitle).joinToString(" · "),
+                    details = listOfNotNull(listKindName(item.listKind), item.subtitle).joinToString(" · "),
                     downloadKeys = emptyList(),
                     checked = checked,
                     onClick = click,
@@ -998,6 +999,7 @@ private fun AllSaved(
                     videoCount = item.videoCount,
                     stacked = true,
                     squareThumbnail = item.squareThumbnail,
+                    listKind = item.listKind,
                 )
             } else {
                 CollectionGridItem(

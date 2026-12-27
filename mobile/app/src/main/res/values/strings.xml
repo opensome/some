@@ -1,6 +1,5 @@
 <resources>
     <string name="channel_by">by %1$s</string>
-    <string name="channel_video_count">Videos: %1$d</string>
     <string name="app_name" translatable="false">Some</string>
 
     <string name="empty_home">What you watch and listen to will appear here.</string>

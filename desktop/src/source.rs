@@ -19,7 +19,10 @@ use some_core::{
     releases::{self, Release},
     sponsorblock::{Skip, SponsorBlock},
     sync::DeviceSync,
-    youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
+    youtube::{
+        self, ChannelPage, Details, ListKind, Newest, Playlist, Search, ShelfOf, Stream, Tab,
+        YouTube,
+    },
 };
 
 use crate::{
@@ -44,6 +47,8 @@ pub enum Query {
     MusicHome(Option<String>),
     /// The artist with this ID
     Artist(String),
+    /// All of a shelf on an artist's page
+    Whole(music::Whole),
     /// The channel with this ID, and one of its lists or the first one it has
     Channel(String, Option<Tab>),
     /// The videos of the playlist with this ID
@@ -71,6 +76,8 @@ pub struct Part {
     pub items: Vec<Media>,
     /// The rest of a page that isn't one list
     pub shelves: Vec<Shelf<Vec<Media>>>,
+    /// What stands between the items
+    pub between: Vec<Between<Vec<Media>>>,
     pub next: Option<String>,
 }
 
@@ -88,9 +95,18 @@ pub enum About {
 impl About {
     /// Adds to `item` of the list what is true of all of them, so that it isn't said there.
     pub fn complete(&self, item: &mut Media) {
-        let Self::Channel(ChannelPage { channel, .. }) = self else {
+        let Self::Channel(ChannelPage { channel, open, .. }) = self else {
             return;
         };
+        // Among all its playlists they say it themselves.
+        if let Media::Videos(list) = item {
+            list.kind = match open {
+                Some(Tab::Courses) => ListKind::Course,
+                Some(Tab::Podcasts) => ListKind::Podcast,
+                Some(Tab::Releases) => ListKind::Album,
+                _ => list.kind,
+            };
+        }
         let (name, id, avatar) = match item {
             Media::Video(video) => (&mut video.channel, &mut video.channel_id, &mut video.avatar),
             Media::Videos(list) => (&mut list.channel, &mut list.channel_id, &mut list.avatar),
@@ -111,6 +127,26 @@ impl About {
 pub struct Shelf<I = Items> {
     pub title: String,
     pub items: I,
+    /// What asks for all of it, if there is more
+    pub whole: Option<music::Whole>,
+}
+
+/// Items that stand beside each other between those of a list.
+#[derive(Clone)]
+pub struct Between<I = Items> {
+    /// Which of the list's items they come before
+    pub at: usize,
+    pub of: Of,
+    pub items: I,
+}
+
+/// What stands between the items of a list.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Of {
+    Shorts,
+    /// The newest videos of the channel of this name
+    Newest(String),
+    RelatedPlaylists,
 }
 
 impl Part {
@@ -410,6 +446,7 @@ impl Source for Online {
                     ..Part::from(shelves).about(About::Artist(page))
                 })
             }
+            (Query::Whole(whole), after) => Ok(self.music().whole(whole, after)?.into()),
             (Query::Channel(..) | Query::Playlist(_), Some(next)) => {
                 Ok(self.youtube.after(next)?.into())
             }
@@ -432,6 +469,7 @@ impl Source for Online {
                 let shelf = |(kind, items): (_, Vec<music::Item>)| Shelf {
                     title: words::kind(kind).to_owned(),
                     items: items.into_iter().map(Media::from).collect(),
+                    whole: None,
                 };
                 Ok(Part {
                     items: best.map(Media::from).collect(),
@@ -490,11 +528,29 @@ impl<T: Into<Media>> From<Page<T>> for Part {
     }
 }
 
+impl From<youtube::Found> for Part {
+    fn from(found: youtube::Found) -> Self {
+        let between = |shelf: youtube::Shelf| Between {
+            at: shelf.at,
+            of: match shelf.of {
+                ShelfOf::Newest(channel) => Of::Newest(channel),
+                ShelfOf::RelatedPlaylists => Of::RelatedPlaylists,
+            },
+            items: shelf.items.into_iter().map(Media::from).collect(),
+        };
+        Self {
+            between: found.shelves.into_iter().map(between).collect(),
+            ..Self::from(found.list)
+        }
+    }
+}
+
 impl From<Vec<music::Shelf>> for Part {
     fn from(shelves: Vec<music::Shelf>) -> Self {
         let shelf = |shelf: music::Shelf| Shelf {
             title: shelf.title,
             items: shelf.items.into_iter().map(Media::from).collect(),
+            whole: shelf.whole,
         };
         Self {
             shelves: shelves.into_iter().map(shelf).collect(),
@@ -566,6 +622,29 @@ mod tests {
     }
 
     #[test]
+    fn what_is_among_a_channels_courses_is_a_course() {
+        let kind = |open| {
+            let about = About::Channel(ChannelPage {
+                channel: sample::a_channel(1),
+                handle: None,
+                banner: None,
+                tabs: Vec::new(),
+                open: Some(open),
+                list: Page::default(),
+            });
+            let mut list = Media::Videos(Playlist::default());
+            about.complete(&mut list);
+            match list {
+                Media::Videos(list) => list.kind,
+                _ => unreachable!(),
+            }
+        };
+        assert_eq!(kind(Tab::Courses), ListKind::Course);
+        assert_eq!(kind(Tab::Podcasts), ListKind::Podcast);
+        assert_eq!(kind(Tab::Playlists), ListKind::Playlist);
+    }
+
+    #[test]
     fn refused_feeds_rest_while_the_lists_stand_in() {
         let (asked, feeds) = (std::cell::Cell::new(0), Feeds::default());
         let newest = |answer: Result<Newest>| {
@@ -603,6 +682,7 @@ mod tests {
             let shelf = music::Shelf {
                 title: "Example".into(),
                 items: vec![music::Item::Song(sample::a_song(1))],
+                whole: None,
             };
             let kept = KeptHome {
                 at: words::now() - ago,

@@ -60,7 +60,9 @@ import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.SavedCollection
 import dev.odest.some.youtube.SavedCollections
 import androidx.compose.material.icons.outlined.CheckCircle
+import dev.odest.some.core.ListKind
 import dev.odest.some.youtube.SavedKind
+import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.YouTubeVideo
 import dev.odest.some.youtube.savedMusic
 import dev.odest.some.youtube.toMusicCollection
@@ -89,6 +91,7 @@ sealed interface MenuCollection {
         override val thumbnailUrl: String?,
         val videoCount: Long? = null,
         val squareThumbnail: Boolean = false,
+        val listKind: ListKind = ListKind.PLAYLIST,
     ) : MenuCollection {
         override val subtitle get() = channelName
     }
@@ -105,8 +108,21 @@ sealed interface MenuCollection {
                 thumbnailUrl = saved.thumbnailUrl,
                 videoCount = saved.videoCount,
                 squareThumbnail = saved.squareThumbnail,
+                listKind = saved.listKind,
             )
         }
+
+        /** A playlist YouTube lists. */
+        fun of(playlist: SearchItem.Playlist): MenuCollection = Video(
+            url = playlist.url,
+            title = playlist.title,
+            channelName = playlist.channelName,
+            channelUrl = playlist.channelUrl,
+            thumbnailUrl = playlist.thumbnailUrl,
+            videoCount = playlist.videoCount,
+            squareThumbnail = playlist.squareThumbnail,
+            listKind = playlist.kind,
+        )
     }
 }
 
@@ -122,6 +138,7 @@ private fun MenuCollection.toSaved(): SavedCollection = when (this) {
         videoCount = videoCount,
         squareThumbnail = squareThumbnail,
         channelUrl = channelUrl,
+        listKind = listKind,
     )
 }
 

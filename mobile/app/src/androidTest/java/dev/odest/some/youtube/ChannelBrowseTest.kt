@@ -33,6 +33,15 @@ class ChannelBrowseTest {
     }
 
     @Test
+    fun searchFindsShortsAndLiveStreamsAlone() = runBlocking {
+        val shorts = YouTube.search("blender animation", SearchKind.SHORTS)
+        assertTrue(shorts.items.isNotEmpty() && shorts.items.all { it is SearchItem.Video && it.video.isShort })
+        assertTrue(YouTube.videos(YouTube.searchAfter(shorts).items).any { it.isShort })
+        val live = YouTube.videos(YouTube.search("news", SearchKind.LIVE).items)
+        assertTrue(live.isNotEmpty() && live.all { it.isLive })
+    }
+
+    @Test
     fun aMixGoesOnFromItsAddress() = runBlocking {
         val mix = YouTube.playlist("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ")
         assertEquals("YouTube", mix.channelName)

@@ -10,6 +10,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   HLS lists, storyboards, a cache of files, and the store of what the user keeps.
 - YouTube search in the app: results of every kind and by filter, more on scrolling, suggestions, past
   searches, failure and retry. Tried with real answers at both window sizes and without a network.
+  Shorts and live streams have filters of their own, and courses and podcasts go by their name. The shelves
+  of a channel's newest videos and of related playlists were only seen with made-up content.
 - Links to videos and songs play when they are pasted into the search. Tried with a real one of each.
 - YouTube playback: quality and Auto, speed, dubs, subtitles, chapters, live streams, Shorts, frames
   over the seek bar, holding down for 2x, playing on from where a video was left, and recovering from a
@@ -27,7 +29,7 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Channels with each of their lists, playlists of videos with Play all and Shuffle, and what is live
   now. Tried with real channels of every kind, one without lists, and a playlist of 200 videos to its
   end.
-- Artists with their top songs, Shuffle, Mix, and shelves; albums and playlists of songs; the home page
+- Artists with their top songs, Shuffle, Mix, and shelves, each with all of it where there is more; albums and playlists of songs; the home page
   of music with its moods and what is new. Tried with real pages at both window sizes, and by playing
   Shuffle, Mix, and a list of 148 songs.
 - Subscriptions: from a channel's page, a search, or a file of Google Takeout; their newest videos and

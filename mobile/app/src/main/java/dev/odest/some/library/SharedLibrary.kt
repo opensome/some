@@ -168,6 +168,7 @@ internal fun Collection.toSaved() = SavedCollection(
 internal fun SavedCollection.toPlaylist() = Playlist(
     id = collectionId(kind, id),
     title = title,
+    kind = listKind,
     thumbnail = thumbnailUrl,
     square = squareThumbnail,
     channel = subtitle,
@@ -187,6 +188,7 @@ internal fun Playlist.toSaved() = SavedCollection(
     videoCount = videos,
     squareThumbnail = square,
     channelUrl = channelId?.let(YouTube::channelUrl),
+    listKind = kind,
 )
 
 private const val ARTISTS_APART = ", "

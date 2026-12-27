@@ -8,13 +8,13 @@ use std::{
 };
 
 use gpui_kit::{prelude::*, *};
-use some_core::Result;
+use some_core::{Result, youtube::Search};
 
 use crate::{
     app::{Page, SomeApp},
     language::texts,
     media::{Items, Media},
-    source::{About, Part, Query, Shelf},
+    source::{About, Between, Of, Part, Query, Shelf},
 };
 
 /// How many lists are kept to show them at once when their page comes back.
@@ -29,6 +29,10 @@ pub enum State {
     Ready,
 }
 
+/// How many Shorts a search has to find at once for them to stand in a shelf of their own. Fewer would
+/// leave it empty.
+const SHELF: usize = 5;
+
 /// A list as far as it is there.
 #[derive(Clone)]
 pub struct Feed {
@@ -36,6 +40,8 @@ pub struct Feed {
     pub about: Option<Rc<About>>,
     pub items: Items,
     pub shelves: Rc<Vec<Shelf>>,
+    /// The shelves that stand between the `items`, in their order.
+    pub between: Rc<Vec<Between>>,
     /// How it is with the part asked for last.
     pub state: State,
     /// Whether more follows what is there.
@@ -46,6 +52,7 @@ struct Entry {
     about: Option<Rc<About>>,
     items: Items,
     shelves: Rc<Vec<Shelf>>,
+    between: Rc<Vec<Between>>,
     state: State,
     next: Option<String>,
     asked: Instant,
@@ -61,6 +68,7 @@ impl Default for Entry {
             about: None,
             items: Items::default(),
             shelves: Rc::default(),
+            between: Rc::default(),
             state: State::Loading,
             next: None,
             asked: Instant::now(),
@@ -68,6 +76,57 @@ impl Default for Entry {
             task: None,
         }
     }
+}
+
+impl Entry {
+    /// Takes the Shorts out of `new`, which comes after what is there, if they fill a shelf. There is only
+    /// one, which the later ones go to. What was there before it stays as it is, for nothing should move
+    /// that somebody is looking at.
+    fn shelve(&mut self, new: &mut Vec<Media>, between: &mut Vec<Between<Vec<Media>>>) {
+        let is_short = |media: &Media| media.video().is_some_and(|video| video.short);
+        let count = new.iter().filter(|media| is_short(media)).count();
+        let is_there = self.between.iter().any(|shelf| shelf.of == Of::Shorts);
+        if !is_there && count < SHELF {
+            return;
+        }
+        let at = new.iter().take_while(|media| !is_short(media)).count();
+        let items = take_out(new, between, is_short);
+        if is_there {
+            let shelves = Rc::make_mut(&mut self.between).iter_mut();
+            for shelf in shelves.filter(|shelf| shelf.of == Of::Shorts) {
+                Items::make_mut(&mut shelf.items).extend(items.iter().cloned());
+            }
+        } else {
+            let of = Of::Shorts;
+            between.push(Between { at, of, items });
+        }
+    }
+}
+
+/// Takes those that are `unwanted` out of `items`, and moves up what is `between` them.
+fn take_out(
+    items: &mut Vec<Media>,
+    between: &mut [Between<Vec<Media>>],
+    mut unwanted: impl FnMut(&Media) -> bool,
+) -> Vec<Media> {
+    let all = std::mem::take(items);
+    let count = all.len();
+    let mut taken = Vec::new();
+    // How many of the items before each place stay.
+    let mut places = Vec::with_capacity(count + 1);
+    for media in all {
+        places.push(items.len());
+        if unwanted(&media) {
+            taken.push(media);
+        } else {
+            items.push(media);
+        }
+    }
+    places.push(items.len());
+    for shelf in between {
+        shelf.at = places[shelf.at.min(count)];
+    }
+    taken
 }
 
 #[derive(Default)]
@@ -94,6 +153,7 @@ impl Feeds {
             about: entry.about.clone(),
             items: entry.items.clone(),
             shelves: entry.shelves.clone(),
+            between: entry.between.clone(),
             state: entry.state,
             more: entry.next.is_some(),
         }
@@ -129,30 +189,41 @@ impl Feeds {
         }
         let about = entry.about.clone();
         // Parts can overlap.
+        let shorts = entry.between.iter().filter(|shelf| shelf.of == Of::Shorts);
+        let shelved = shorts.flat_map(|shorts| shorts.items.iter());
         let mut known: HashSet<String> = entry
             .items
             .iter()
+            .chain(shelved)
             .map(|item| item.id().to_owned())
             .collect();
-        let new = part
-            .items
-            .into_iter()
-            .filter(|item: &Media| known.insert(item.id().to_owned()))
-            .map(|mut item| {
-                if let Some(about) = &about {
-                    about.complete(&mut item);
-                }
-                item
-            });
+        let (mut new, mut between) = (part.items, part.between);
+        take_out(&mut new, &mut between, |item| {
+            !known.insert(item.id().to_owned())
+        });
+        if let Some(about) = &about {
+            new.iter_mut().for_each(|item| about.complete(item));
+        }
+        let is_new = !new.is_empty();
+        if matches!(query, Query::Videos(_, Search::All)) {
+            entry.shelve(&mut new, &mut between);
+        }
+        between.sort_by_key(|shelf| shelf.at);
+        let before = entry.items.len();
+        Rc::make_mut(&mut entry.between).extend(between.into_iter().map(|shelf| Between {
+            at: before + shelf.at,
+            of: shelf.of,
+            items: Items::new(shelf.items),
+        }));
         let shelf = |shelf: Shelf<_>| Shelf {
             title: shelf.title,
             items: Items::new(shelf.items),
+            whole: shelf.whole,
         };
         Rc::make_mut(&mut entry.shelves).extend(part.shelves.into_iter().map(shelf));
-        let count = entry.items.len();
         Items::make_mut(&mut entry.items).extend(new);
         // A part with nothing new would be asked for again and again.
-        entry.next = part.next.filter(|_| entry.items.len() > count);
+        entry.next = part.next.filter(|_| is_new);
         entry.state = State::Ready;
     }
 }
@@ -394,7 +465,7 @@ mod tests {
     use super::*;
     use crate::sample;
     use core::prelude::v1::test;
-    use some_core::{Error, youtube::Search};
+    use some_core::Error;
 
     fn part(videos: std::ops::Range<usize>, next: Option<&str>) -> Result<Part> {
         Ok(Part {
@@ -431,6 +502,101 @@ mod tests {
         // A part that brings nothing new is the last.
         feeds.receive(&query, part(1..4, Some("c")));
         assert!(!feeds.get(&query).more);
+    }
+
+    #[test]
+    fn many_shorts_go_to_one_shelf() {
+        // The numbers of its videos, those of Shorts with a minus.
+        let found = |ids: &[i32]| {
+            let video = |id: &i32| {
+                Media::Video(some_core::youtube::Video {
+                    id: id.to_string(),
+                    short: *id < 0,
+                    ..Default::default()
+                })
+            };
+            Ok(Part {
+                items: ids.iter().map(video).collect(),
+                next: Some("more".into()),
+                ..Part::default()
+            })
+        };
+        let ids = |items: &Items| -> Vec<i32> {
+            let ids = items.iter().map(|item| item.id().parse().unwrap());
+            ids.collect()
+        };
+        let all = Query::Videos("words".into(), Search::All);
+        let mut feeds = Feeds::default();
+        feeds.get(&all);
+        // Four aren't enough, and stay where they are for good.
+        feeds.receive(&all, found(&[1, -1, -2, 2, -3, -4]));
+        assert!(feeds.get(&all).between.is_empty());
+        feeds.receive(&all, found(&[3, -5, 4, -6, -7, -8, 5, -9]));
+        // The next ones join them, each once.
+        feeds.receive(&all, found(&[-9, -10, 6]));
+        let feed = feeds.get(&all);
+        assert_eq!(ids(&feed.items), [1, -1, -2, 2, -3, -4, 3, 4, 5, 6]);
+        let [shorts] = &feed.between[..] else {
+            panic!("not one shelf")
+        };
+        assert_eq!(shorts.at, 7);
+        assert_eq!(ids(&shorts.items), [-5, -6, -7, -8, -9, -10]);
+        // Nothing but Shorts isn't the end.
+        feeds.receive(&all, found(&[-11]));
+        assert!(feeds.get(&all).more);
+
+        // Where only they were asked for, they are the list.
+        let only = Query::Videos("words".into(), Search::Shorts);
+        feeds.get(&only);
+        feeds.receive(&only, found(&[-1, -2, -3, -4, -5]));
+        let feed = feeds.get(&only);
+        assert_eq!((feed.items.len(), feed.between.len()), (5, 0));
+    }
+
+    #[test]
+    fn a_shelf_stays_where_it_was_between_the_others() {
+        let video = |id: usize, short| {
+            Media::Video(some_core::youtube::Video {
+                id: id.to_string(),
+                short,
+                ..Default::default()
+            })
+        };
+        let shelf = |at, name: &str| Between {
+            at,
+            of: Of::Newest(name.into()),
+            items: vec![video(100, false)],
+        };
+        let query = Query::Videos("words".into(), Search::All);
+        let mut feeds = Feeds::default();
+        feeds.get(&query);
+        feeds.receive(&query, part(0..2, Some("a")));
+        // Five Shorts and a video that is there already are before the second shelf.
+        let mut items = part(1..3, None).unwrap().items;
+        items.extend((0..5).map(|id| video(id, true)));
+        items.push(video(9, false));
+        feeds.receive(
+            &query,
+            Ok(Part {
+                between: vec![shelf(1, "one"), shelf(7, "two"), shelf(8, "three")],
+                items,
+                ..Part::default()
+            }),
+        );
+        let feed = feeds.get(&query);
+        assert_eq!(feed.items.len(), 4);
+        let shelves = feed.between.iter();
+        let shelves: Vec<_> = shelves.map(|shelf| (shelf.at, shelf.of.clone())).collect();
+        let newest = |name: &str| Of::Newest(name.into());
+        assert_eq!(
+            shelves,
+            [
+                (2, newest("one")),
+                (3, newest("two")),
+                (3, Of::Shorts),
+                (4, newest("three")),
+            ]
+        );
     }
 
     #[test]
