@@ -49,17 +49,17 @@ pub struct Search {
 
 /// Something that was found.
 #[derive(Clone, Debug, PartialEq, Serialize)]
-struct Hit {
-    title: String,
+pub struct Hit {
+    pub title: String,
     /// Whose it is
-    by: Option<String>,
+    pub by: Option<String>,
     /// What else YouTube Music says of an album or a playlist, such as of which year it is
     details: Option<String>,
     seconds: Option<u64>,
     live: bool,
     /// How many videos a playlist has
     videos: Option<u64>,
-    link: String,
+    pub link: String,
 }
 
 impl Hit {
@@ -197,14 +197,38 @@ fn by(artists: &[music::Link]) -> Option<String> {
     Some(names(artists)).filter(|names| !names.is_empty())
 }
 
-pub fn run(search: &Search) -> std::result::Result<(), Trouble> {
+/// The hits of `search`, while whoever waits for them sees that.
+fn look(search: &Search) -> std::result::Result<Vec<Hit>, Trouble> {
     let looking = waiting(format!("Looking for {}", search.words.join(" ")));
     let found = search.find(&Online::new());
     looking.finish_and_clear();
-    let hits = found.map_err(|error| match error {
+    found.map_err(|error| match error {
         Error::Stopped => Trouble::Stopped,
         error => Trouble::Failed(format!("couldn't search: {error}")),
-    })?;
+    })
+}
+
+/// The first song that YouTube Music finds for `name`, or the first `video` that YouTube does.
+pub fn first(name: String, video: bool) -> std::result::Result<Hit, Trouble> {
+    let search = Search {
+        words: vec![name],
+        music: !video,
+        albums: false,
+        playlists: false,
+        limit: 1,
+        json: false,
+    };
+    let hits = look(&search)?;
+    if is_stopped() {
+        // While the answer was on its way.
+        return Err(Trouble::Stopped);
+    }
+    let first = hits.into_iter().next();
+    first.ok_or_else(|| Trouble::Failed("nothing was found".into()))
+}
+
+pub fn run(search: &Search) -> std::result::Result<(), Trouble> {
+    let hits = look(search)?;
     if search.json {
         give(json(&hits));
         return Ok(());
