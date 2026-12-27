@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.ShortDetailsGap
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -75,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.core.ChannelTab
+import dev.odest.some.core.ListKind
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
@@ -85,15 +87,15 @@ import java.text.NumberFormat
 
 val LocalOpenChannel = staticCompositionLocalOf<(String) -> Unit> { {} }
 
-/** Opens a YouTube playlist's page from its URL, from anywhere. */
-val LocalOpenVideoPlaylist = staticCompositionLocalOf<(String) -> Unit> { {} }
+/** Opens a YouTube playlist's page from its URL and what it is, from anywhere. */
+val LocalOpenVideoPlaylist = staticCompositionLocalOf<(String, ListKind) -> Unit> { { _, _ -> } }
 private val Avatar = 80.dp
 /** A video's or a horizontal playlist's cover beside its row's text. */
 private val Cover = 140.dp
 /** Between a live stream's dot and its viewers. */
 private val LiveDotGap = 6.dp
 /** The narrowest a Short gets in its grid: two side by side on a phone, more on wider windows. */
-private val ShortMinWidth = 160.dp
+internal val ShortMinWidth = 160.dp
 /** The narrowest a playlist gets in its grid, as a Short: two side by side on a phone. */
 private val PlaylistMinWidth = ShortMinWidth
 /** A grid item's title, a little in from its cover's rounded edges, as on the shelves. */
@@ -175,14 +177,15 @@ internal class ChannelViewModel : ViewModel() {
 @Composable
 internal fun ChannelScreen(
     url: String, bottomPadding: Dp, onBack: () -> Unit,
-    onPlaylist: (String) -> Unit, onVideo: (YouTubeVideo) -> Unit,
+    onPlaylist: (String, ListKind) -> Unit, onVideo: (YouTubeVideo) -> Unit,
     onShort: (List<YouTubeVideo>, Int) -> Unit,
     onPlayAll: (List<YouTubeVideo>) -> Unit,
     playlistMode: Boolean = false,
+    playlistKind: ListKind = ListKind.PLAYLIST,
     onArtwork: (String?) -> Unit = {},
 ) {
     if (playlistMode) {
-        VideoPlaylistScreen(url, bottomPadding, onBack, onVideo, onPlayAll, onArtwork)
+        VideoPlaylistScreen(url, playlistKind, bottomPadding, onBack, onVideo, onPlayAll, onArtwork)
         return
     }
     val model: ChannelViewModel = viewModel(key = url)
@@ -382,7 +385,7 @@ internal fun ChannelScreen(
                     verticalArrangement = Arrangement.spacedBy(ItemGap),
                 ) {
                     items(playlists, key = { it.url }) { item ->
-                        PlaylistGridItem(item, squareFrames, titleLines, onClick = { onPlaylist(item.url) })
+                        PlaylistGridItem(item, squareFrames, titleLines, onClick = { onPlaylist(item.url, item.kind) })
                     }
                     if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -495,8 +498,9 @@ internal fun MediaRow(image: Any?, title: String, details: String, duration: Lon
     }
 }
 
+/** A Short in a grid: its title on its picture, with [details] below where they are known. */
 @Composable
-private fun ShortTile(video: YouTubeVideo, modifier: Modifier, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+internal fun ShortTile(video: YouTubeVideo, modifier: Modifier, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, details: String = "") {
     Box(modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(CoverCorner))
         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         .semantics { selected = checked }
@@ -505,8 +509,12 @@ private fun ShortTile(video: YouTubeVideo, modifier: Modifier, checked: Boolean,
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
             .background(rememberImageTextGradient())
             .padding(start = ShortTextPadding, end = ShortTextPadding, top = GroupGap, bottom = ShortTextPadding),
+            verticalArrangement = Arrangement.spacedBy(ShortDetailsGap),
         ) {
             Text(video.title, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (details.isNotEmpty()) {
+                Text(details, style = MaterialTheme.typography.bodySmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (checked) SelectionOverlay()
     }
@@ -527,16 +535,7 @@ private fun PlaylistGridItem(item: SearchItem.Playlist, squareFrame: Boolean, ti
         MaterialTheme.motionScheme.fastSpatialSpec(), label = "corner")
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) {
-        val menu = MenuCollection.Video(
-            url = item.url,
-            title = item.title,
-            channelName = item.channelName,
-            channelUrl = item.channelUrl,
-            thumbnailUrl = item.thumbnailUrl,
-            videoCount = item.videoCount,
-            squareThumbnail = item.squareThumbnail,
-        )
-        CollectionMenu(menu, onDismiss = { menuOpen = false })
+        CollectionMenu(MenuCollection.of(item), onDismiss = { menuOpen = false })
     }
     Column(Modifier.clip(RoundedCornerShape(corner))
         .combinedClickable(interactionSource = interactions, indication = ripple(),
@@ -547,7 +546,7 @@ private fun PlaylistGridItem(item: SearchItem.Playlist, squareFrame: Boolean, ti
                 AsyncImage(item.thumbnailUrl, null, contentScale = ContentScale.Crop,
                     modifier = if (item.squareThumbnail && !squareFrame) Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
                         else Modifier.fillMaxSize())
-                CoverBadges(videoCount = item.videoCount)
+                CoverBadges(videoCount = item.videoCount, listKind = item.kind)
             }
         }
         Text(item.title, style = MaterialTheme.typography.titleSmall, minLines = titleLines, maxLines = 2,

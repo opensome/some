@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.core.ListKind
 import dev.odest.some.download.Downloads
 import dev.odest.some.player.formatTime
 import dev.odest.some.youtube.YouTubeVideo
@@ -149,6 +150,8 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
  * @param onLongClick Opens what else can be done with the video, or null if there is nothing.
  * @param titleMinLines Keeps cards side by side the same height when their titles differ.
  * @param videoCount A playlist's number of videos, shown at the thumbnail's top end.
+ * @param listKind What a playlist is, which says what the number counts.
+ * @param isShort Whether the video is a Short, which the thumbnail says.
  * @param stacked Draws a playlist's thumbnail in a [PlaylistStack], so it doesn't pass for a video.
  * @param squareThumbnail Shows a square thumbnail, such as a podcast's cover, whole in the middle
  * of the 16:9 frame instead of cropping it.
@@ -176,6 +179,8 @@ fun VideoCard(
     squareThumbnail: Boolean = false,
     iconCover: ImageVector? = null,
     checked: Boolean = false,
+    listKind: ListKind = ListKind.PLAYLIST,
+    isShort: Boolean = false,
 ) {
     val openChannel = LocalOpenChannel.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -216,10 +221,10 @@ fun VideoCard(
         ) {
             if (stacked) {
                 PlaylistStack(CardCoverCorner) {
-                    Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover)
+                    Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover, listKind = listKind)
                 }
             } else {
-                Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover, checked)
+                Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover, checked, isShort = isShort)
             }
             if (channelName != null) {
                 Row(
@@ -287,7 +292,8 @@ fun VideoCard(
         channelName = video.channelName,
         channelAvatarUrl = video.channelAvatarUrl,
         channelUrl = video.channelUrl,
-        thumbnail = video.thumbnailUrl,
+        // A Short's own picture is upright, and its frame would only show the middle of it.
+        thumbnail = if (video.isShort) video.videoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" } else video.thumbnailUrl,
         isLive = video.isLive,
         durationSeconds = video.durationSeconds,
         details = details,
@@ -297,6 +303,7 @@ fun VideoCard(
         modifier = modifier,
         titleMinLines = titleMinLines,
         checked = checked,
+        isShort = video.isShort,
     )
 }
 
@@ -312,6 +319,8 @@ private fun Thumbnail(
     square: Boolean,
     iconCover: ImageVector?,
     checked: Boolean = false,
+    listKind: ListKind = ListKind.PLAYLIST,
+    isShort: Boolean = false,
 ) {
     Box(
         modifier = Modifier
@@ -348,7 +357,7 @@ private fun Thumbnail(
             },
         )
         // The avatar overlaps the bottom start, so the bottom end stays clear for the length.
-        CoverBadges(videoCount = videoCount, durationSeconds = durationSeconds, isLive = isLive)
+        CoverBadges(videoCount, durationSeconds, isLive, listKind, isShort)
         // The same keys every time, so each is read on every pass.
         val progress = downloadKeys.map { downloadProgress(it) }.firstOrNull { it != null }
         AnimatedVisibility(visible = progress != null, enter = fadeIn(), exit = fadeOut()) {

@@ -2,6 +2,7 @@ package dev.odest.some.youtube
 
 import android.content.Context
 import dev.odest.some.core.KeptList
+import dev.odest.some.core.ListKind
 import dev.odest.some.library.SharedLibrary
 import dev.odest.some.library.collectionId
 import dev.odest.some.library.toCollection
@@ -19,6 +20,7 @@ enum class SavedKind { MUSIC, VIDEO }
  * @param videoCount How many videos a video playlist had when saved, if known.
  * @param squareThumbnail Whether a video playlist's cover is square, such as a podcast's.
  * @param channelUrl The channel that made a video playlist, if known.
+ * @param listKind What YouTube calls a video playlist.
  * @param artistLinks The artists a music collection's subtitle names.
  */
 data class SavedCollection(
@@ -30,6 +32,7 @@ data class SavedCollection(
     val videoCount: Long? = null,
     val squareThumbnail: Boolean = false,
     val channelUrl: String? = null,
+    val listKind: ListKind = ListKind.PLAYLIST,
     val artistLinks: List<MusicArtistLink> = emptyList(),
 )
 

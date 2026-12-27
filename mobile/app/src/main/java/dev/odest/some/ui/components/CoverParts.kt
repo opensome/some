@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
@@ -35,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.odest.some.R
+import dev.odest.some.core.ListKind
 import dev.odest.some.player.formatTime
 
 // What covers share wherever they show: the badges on them, the stack behind a playlist's, and the
@@ -79,24 +81,52 @@ private val BadgeVerticalPadding = 4.dp
 private val BadgeIconSize = 16.dp
 private val BadgeIconGap = 4.dp
 
+/** What YouTube calls a list: a playlist, a course, a podcast, or an album. */
+@Composable
+fun listKindName(kind: ListKind): String = stringResource(
+    when (kind) {
+        ListKind.PLAYLIST -> R.string.playlist
+        ListKind.COURSE -> R.string.course
+        ListKind.PODCAST -> R.string.podcast
+        ListKind.ALBUM -> R.string.album
+    },
+)
+
+/** How much is in a list, in what its [kind] is made of. */
+@Composable
+fun listCount(count: Long, kind: ListKind): String {
+    val text = when (kind) {
+        ListKind.COURSE -> R.plurals.lesson_count
+        ListKind.PODCAST -> R.plurals.episode_count
+        ListKind.PLAYLIST, ListKind.ALBUM -> R.plurals.video_count
+    }
+    return pluralStringResource(text, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
+}
+
 /**
  * The badges a cover shows, each in its place: how many videos a playlist holds at the top end,
- * and a video's length, or the live badge for a stream, at the bottom end. Null leaves one out.
+ * in the words of its [listKind], and a video's length, or the live badge for a stream, at the
+ * bottom end, where a Short is named one. Null leaves one out.
  */
 @Composable
 fun BoxScope.CoverBadges(
     videoCount: Long? = null,
     durationSeconds: Long? = null,
     isLive: Boolean = false,
+    listKind: ListKind = ListKind.PLAYLIST,
+    isShort: Boolean = false,
 ) {
     if (videoCount != null) {
-        CountBadge(videoCount, Modifier.align(Alignment.TopEnd).padding(BadgeInset))
+        CountBadge(videoCount, listKind, Modifier.align(Alignment.TopEnd).padding(BadgeInset))
     }
     if (isLive) {
         LiveBadge(Modifier.align(Alignment.BottomEnd).padding(BadgeInset))
-    } else if (durationSeconds != null) {
+    } else if (durationSeconds != null || isShort) {
         CoverBadge(
-            text = formatTime(durationSeconds * 1_000),
+            text = listOfNotNull(
+                stringResource(R.string.channel_shorts).takeIf { isShort },
+                durationSeconds?.let { formatTime(it * 1_000) },
+            ).joinToString(" · "),
             container = ImageBadgeColor,
             content = OnImage,
             modifier = Modifier.align(Alignment.BottomEnd).padding(BadgeInset),
@@ -104,15 +134,15 @@ fun BoxScope.CoverBadges(
     }
 }
 
-/** A playlist's number of videos with the playlist icon, on its cover. */
+/** A playlist's number of videos with the playlist icon, or a course's with a graduation cap, on its cover. */
 @Composable
-private fun CountBadge(count: Long, modifier: Modifier) {
+private fun CountBadge(count: Long, kind: ListKind, modifier: Modifier) {
     CoverBadge(
-        text = pluralStringResource(R.plurals.video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count),
+        text = listCount(count, kind),
         container = ImageBadgeColor,
         content = OnImage,
         modifier = modifier,
-        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+        icon = if (kind == ListKind.COURSE) Icons.Filled.School else Icons.AutoMirrored.Filled.PlaylistPlay,
     )
 }
 

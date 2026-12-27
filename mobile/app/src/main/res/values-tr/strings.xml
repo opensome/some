@@ -1,6 +1,5 @@
 <resources>
     <string name="channel_by">%1$s tarafından</string>
-    <string name="channel_video_count">Video: %1$d</string>
 
     <string name="empty_home">İzlediklerin ve dinlediklerin burada görünecek.</string>
 

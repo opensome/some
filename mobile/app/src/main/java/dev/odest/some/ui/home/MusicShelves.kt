@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -125,6 +126,7 @@ import dev.odest.some.ui.components.avatarShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import dev.odest.some.core.ListKind
 import dev.odest.some.youtube.MusicShelf
 import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.delay
@@ -337,9 +339,11 @@ internal fun <T> FilterChipRow(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
 ) {
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     LazyRow(
+        state = state,
         contentPadding = PaddingValues(horizontal = EdgePadding),
         horizontalArrangement = Arrangement.spacedBy(ItemGap),
         modifier = modifier,
@@ -768,7 +772,13 @@ internal fun EmptyShelf(title: String, message: String, icon: ImageVector, wide:
  * as YouTube Music does.
  */
 @Composable
-internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicTrack) -> Unit, onLongClick: (MusicTrack) -> Unit) {
+internal fun VideoShelf(
+    title: String,
+    videos: List<MusicVideo>,
+    onPlay: (MusicTrack) -> Unit,
+    onLongClick: (MusicTrack) -> Unit,
+    action: (@Composable () -> Unit)? = null,
+) {
     VideoShelf(
         title = title,
         videos = videos,
@@ -777,6 +787,7 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
         subtitle = { it.subtitle },
         onClick = { onPlay(it.track) },
         onLongClick = { onLongClick(it.track) },
+        action = action,
     )
 }
 
@@ -787,7 +798,7 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
  *
  * @param durationSeconds A video's length, shown on its cover where known.
  * @param stacked Whether the shelf holds video playlists, drawn in a [PlaylistStack] with
- *   [videoCount] on the cover; [squareThumbnail] shows a square one, such as a podcast's, whole.
+ *   [videoCount] on the cover, in the words of its [listKind]; [squareThumbnail] shows a square one, such as a podcast's, whole.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -806,6 +817,7 @@ internal fun <T> VideoShelf(
     stacked: Boolean = false,
     videoCount: (T) -> Long? = { null },
     squareThumbnail: (T) -> Boolean = { false },
+    listKind: (T) -> ListKind = { ListKind.PLAYLIST },
 ) {
     val typography = MaterialTheme.typography
     val textHeight = with(LocalDensity.current) {
@@ -845,6 +857,7 @@ internal fun <T> VideoShelf(
                         square = squareThumbnail(video),
                         videoCount = videoCount(video),
                         durationSeconds = durationSeconds(video),
+                        listKind = listKind(video),
                     )
                 }
                 if (stacked) PlaylistStack(corner) { cover() } else cover()
@@ -859,7 +872,7 @@ internal fun <T> VideoShelf(
  * the app's own, or the picture, a [square] one whole in the middle of the frame.
  */
 @Composable
-private fun ShelfVideoCover(model: Any?, icon: ImageVector?, corner: Dp, square: Boolean, videoCount: Long?, durationSeconds: Long?) {
+private fun ShelfVideoCover(model: Any?, icon: ImageVector?, corner: Dp, square: Boolean, videoCount: Long?, durationSeconds: Long?, listKind: ListKind) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -881,7 +894,7 @@ private fun ShelfVideoCover(model: Any?, icon: ImageVector?, corner: Dp, square:
                 },
             )
         }
-        CoverBadges(videoCount = videoCount, durationSeconds = durationSeconds)
+        CoverBadges(videoCount, durationSeconds, listKind = listKind)
     }
 }
 

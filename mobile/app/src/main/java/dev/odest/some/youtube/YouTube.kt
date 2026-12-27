@@ -5,8 +5,11 @@ import android.util.Log
 import androidx.core.net.toUri
 import dev.odest.some.core.ChannelTab
 import dev.odest.some.core.CoreException
+import dev.odest.some.core.FoundItems
+import dev.odest.some.core.FoundShelfOf
 import dev.odest.some.core.Item
 import dev.odest.some.core.Items
+import dev.odest.some.core.ListKind
 import dev.odest.some.core.Playlist
 import dev.odest.some.core.Search
 import dev.odest.some.core.Storyboard as CoreStoryboard
@@ -54,9 +57,13 @@ data class YouTubeVideo(
     val channelUrl: String? = null,
     /** When it was uploaded, in epoch milliseconds, so the app can word it in its own language; null if unknown. */
     val publishedAt: Long? = null,
+    val isShort: Boolean = false,
 )
 
-/** Something YouTube lists, as a search does: a video or live stream, a channel, or a playlist. */
+/**
+ * Something YouTube lists, as a search does: a video or live stream, a channel, a playlist, or a
+ * shelf of them.
+ */
 sealed interface SearchItem {
     /** Tells results apart, since result pages can overlap. */
     val url: String
@@ -87,6 +94,7 @@ sealed interface SearchItem {
     /**
      * A playlist, which may be a podcast, or a mix YouTube puts together from a video.
      *
+     * @property kind What YouTube calls it.
      * @property squareThumbnail Whether the cover is square, as a podcast's or an album's own is,
      *   so it is shown whole instead of cropped to 16:9. Other playlists show a video's frame.
      * @property channelName Who made it, or null if YouTube names no one, as for mixes.
@@ -102,14 +110,38 @@ sealed interface SearchItem {
         val channelUrl: String?,
         val videoCount: Long?,
         val isMix: Boolean,
+        val kind: ListKind = ListKind.PLAYLIST,
     ) : SearchItem
+
+    /** Results that stand beside each other between the others. */
+    data class Shelf(val of: Of, val items: List<SearchItem>) : SearchItem {
+        override val url: String get() = when (of) {
+            Of.Shorts -> "shelf:shorts"
+            else -> "shelf:${items.first().url}"
+        }
+
+        /** What a shelf holds, which its title says. */
+        sealed interface Of {
+            data object Shorts : Of
+
+            /** The newest videos of the channel with [channelName]. */
+            data class Newest(val channelName: String) : Of
+            data object RelatedPlaylists : Of
+        }
+    }
 }
 
 /** A kind of YouTube search result that the search can be narrowed to, with the core's name for it. */
 enum class SearchKind(internal val search: Search) {
     /** Videos and live streams. */
     VIDEOS(Search.VIDEOS),
+    SHORTS(Search.SHORTS),
+
+    /** What is live now. */
+    LIVE(Search.LIVE),
     CHANNELS(Search.CHANNELS),
+
+    /** Playlists, courses, and podcasts. */
     PLAYLISTS(Search.PLAYLISTS),
 }
 
@@ -121,6 +153,9 @@ class SearchPage internal constructor(
 ) {
     /** The videos and live streams among the results. */
     val videos: List<YouTubeVideo> get() = YouTube.videos(items)
+
+    /** What somebody asking for a video by name means: the first one, but a Short only if there is nothing else. */
+    val bestVideo: YouTubeVideo? get() = videos.firstOrNull { !it.isShort } ?: videos.firstOrNull()
 
     val hasNext: Boolean get() = next != null
 }
@@ -156,6 +191,7 @@ class YouTubeChannel internal constructor(
 /**
  * A playlist's page, or a podcast's or mix's.
  *
+ * @property kind What YouTube calls it, which its page doesn't say of a podcast.
  * @property squareThumbnail Whether the cover is square, as for [SearchItem.Playlist].
  * @property videoCount Null if YouTube doesn't report it, as for mixes, which have no end.
  * @property videos The first page of its videos.
@@ -168,6 +204,7 @@ class YouTubePlaylist internal constructor(
     val channelUrl: String?,
     val channelAvatarUrl: String?,
     val videoCount: Long?,
+    val kind: ListKind,
     internal val videos: BrowsePage,
 )
 
@@ -227,15 +264,15 @@ object YouTube {
             subscriberCount = page.channel.subscribers,
             tabs = page.tabs.sorted(),
             open = page.open,
-            opened = page.list.toBrowsePage(page.channel.id, page.channel.name),
+            opened = page.list.toBrowsePage(page.channel.id, page.channel.name, page.open),
         )
     }
 
     /** What [tab] of [channel] lists: its first page, or the one [next] leads to. */
     internal suspend fun channelItems(channel: YouTubeChannel, tab: ChannelTab, next: String? = null): BrowsePage = when {
-        next != null -> SharedCore.ask { after(next) }.toBrowsePage(channel.id, channel.name)
+        next != null -> SharedCore.ask { after(next) }.toBrowsePage(channel.id, channel.name, tab)
         tab == channel.open -> channel.opened
-        else -> SharedCore.ask { channel(channel.id, tab) }.list.toBrowsePage(channel.id, channel.name)
+        else -> SharedCore.ask { channel(channel.id, tab) }.list.toBrowsePage(channel.id, channel.name, tab)
     }
 
     /** The playlist, podcast, or mix at [url]. */
@@ -251,6 +288,7 @@ object YouTube {
             channelUrl = page.playlist.channelId?.let(::channelUrl),
             channelAvatarUrl = page.playlist.avatar,
             videoCount = page.playlist.videos,
+            kind = page.playlist.kind,
             videos = page.list.toBrowsePage(),
         )
     }
@@ -298,15 +336,28 @@ object YouTube {
     suspend fun searchAll(query: String): SearchPage = search(query, Search.ALL)
 
     private suspend fun search(query: String, kind: Search): SearchPage {
-        val page = SharedCore.ask { search(query, kind) }
-        return SearchPage(page.items.map { it.toSearchItem() }, kind, page.next)
+        val found = SharedCore.ask { search(query, kind) }
+        return SearchPage(found.withShelves(), kind, found.list.next)
     }
 
     /** The page of search results that follows [page], of the same kinds. */
     suspend fun searchAfter(page: SearchPage): SearchPage {
         val next = checkNotNull(page.next) { "No page after the last one" }
         val following = SharedCore.ask { searchAfter(next, page.search) }
-        return SearchPage(following.items.map { it.toSearchItem() }, page.search, following.next)
+        return SearchPage(following.withShelves(), page.search, following.list.next)
+    }
+
+    /** The results with the shelves where YouTube puts them. */
+    private fun FoundItems.withShelves(): List<SearchItem> = buildList {
+        addAll(list.items.map { it.toSearchItem() })
+        // From the last on, so those before stay where they belong.
+        shelves.sortedByDescending { it.at }.forEach { shelf ->
+            val of = when (val of = shelf.of) {
+                is FoundShelfOf.Newest -> SearchItem.Shelf.Of.Newest(of.channel)
+                FoundShelfOf.RelatedPlaylists -> SearchItem.Shelf.Of.RelatedPlaylists
+            }
+            if (shelf.items.isNotEmpty()) add(shelf.at.coerceAtMost(size), SearchItem.Shelf(of, shelf.items.map { it.toSearchItem() }))
+        }
     }
 
     /**
@@ -361,15 +412,22 @@ object YouTube {
 
     /**
      * The page as the app lists it. What the channel with [channelId] and [channelName] lists is its
-     * own, which its page doesn't say of everything, or names others along with it.
+     * own, which its page doesn't say of everything, or names others along with it. Nor does it say
+     * what the lists are, which is what [tab] is for.
      */
-    private fun Items.toBrowsePage(channelId: String? = null, channelName: String? = null) = BrowsePage(
+    private fun Items.toBrowsePage(channelId: String? = null, channelName: String? = null, tab: ChannelTab? = null) = BrowsePage(
         items = items.map { item ->
             when (item) {
                 is Item.Video -> Item.Video(item.video.copy(
                     channel = channelName ?: item.video.channel, channelId = channelId ?: item.video.channelId))
                 is Item.Playlist -> Item.Playlist(item.playlist.copy(
-                    channel = item.playlist.channel ?: channelName, channelId = item.playlist.channelId ?: channelId))
+                    channel = item.playlist.channel ?: channelName, channelId = item.playlist.channelId ?: channelId,
+                    kind = when (tab) {
+                        ChannelTab.COURSES -> ListKind.COURSE
+                        ChannelTab.PODCASTS -> ListKind.PODCAST
+                        ChannelTab.RELEASES -> ListKind.ALBUM
+                        else -> item.playlist.kind
+                    }))
                 is Item.Channel -> item
             }.toSearchItem()
         },
@@ -395,6 +453,7 @@ object YouTube {
             channelUrl = playlist.channelId?.let(::channelUrl),
             videoCount = playlist.videos,
             isMix = playlist.mix,
+            kind = playlist.kind,
         )
     }
 
@@ -409,6 +468,7 @@ object YouTube {
         viewCount = views,
         channelUrl = channelId?.let(::channelUrl),
         publishedAt = published?.let { it * 1_000 },
+        isShort = short,
     )
 
     /**
