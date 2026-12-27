@@ -6,6 +6,7 @@ use some_core::{Saving, recognition::Recognized};
 
 use crate::{
     app::{Dialog, SomeApp},
+    browser,
     dimens::*,
     downloads::Asking,
     keys::{self, SHORTCUTS, Shortcut},
@@ -175,6 +176,22 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                     .child(texts::download())
                     .disabled(app.typed_name(cx).is_none())
                     .on_click(ui.act(|app, _, cx| app.download_chosen(cx))),
+            ),
+        Some(Dialog::Extension) => base
+            .width(480.)
+            .headline(texts::downloader_extension())
+            .supporting_text(texts::downloader_extension_message())
+            .content(body(super::downloader::extension()))
+            .action(button("close-dialog", texts::close()))
+            .action(
+                material_button("copy-extension", ButtonVariant::Text)
+                    .child(texts::downloader_extension_copy())
+                    .on_click(ui.act(|app, _, cx| {
+                        let folder = browser::extension().unwrap_or_default();
+                        let folder = folder.display().to_string();
+                        cx.write_to_clipboard(ClipboardItem::new_string(folder));
+                        app.say(texts::transfer_copied(), cx);
+                    })),
             ),
         Some(Dialog::DropDownload) => {
             let id = app.downloader.leaving.clone().unwrap_or_default();

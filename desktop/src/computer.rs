@@ -1,17 +1,25 @@
 //! What Windows says of this computer and where its user keeps music and videos. Both programs ask for
 //! that: the app, and the one for the terminal in `cli/`.
 
-use std::path::PathBuf;
+use std::{
+    ffi::OsStr,
+    io,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
 use some_core::Saving;
 use windows::{
     Win32::{
+        Foundation::{HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation},
         Globalization::GetUserDefaultGeoName,
         System::{
             Com::{
                 CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
                 CoTaskMemFree, CoUninitialize, STGM_READ,
             },
+            Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
             SystemInformation::{ComputerNamePhysicalDnsHostname, GetComputerNameExW},
         },
         UI::Shell::{
@@ -21,6 +29,36 @@ use windows::{
     },
     core::{PWSTR, Result},
 };
+
+/// Starts `app` with `what`, and leaves it alone.
+pub fn start(app: &Path, what: &[impl AsRef<OsStr>]) -> io::Result<()> {
+    /// It stays open when whoever started this, such as a browser, ends all it has started.
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+    // The app would keep them open, and whoever reads what this writes would wait for the app to end.
+    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: the handles are this process' own, and one that isn't there is refused.
+        unsafe {
+            if let Ok(handle) = GetStdHandle(which) {
+                _ = SetHandleInformation(handle, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0));
+            }
+        }
+    }
+    let mut command = Command::new(app);
+    // The app brings itself to the front, or the one that is open already.
+    command
+        .args(what)
+        // Windows lets nobody delete the folder a program is in.
+        .current_dir(app.parent().unwrap_or(app))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command.creation_flags(CREATE_BREAKAWAY_FROM_JOB);
+    let started = command.spawn().or_else(|_| {
+        // Not everybody allows that.
+        command.creation_flags(0).spawn()
+    });
+    started.map(drop)
+}
 
 /// The text in a buffer Windows filled, up to its first zero.
 pub fn text(buffer: &[u16]) -> String {

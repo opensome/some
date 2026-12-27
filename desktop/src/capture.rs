@@ -443,6 +443,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         }),
         "choose-video" => app.choose_download("download-0", window, cx),
         "only-sound" => app.pick_choice(|choosing| choosing.saving = Saving::Sound),
+        "extension" => app.ask(Dialog::Extension),
         "drop-download" => app.drop_download("download-1"),
         "picked-files" => app.open(Page::PickedFiles),
         "add-files" => app.ask(Dialog::AddFiles),

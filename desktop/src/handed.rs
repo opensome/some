@@ -37,6 +37,7 @@ use crate::{
     app::{Player, SomeApp},
     feeds::away,
     files::{Form, form},
+    host,
     language::texts,
     local,
     media::{Items, Media},
@@ -181,7 +182,7 @@ fn take(mut listener: File, tell: &Sender<Vec<OsString>>) {
 }
 
 /// Gives what is `given` to the Some that listens at `pipe`, and waits until it has all of it.
-fn hand(pipe: &str, given: &[OsString]) -> io::Result<()> {
+pub fn hand(pipe: &str, given: &[OsString]) -> io::Result<()> {
     let mut tries = 0;
     let mut other = loop {
         match OpenOptions::new().write(true).open(pipe) {
@@ -225,6 +226,13 @@ impl SomeApp {
         let window = self.window;
         cx.spawn(async move |app, cx| {
             while let Ok(mut given) = told.recv().await {
+                if let Some(asked) = host::asked(&given) {
+                    let _ = cx.update_window(window, |_, window, cx| {
+                        app.update(cx, |app, cx| app.answer_browser(asked, window, cx))
+                    });
+                    continue;
+                }
+                let mut asked = Vec::new();
                 let shown = cx.update_window(window, |_, window, _| window.activate_window());
                 if shown.is_err() {
                     break;
@@ -235,14 +243,22 @@ impl SomeApp {
                         cx.background_executor().timer(TOGETHER).await;
                     }
                     while let Ok(more) = told.try_recv() {
-                        given.extend(more);
+                        match host::asked(&more) {
+                            Some(it) => asked.push(it),
+                            None => given.extend(more),
+                        }
                     }
                     if given.len() == known {
                         break;
                     }
                 }
                 let _ = cx.update_window(window, |_, window, cx| {
-                    app.update(cx, |app, cx| app.open_given(given, window, cx))
+                    app.update(cx, |app, cx| {
+                        app.open_given(given, window, cx);
+                        for it in asked {
+                            app.answer_browser(it, window, cx);
+                        }
+                    })
                 });
             }
         })

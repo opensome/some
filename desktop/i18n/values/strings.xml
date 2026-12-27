@@ -43,12 +43,20 @@
     <!-- The field for the address of what is to be downloaded -->
     <string name="downloader_link">Link</string>
     <string name="downloader_no_link">That isn\'t a link</string>
+    <string name="downloader_extension">Browser extension</string>
+    <string name="downloader_extension_message">It finds the videos on a page and hands them and large downloads to Some.</string>
+    <!-- The steps to load the extension, up to downloader_extension_load. They are of Chrome, Brave, and Edge. -->
+    <string name="downloader_extension_open">Open brave://extensions or chrome://extensions in your browser.</string>
+    <string name="downloader_extension_mode">Turn on developer mode.</string>
+    <string name="downloader_extension_load">Press “Load unpacked” and choose this folder:</string>
+    <!-- The path of the folder with the extension -->
+    <string name="downloader_extension_copy">Copy path</string>
     <!-- Over the downloads that aren't there yet -->
     <string name="downloader_going">Downloading</string>
     <!-- Over the downloads that are there -->
     <string name="downloader_finished">Finished</string>
     <string name="downloader_empty">No downloads yet</string>
-    <string name="downloader_empty_message">Paste the link of a file or a video.</string>
+    <string name="downloader_empty_message">Paste a link, or let the browser extension find it.</string>
     <string name="downloader_looking">Looking at the link…</string>
     <!-- On a video, until the user has said in which quality to download it -->
     <string name="downloader_choosing">Choose what to download</string>

@@ -16,7 +16,7 @@ use some_core::{
 use crate::{
     app::{Dialog, Lead, Page, SomeApp, Tab},
     arrivals::destination,
-    computer,
+    browser, computer,
     feeds::away,
     files::{form, is_same_drive},
     language::texts,
@@ -243,7 +243,7 @@ impl SomeApp {
         }
     }
 
-    fn say_of_downloads(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn say_of_downloads(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         let long = std::time::Duration::from_secs(4);
         self.say_for(long, message, Some(Lead::Downloads), cx);
     }
@@ -253,10 +253,18 @@ impl SomeApp {
         !self.player_open && self.pages.last() == Some(&Page::Downloader)
     }
 
-    /// Opens the page of the downloads over its tab.
-    pub fn open_downloads(&mut self) {
+    /// Opens the page of the downloads over its tab. From then on the browser's extension reaches the app.
+    pub fn open_downloads(&mut self, cx: &mut Context<Self>) {
         self.go_to_root(Tab::Tools);
         self.open(Page::Downloader);
+        if self.services.downloader.is_some() {
+            cx.spawn(async move |_, cx| {
+                if let Err(error) = away(cx, browser::introduce).await {
+                    log::error!("the browser's extension can't reach the app: {error}");
+                }
+            })
+            .detach();
+        }
     }
 
     /// Downloads what is typed in the page's field.
@@ -538,7 +546,7 @@ mod tests {
         });
         update(&app, cx, |app, window, cx| {
             app.message = None;
-            app.open_downloads();
+            app.open_downloads(cx);
             become_done(app, window, cx);
         });
         app.read_with(cx, |app, _| assert_eq!(app.message, None));

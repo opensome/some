@@ -38,10 +38,16 @@
     <string name="downloader_summary">Büyük dosyaları ve videoları bağlantısıyla indir.</string>
     <string name="downloader_link">Bağlantı</string>
     <string name="downloader_no_link">Bu bir bağlantı değil</string>
+    <string name="downloader_extension">Tarayıcı eklentisi</string>
+    <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve büyük indirmeleri Some\'a verir.</string>
+    <string name="downloader_extension_open">Tarayıcında brave://extensions ya da chrome://extensions sayfasını aç.</string>
+    <string name="downloader_extension_mode">Geliştirici modunu aç.</string>
+    <string name="downloader_extension_load">“Paketlenmemiş öğe yükle”ye bas ve bu klasörü seç:</string>
+    <string name="downloader_extension_copy">Yolu kopyala</string>
     <string name="downloader_going">İndirilenler</string>
     <string name="downloader_finished">Tamamlananlar</string>
     <string name="downloader_empty">Henüz indirme yok</string>
-    <string name="downloader_empty_message">Bir dosyanın ya da videonun bağlantısını yapıştır.</string>
+    <string name="downloader_empty_message">Bir bağlantı yapıştır ya da tarayıcı eklentisi bulsun.</string>
     <string name="downloader_looking">Bağlantıya bakılıyor…</string>
     <string name="downloader_choosing">Ne indirileceğini seç</string>
     <string name="downloader_reconnecting">Yeniden bağlanıyor…</string>

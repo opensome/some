@@ -4,6 +4,7 @@ mod actions;
 mod app;
 mod arrivals;
 mod bench;
+mod browser;
 #[cfg(feature = "capture")]
 mod capture;
 mod computer;
@@ -20,6 +21,8 @@ mod frame;
 mod gather;
 #[cfg(not(feature = "capture"))]
 mod handed;
+#[cfg(not(feature = "capture"))]
+mod host;
 mod icu;
 mod keys;
 mod language;
@@ -67,6 +70,11 @@ use crate::{app::SomeApp, settings::Settings};
 fn main() {
     // Pictures of the design say nothing of how the app does.
     logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
+    // The browser started it for its extension, which only wants an answer.
+    #[cfg(not(feature = "capture"))]
+    if host::answers() {
+        return;
+    }
     // Before anything of the user's is opened, which another Some may have.
     #[cfg(not(feature = "capture"))]
     let given = handed::given();

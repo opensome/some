@@ -32,7 +32,7 @@ pub fn page(ui: &Ui) -> Div {
         (ShapeKind::Cookie6Sided, "download"),
         texts::downloader_title(),
         texts::downloader_summary(),
-        ui.act(|app: &mut SomeApp, _, _| app.open_downloads()),
+        ui.act(|app: &mut SomeApp, _, cx| app.open_downloads(cx)),
     );
     // One alone in a row would look as if it was more than the others.
     let abreast = match card_columns(ui.content(), LARGE_MIN) {

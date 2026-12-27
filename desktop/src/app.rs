@@ -251,6 +251,8 @@ pub enum Dialog {
     DownloadVideo,
     /// Asks whether a download is to be canceled
     DropDownload,
+    /// Says how the browser gets its extension
+    Extension,
     DeleteFiles,
     Unsubscribe,
     RemoveSubscriptions,
@@ -2022,8 +2024,8 @@ impl Render for SomeApp {
                         snackbar.action(texts::transfer_show(), open)
                     }
                     Some(Lead::Downloads) => {
-                        let open = ui.act(|app, _, _| {
-                            app.open_downloads();
+                        let open = ui.act(|app, _, cx| {
+                            app.open_downloads(cx);
                             app.message = None;
                         });
                         snackbar.action(texts::transfer_show(), open)

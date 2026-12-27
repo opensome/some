@@ -7,7 +7,13 @@ use some_core::{
     downloader::{Download, Failure, Quality, Stage},
 };
 
-use crate::{app::SomeApp, dimens::*, ui::*, words};
+use crate::{
+    app::{Dialog, SomeApp},
+    browser,
+    dimens::*,
+    ui::*,
+    words,
+};
 
 use super::transfer::{BUTTON, SIGN, icon_button, place, thumb, titled};
 
@@ -20,7 +26,12 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let content = if downloads.is_empty() {
         let sign = shaped_icon("no-downloads", ShapeKind::Cookie6Sided, "download", SIGN);
         let message = texts::downloader_empty_message();
-        content.child(place(sign, texts::downloader_empty(), Some(message.into())))
+        let extension = material_button("get-extension", ButtonVariant::Tonal)
+            .icon(icon("extension"))
+            .child(texts::downloader_extension())
+            .on_click(ui.act(|app, _, _| app.ask(Dialog::Extension)));
+        let empty = place(sign, texts::downloader_empty(), Some(message.into()));
+        content.child(empty.child(extension))
     } else {
         let going = (!going.is_empty()).then(|| {
             let rows = segments(going.len(), |index, corners| {
@@ -44,7 +55,19 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         content.children(going).children(done)
     };
     under_bar(
-        page_bar(ui, texts::downloader_title(), None, None),
+        page_bar(
+            ui,
+            texts::downloader_title(),
+            None,
+            (!downloads.is_empty()).then(|| {
+                icon_button(
+                    "extension",
+                    "extension",
+                    texts::downloader_extension(),
+                    ui.act(|app, _, _| app.ask(Dialog::Extension)),
+                )
+            }),
+        ),
         scroll_page(ui, "downloader", 0., content),
     )
 }
@@ -177,7 +200,11 @@ fn going_row(ui: &Ui, download: &Download, corners: Corners<Pixels>) -> Div {
     let line = Row::new(
         part("download", download),
         download.name.clone(),
-        thumb(&download.name, None),
+        // A video has no ending before it is chosen as what to save it.
+        match &download.video {
+            Some(_) if download.stage == Stage::Choosing => thumb("video.mp4", None),
+            _ => thumb(&download.name, None),
+        },
     )
     .details(status(ui, download))
     .failed(matches!(download.stage, Stage::Failed(_)))
@@ -287,7 +314,9 @@ pub fn choice(app: &SomeApp, ui: &Ui) -> Div {
         }
     };
     let all = app.downloader.qualities();
-    let qualities = (choosing.saving == Saving::Video).then(|| {
+    // One that nobody knows anything of is nothing to choose.
+    let is_choice = all.len() > 1 || all.iter().any(|it| it.lines > 0);
+    let qualities = (choosing.saving == Saving::Video && is_choice).then(|| {
         let rows = segments(all.len(), |index, corners| {
             let picked = index == choosing.quality;
             let size = all[index].size.map(words::size);
@@ -320,4 +349,38 @@ pub fn choice(app: &SomeApp, ui: &Ui) -> Div {
         .child(group(texts::downloader_format(), format.into_any_element()))
         .children(qualities)
         .children(sounds)
+}
+
+/// How the browser gets its extension, which has to be loaded from the folder it is in.
+pub fn extension() -> Div {
+    let step = |number: usize, said: &'static str| {
+        let ink = ColorRole::ON_SECONDARY_CONTAINER;
+        let sign = row()
+            .size(rem(32.))
+            .flex_shrink_0()
+            .justify_center()
+            .rounded_full()
+            .bg(color(ColorRole::SECONDARY_CONTAINER))
+            .child(text(TypeRole::LabelLarge, ink, number.to_string()));
+        let said = text(TypeRole::BodyLarge, ColorRole::ON_SURFACE, said).flex_1();
+        row().w_full().gap(rem(16.)).child(sign).child(said)
+    };
+    let folder = browser::extension().map(|folder| {
+        text(
+            TypeRole::BodyMedium,
+            ColorRole::ON_SURFACE,
+            folder.display().to_string(),
+        )
+        .w_full()
+        .p(rem(16.))
+        .rounded(rem(COVER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
+    });
+    column()
+        .w_full()
+        .gap(rem(16.))
+        .child(step(1, texts::downloader_extension_open()))
+        .child(step(2, texts::downloader_extension_mode()))
+        .child(step(3, texts::downloader_extension_load()))
+        .children(folder)
 }
