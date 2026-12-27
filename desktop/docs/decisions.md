@@ -285,14 +285,22 @@ the end of its section.
 `some` does from a terminal what the app does, whether that is open or not.
 
 - **It has what the app does that ends by itself**: downloading, searching for that, sending and receiving, the
-  media tools, and identifying a song. Playing, the library, and settings need a window, and stay there. There
-  is nothing the app doesn't have, such as other formats, and no completions, for which PowerShell's profile
-  would have to be changed.
+  media tools, and identifying a song. Playing needs a window, so `open` hands that to the app, and the library
+  and settings stay there. There is nothing the app doesn't have, such as other formats, and no completions, for
+  which PowerShell's profile would have to be changed.
 - **It is a program of its own**, in `cli/`, that uses the core, does one thing, and ends. Nothing stays in
   the background. The app is made for a window: Windows gives such a program no terminal to write to.
 - **It is `some-cli.exe` when it is built and `bin\some.exe` where it is installed.** The installer adds that
   folder, which has nothing else in it, to the user's path, and takes only that out again. Both programs
   have one version, and a release bumps both.
+- **`open` starts the app with files or a link and ends**, as `code` and `zed` do. If the app is open, that one
+  takes it from there, as with a file from the Explorer, and without anything it only comes to the front. It
+  doesn't wait for the app: nothing is brought back from it, as a text is from an editor.
+- **What the app can't open is said in the terminal**, before the app is started: a file that isn't there or
+  is something else, and a link that leads elsewhere. A link is opened alone, since a list of them is what
+  playlists are for.
+- **The app keeps nothing of the terminal's.** It would hold what `open` writes to, and whoever reads that would
+  wait until the app is closed, and the folder one is in, which nobody could delete then.
 - **What both programs need of Windows is in files that `cli/` takes in by their path**, such as
   `src/computer.rs` and `src/files.rs`. They know nothing of the interface. What a link leads to, and how
   something is saved, is in the core.

@@ -1,5 +1,5 @@
-//! Some from the terminal. It does one thing with the shared core and ends, whether the app is open or
-//! not.
+//! Some from the terminal. It does one thing with the shared core, or has the app open something, and
+//! ends, whether the app is open or not.
 
 #[path = "../../src/arrivals.rs"]
 mod arrivals;
@@ -14,6 +14,7 @@ mod media;
 mod microphone;
 mod nearby;
 mod online;
+mod open;
 mod receive;
 mod search;
 mod send;
@@ -36,6 +37,15 @@ use terminal::complain;
 const STOPPED: u8 = 130;
 /// What it ends with if it was called in a way that it can't follow, as clap does
 const MISUSED: u8 = 2;
+
+const OPENED: &str = "\
+Examples:
+  some open film.mp4
+  some open *.mp3
+  some open \"https://youtu.be/VIDEO\"
+
+Songs and videos play, several of them one after the other. A link to a playlist or an album
+opens its page. Without anything the app opens, or comes to the front if it is open.";
 
 const LINKS: &str = "\
 Examples:
@@ -108,6 +118,13 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Open songs, videos, or a link in the app
+    #[command(after_help = OPENED)]
+    Open {
+        /// Songs and videos, or one link to YouTube or YouTube Music
+        #[arg(value_name = "FILE OR LINK")]
+        what: Vec<PathBuf>,
+    },
     /// Save videos, songs, albums, and playlists to this computer
     #[command(arg_required_else_help = true, after_help = LINKS)]
     Download {
@@ -228,6 +245,7 @@ fn main() -> ExitCode {
         complain(&format!("Ctrl+C will leave things behind: {error}"));
     }
     let done = match arguments.command {
+        Command::Open { what } => open::run(what),
         Command::Download { links, music, how } => download::run(&links, music, &how),
         Command::Search(search) => search::run(&search),
         Command::Send { files, text, to } => send::run(&files, text, to.as_deref()),
@@ -301,5 +319,6 @@ mod tests {
         for line in ["some", "some download", "some search", "some send"] {
             assert_eq!(error(line), Some(help), "{line}");
         }
+        assert_eq!(error("some open"), None, "it only opens the app");
     }
 }
