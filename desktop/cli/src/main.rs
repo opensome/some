@@ -49,13 +49,15 @@ opens its page. Without anything the app opens, or comes to the front if it is o
 
 const PLAYED: &str = "\
 Examples:
+  some play
   some play example song
   some play --video example film
   some play film.mp4
   some play *.mp3
   some play \"https://www.youtube.com/playlist?list=PLAYLIST\"
 
-The first song that YouTube Music finds for a name plays, and songs like it after it.
+Without anything a song plays that you like, or one that YouTube Music suggests if you like none yet.
+For a name it is the first song that YouTube Music finds. Songs like it come after it.
 Files and links are what `some open` takes. Links to YouTube Music are music, others are videos.
 Playlists and albums play from their start.
 Put a name in quotes if it has an apostrophe or an &, which mean something else to the terminal.";
@@ -139,14 +141,14 @@ enum Command {
         what: Vec<PathBuf>,
     },
     /// Play in the app at once: videos on the whole screen, music in the small window
-    #[command(arg_required_else_help = true, after_help = PLAYED)]
+    #[command(after_help = PLAYED)]
     Play {
         /// What a song is called, songs or videos, or one link to YouTube or YouTube Music
-        #[arg(value_name = "NAME, FILE, OR LINK", required = true)]
+        #[arg(value_name = "NAME, FILE, OR LINK")]
         what: Vec<PathBuf>,
 
         /// Look for a video on YouTube, instead of a song on YouTube Music
-        #[arg(long)]
+        #[arg(long, requires = "what")]
         video: bool,
     },
     /// Save videos, songs, albums, and playlists to this computer
@@ -342,7 +344,11 @@ mod tests {
         let link = "some download https://example.com/watch?v=a-Video_123";
         assert_eq!(error(link), Some(ErrorKind::ValueValidation));
         let missing = ErrorKind::MissingRequiredArgument;
-        for line in ["some cut film.mp4", "some cut --from 1:02"] {
+        for line in [
+            "some cut film.mp4",
+            "some cut --from 1:02",
+            "some play --video",
+        ] {
             assert_eq!(error(line), Some(missing), "{line}");
         }
         assert_eq!(error("some cut film.mp4 --to 1:02"), None);
@@ -355,15 +361,10 @@ mod tests {
         assert_eq!(empty.err().unwrap().kind(), ErrorKind::ValueValidation);
         assert_eq!(error("some uplaod"), Some(ErrorKind::InvalidSubcommand));
         let help = ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand;
-        for line in [
-            "some",
-            "some play",
-            "some download",
-            "some search",
-            "some send",
-        ] {
+        for line in ["some", "some download", "some search", "some send"] {
             assert_eq!(error(line), Some(help), "{line}");
         }
         assert_eq!(error("some open"), None, "it only opens the app");
+        assert_eq!(error("some play"), None, "the app picks a song");
     }
 }

@@ -25,8 +25,9 @@ pub fn run(what: Vec<PathBuf>) -> Result<(), Trouble> {
     hand(&check(what)?)
 }
 
-/// Plays `what` in the app: videos on the whole screen, and music in the small window. If it is a name, that
-/// is the first song that is found for it, or the first `video`. Files and links say themselves which they are.
+/// Plays `what` in the app: videos on the whole screen, and music in the small window. If there is nothing,
+/// the app picks a song, as it knows which ones the user likes. If it is a name, that is the first song that
+/// is found for it, or the first `video`. Files and links say themselves which they are.
 pub fn play(what: Vec<PathBuf>, video: bool) -> Result<(), Trouble> {
     // As the app's `handed.rs` knows it.
     let staged = |what: Vec<PathBuf>| [vec!["--play".into()], what].concat();
