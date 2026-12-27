@@ -68,6 +68,7 @@ import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.SavedKind
 import dev.odest.some.settings.AppSettings
+import dev.odest.some.settings.VideoOnLeaving
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import dev.odest.some.assistant.PlaybackAction
@@ -257,7 +258,7 @@ private fun Tabs(
     val shortsViewModel: ShortsViewModel = viewModel()
     val shortsSession by shortsViewModel.session.collectAsStateWithLifecycle()
 
-    // Out of sight, a video plays on with its sound alone and Shorts stop, but not when the activity
+    // Out of sight, a video plays on with its sound alone, unless it is to pause, and Shorts stop, but not when the activity
     // is only being recreated because the screen rotated. Music plays on in its service.
     val activity = LocalActivity.current
     LifecycleEventEffect(Lifecycle.Event.ON_START) { videoViewModel.onAppShown() }
@@ -270,18 +271,22 @@ private fun Tabs(
 
     val playerSheet = rememberPlayerSheetState()
 
-    // Leaving the app while a video plays leaves it playing in a small window. It shows the full
-    // player, which has only the picture then, and which going back to the app leads to.
+    // Leaving the app while a video plays leaves it playing in a small window, unless something else
+    // was picked in Settings. It shows the full player, which has only the picture then, and which going back to the app leads to.
     val pictureInPicture = LocalPictureInPicture.current
     val isSmallWindow = pictureInPicture?.isActive == true
     val videoPlays by videoViewModel.isPlaying.collectAsStateWithLifecycle()
-    LaunchedEffect(pictureInPicture, videoPlays) { pictureInPicture?.isWanted = videoPlays }
+    val onLeaving by videoViewModel.onLeaving.collectAsStateWithLifecycle()
+    LaunchedEffect(pictureInPicture, videoPlays, onLeaving) {
+        pictureInPicture?.isWanted = videoPlays && onLeaving == VideoOnLeaving.SMALL_WINDOW
+    }
     DisposableEffect(pictureInPicture, videoViewModel) {
-        pictureInPicture?.onClosed = videoViewModel::stopWithWindow
+        pictureInPicture?.onClosed = videoViewModel::stop
         onDispose { pictureInPicture?.onClosed = {} }
     }
     LaunchedEffect(isSmallWindow) { if (isSmallWindow) playerSheet.open() }
-    BackHandler(enabled = current == Destination.HOME && videoPlays && pictureInPicture != null) {
+    val goesOn = videoPlays && onLeaving != VideoOnLeaving.PAUSE
+    BackHandler(enabled = current == Destination.HOME && goesOn && pictureInPicture != null) {
         pictureInPicture?.leave()
     }
 

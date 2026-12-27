@@ -42,6 +42,7 @@ import dev.odest.some.openAppIntent
 import dev.odest.some.R
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.DefaultVideoQuality
+import dev.odest.some.settings.VideoOnLeaving
 import dev.odest.some.youtube.Chapter
 import dev.odest.some.youtube.SkipSegment
 import dev.odest.some.youtube.SponsorBlock
@@ -122,6 +123,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     /** The quality picked in Settings for videos to start in. */
     private val defaultQuality = AppSettings(application).videoQuality
         .stateIn(viewModelScope, SharingStarted.Eagerly, DefaultVideoQuality.AUTO)
+
+    /** What to do once the app is left, as picked in Settings. */
+    val onLeaving: StateFlow<VideoOnLeaving> = AppSettings(application).videoOnLeaving
+        .stateIn(viewModelScope, SharingStarted.Eagerly, VideoOnLeaving.SMALL_WINDOW)
 
     /** Whether to skip what SponsorBlock marks, as picked in Settings. */
     private val skipSponsors = AppSettings(application).skipSponsors
@@ -312,12 +317,13 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * The app went out of sight without becoming a small window, as when the screen is turned off.
-     * The video goes on with its sound alone.
+     * The video goes on with its sound alone, or pauses if that was picked in Settings.
      */
     fun onAppHidden() {
         isHidden = true
         saveWatchPosition()
-        if (_isPlaying.value) loadPicture(false)
+        if (!_isPlaying.value) return
+        if (onLeaving.value == VideoOnLeaving.PAUSE) stop() else loadPicture(false)
     }
 
     fun onAppShown() {
@@ -334,11 +340,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             parameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !load).build()
     }
 
-    /**
-     * Stops the video with the small window it played in, and takes its notification away. It stays
-     * open in the app.
-     */
-    fun stopWithWindow() {
+    /** Pauses the video and takes its notification away. It stays open in the app. */
+    fun stop() {
         pause()
         session?.let(VideoPlaybackService::stop)
     }

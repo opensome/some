@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.media3.common.C
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.odest.some.settings.AppSettings
+import dev.odest.some.settings.VideoOnLeaving
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -71,9 +73,26 @@ class BackgroundVideoTest {
     fun closingTheSmallWindowPausesTheVideoAndKeepsItOpen() = withVideo { videos ->
         videos.untilLoaded()
         videos.until { videos.player.isPlaying }
-        videos.stopWithWindow()
+        videos.stop()
         assertFalse(videos.player.playWhenReady)
         assertEquals(OpenVideo.Status.READY, videos.video.value?.status)
+    }
+
+    @Test
+    fun leavingPausesTheVideoIfThatWasPicked() = withVideo { videos ->
+        val settings = AppSettings(InstrumentationRegistry.getInstrumentation().targetContext)
+        val before = settings.videoOnLeaving.first()
+        try {
+            settings.setVideoOnLeaving(VideoOnLeaving.PAUSE)
+            videos.until { videos.onLeaving.value == VideoOnLeaving.PAUSE }
+            assertTrue(videos.isPlaying.value)
+            videos.onAppHidden()
+            assertFalse(videos.isPlaying.value)
+            videos.onAppShown()
+            assertFalse(videos.isPlaying.value)
+        } finally {
+            settings.setVideoOnLeaving(before)
+        }
     }
 
     private companion object {

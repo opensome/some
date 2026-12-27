@@ -34,6 +34,16 @@ enum class DefaultVideoQuality(val resolution: Int?) {
     P144(144),
 }
 
+/** What a video that plays does once the app is left, or the screen turned off. */
+enum class VideoOnLeaving {
+    /** It goes on in a small window over the other apps, and with its sound where nothing can be seen. */
+    SMALL_WINDOW,
+
+    /** Only its sound goes on. */
+    SOUND,
+    PAUSE,
+}
+
 /** The qualities a video can be downloaded in at most, as the lines of its picture, the best first. */
 val DownloadQualities: List<Int> = DefaultVideoQuality.entries.mapNotNull { it.resolution }
 
@@ -49,6 +59,9 @@ class AppSettings(context: Context) {
 
     val videoQuality: Flow<DefaultVideoQuality> =
         store.data.map { it[VIDEO_QUALITY].toEnum(DefaultVideoQuality.AUTO) }
+
+    val videoOnLeaving: Flow<VideoOnLeaving> =
+        store.data.map { it[VIDEO_ON_LEAVING].toEnum(VideoOnLeaving.SMALL_WINDOW) }
 
     /** Whether the quality of a video is asked for before it is downloaded. Off unless turned on. */
     val asksDownloadQuality: Flow<Boolean> = store.data.map { it[ASKS_DOWNLOAD_QUALITY] ?: false }
@@ -76,6 +89,10 @@ class AppSettings(context: Context) {
         store.edit { it[VIDEO_QUALITY] = quality.name }
     }
 
+    suspend fun setVideoOnLeaving(choice: VideoOnLeaving) {
+        store.edit { it[VIDEO_ON_LEAVING] = choice.name }
+    }
+
     suspend fun setAsksDownloadQuality(ask: Boolean) {
         store.edit { it[ASKS_DOWNLOAD_QUALITY] = ask }
     }
@@ -100,6 +117,7 @@ class AppSettings(context: Context) {
     private companion object {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
+        val VIDEO_ON_LEAVING = stringPreferencesKey("video_on_leaving")
         val ASKS_DOWNLOAD_QUALITY = booleanPreferencesKey("asks_download_quality")
         val DOWNLOAD_QUALITY = intPreferencesKey("download_quality")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")

@@ -53,6 +53,9 @@ class PictureInPicture(private val activity: ComponentActivity) {
             null
         }
 
+    /** Whether the device has such windows. */
+    val isAvailable = delegate != null
+
     /** Whether leaving the app turns it into the small window. */
     var isWanted by mutableStateOf(false)
 
@@ -123,7 +126,7 @@ class PictureInPicture(private val activity: ComponentActivity) {
      * Without a small window, as where the user has turned it off, the video's sound goes on.
      */
     fun leave() {
-        val entered = delegate != null && try {
+        val entered = delegate != null && isWanted && try {
             // What is left out here stays as keepReady() has set it.
             activity.enterPictureInPictureMode(PictureInPictureParams.Builder().build())
         } catch (e: IllegalStateException) {
