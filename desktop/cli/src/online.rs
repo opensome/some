@@ -4,7 +4,7 @@ use std::{fs::File, path::Path, sync::atomic::AtomicBool};
 
 use some_core::{
     Http, Listed, Origin, Result, Saving, Wanted,
-    music::{Music, Song, Watch},
+    music::{Collection, Music, Song},
     youtube::{Item, Stream, YouTube},
 };
 
@@ -26,18 +26,33 @@ impl Online {
         }
     }
 
+    /// The album or the playlist `id` of YouTube Music, as far as its songs need it: many of an album name
+    /// none, since their music video stands in their place.
+    fn collection(&self, id: &str) -> Result<Collection> {
+        let mut list = Collection {
+            id: id.to_owned(),
+            title: String::new(),
+            details: None,
+            cover: None,
+            artists: Vec::new(),
+        };
+        if list.is_album() {
+            let page = self.youtube.playlist(id)?.playlist;
+            list.title = album(&page.title).to_owned();
+            list.cover = page.thumbnail.filter(|_| page.square);
+        }
+        Ok(list)
+    }
+
     /// Everything in `list`, of videos only the sound if that is wanted as `music`. `found` is told how
     /// many there are so far.
     pub fn all(&self, list: &Listed, music: bool, found: impl Fn(usize)) -> Result<Vec<Wanted>> {
         if list.music {
-            let watch = Watch::playlist(&list.id);
-            let mut songs = whole(found, |after| {
-                let page = self.music.queue(&watch, after)?;
+            let list = self.collection(&list.id)?;
+            let songs = whole(found, |after| {
+                let page = self.music.songs(&list, after)?;
                 Ok((page.items, page.next))
             })?;
-            if list.id.starts_with("OLAK5uy_") {
-                file_together(&mut songs);
-            }
             return Ok(songs.into_iter().map(Wanted::Song).collect());
         }
         let items = whole(found, |after| {
@@ -54,6 +69,11 @@ impl Online {
         });
         Ok(videos.collect())
     }
+}
+
+/// What YouTube calls an album, as in "Album - Example".
+fn album(title: &str) -> &str {
+    title.strip_prefix("Album - ").unwrap_or(title)
 }
 
 /// All of a list that comes a part at a time: `part` gives one, and what to ask for the next one with.
@@ -76,19 +96,6 @@ fn whole<T>(
         next = following;
     }
     Ok(all)
-}
-
-/// Gives the songs of an album that don't name it, as those that stand there as a video, what the
-/// others say of it.
-fn file_together(songs: &mut [Song]) {
-    let named = songs.iter().find(|song| song.album.is_some());
-    let Some((album, cover)) = named.map(|song| (song.album.clone(), song.cover.clone())) else {
-        return;
-    };
-    for song in songs.iter_mut().filter(|song| song.album.is_none()) {
-        song.album.clone_from(&album);
-        song.cover = cover.clone().or(song.cover.take());
-    }
 }
 
 impl Origin for Online {
@@ -139,24 +146,8 @@ mod tests {
     }
 
     #[test]
-    fn an_album_stays_together() {
-        let song = |id: &str, album: Option<&str>| Song {
-            id: id.into(),
-            title: id.into(),
-            artists: Vec::new(),
-            album: album.map(str::to_owned),
-            cover: Some(format!("cover of {id}")),
-            seconds: None,
-            file: None,
-        };
-        let mut songs = [song("video", None), song("song", Some("Example album"))];
-        file_together(&mut songs);
-        for song in &songs {
-            assert_eq!(song.album.as_deref(), Some("Example album"));
-            assert_eq!(song.cover.as_deref(), Some("cover of song"));
-        }
-        let mut alone = [song("video", None)];
-        file_together(&mut alone);
-        assert_eq!(alone[0].album, None);
+    fn an_album_is_called_what_it_is() {
+        assert_eq!(album("Album - Example - Live"), "Example - Live");
+        assert_eq!(album("Example"), "Example");
     }
 }
