@@ -305,6 +305,11 @@ the end of its section.
   itself, so that the terminal says if there is no answer, and the app gets a link as always. A name isn't
   looked for on this computer: YouTube Music forgives typing errors, which we would have to do ourselves.
   Beside a file or a link `--video` changes nothing, and is only refused if that is music.
+- **`play` alone picks a song**: any that the user likes, and its radio after it rather than the others that are
+  liked, so that something new comes up too. If none is liked yet, it is any song of YouTube Music's home page.
+  The app picks it, since the library is there, so the terminal doesn't say which one. A file has no radio, so
+  files are only picked if nothing else is liked, and then all of them play in a random order. There is no such
+  thing for videos: one that comes unasked over the whole screen is rarely what somebody wants.
 - **What looks like a file is never looked for online**: with the ending of a song, a video, or a picture, with a
   backslash, or if it is there. Otherwise a mistake in the name of a file would play something else. A slash
   says nothing, as names have them too.
