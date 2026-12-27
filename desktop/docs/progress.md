@@ -106,8 +106,8 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   deleted when the app is opened again.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
-- Windows' firewall asks about the command line, too, the first time something is sent with it. It works whatever
-  the answer is, but finds devices sooner if it is allowed.
+- Windows' firewall asks about the command line, too, the first time it goes on the network. Sending works
+  whatever the answer is, but finds devices sooner if it is allowed. Nothing can be received without that.
 - The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck

@@ -1,13 +1,17 @@
 //! Some from the terminal. It does one thing with the shared core and ends, whether the app is open or
 //! not.
 
+#[path = "../../src/arrivals.rs"]
+mod arrivals;
 #[path = "../../src/computer.rs"]
 mod computer;
 mod download;
 #[path = "../../src/files.rs"]
 #[allow(dead_code, reason = "the app needs more of it")]
 mod files;
+mod nearby;
 mod online;
+mod receive;
 mod search;
 mod send;
 mod terminal;
@@ -51,8 +55,18 @@ const FILES: &str = "\
 Examples:
   some send photo.jpg
   some send *.pdf \"My folder\" --to \"My phone\"
+  some send --text \"https://example.com\"
 
 The other device needs Some or LocalSend, open on the same network.";
+
+const TAKEN: &str = "\
+Examples:
+  some receive
+  some receive --yes --dir .
+
+It waits until something is sent to this computer from Some or LocalSend, takes that, and ends.
+Songs go to your music, videos to your videos, and everything else to your downloads.
+A text is only shown.";
 
 /// Download from YouTube and YouTube Music, and send files to the devices nearby
 #[derive(Parser)]
@@ -86,16 +100,37 @@ enum Command {
     /// Look for videos, songs, albums, and playlists to download
     #[command(arg_required_else_help = true, after_help = WORDS)]
     Search(search::Search),
-    /// Send files and folders to a device on the same network
+    /// Send files, folders, or a text to a device on the same network
     #[command(arg_required_else_help = true, after_help = FILES)]
     Send {
         /// Files or folders to send
-        #[arg(value_name = "FILE", required = true)]
+        #[arg(value_name = "FILE", required_unless_present = "text")]
         files: Vec<PathBuf>,
+
+        /// A text to send instead, such as a link
+        #[arg(long, conflicts_with = "files")]
+        text: Option<String>,
 
         /// The name of the device, which is asked for otherwise
         #[arg(short, long, value_name = "DEVICE")]
         to: Option<String>,
+    },
+    /// Take files or a text that a device on the same network sends
+    #[command(after_help = TAKEN)]
+    Receive {
+        /// The folder to save everything to, instead of where the app does
+        #[arg(short, long, value_name = "FOLDER")]
+        dir: Option<PathBuf>,
+
+        /// Take whatever comes without asking
+        #[arg(short, long)]
+        yes: bool,
+    },
+    /// List the devices on the same network that have Some or LocalSend open
+    Devices {
+        /// Give everything as JSON
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -135,7 +170,9 @@ fn main() -> ExitCode {
     let done = match arguments.command {
         Command::Download { links, music, how } => download::run(&links, music, &how),
         Command::Search(search) => search::run(&search),
-        Command::Send { files, to } => send::run(&files, to.as_deref()),
+        Command::Send { files, text, to } => send::run(&files, text, to.as_deref()),
+        Command::Receive { dir, yes } => receive::run(dir, yes),
+        Command::Devices { json } => nearby::list(json),
     };
     let (what, code) = match done {
         Ok(()) => return ExitCode::SUCCESS,

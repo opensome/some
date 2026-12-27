@@ -295,9 +295,15 @@ the end of its section.
 - **The device to send to is `--to` its name, or is asked for.** Where nobody can answer, as in a script, the
   names that were found are said instead. It never sends to the only one there is by itself: that may be
   somebody else's.
+- **`receive` takes one thing and ends**, as croc does. It shows what is offered and asks, and `--yes` takes it
+  unseen; where nobody can be asked, it wants that said before it waits. Files go where the app's go, a text to
+  the standard output. What somebody else has written can't move the cursor or color anything.
+- **`devices` ends once no other one was found for three seconds.** Asking every address of the network takes
+  twelve, which it only does while there is nobody.
 - **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
   With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it
-  ends. It refuses whatever is offered to it, and leaves the app on the same computer out.
+  ends. The others see it as "Windows terminal" under the same name. It refuses whatever is offered to it unless
+  it was told to receive, and leaves the app on the same computer out.
 - **Results go to the standard output and all else to the error output**: `download` only gives the paths of what
   it saved, one on each line, for another program to read. Progress is only drawn in a terminal.
 - **It ends with 0 if all went well, 1 if something didn't, 2 if it was called wrongly, and 130 after Ctrl+C**,
