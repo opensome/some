@@ -9,26 +9,31 @@ use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
     Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute},
     Graphics::Gdi::{
-        ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
-        MonitorFromWindow,
+        ClientToScreen, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+        MonitorFromPoint, MonitorFromWindow,
     },
     UI::{
         HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow},
+        Input::KeyboardAndMouse::{GetKeyState, VK_LBUTTON},
         Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::{
-            GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetWindowLongPtrW, GetWindowPlacement,
-            HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsZoomed, MINMAXINFO, SW_SHOWMAXIMIZED,
-            SW_SHOWMINNOACTIVE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-            SWP_NOSIZE, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, WINDOW_EX_STYLE,
-            WINDOW_STYLE, WINDOWPLACEMENT, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WMSZ_BOTTOM,
-            WMSZ_BOTTOMLEFT, WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT,
-            WPF_RESTORETOMAXIMIZED, WS_MAXIMIZEBOX,
+            GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongPtrW,
+            GetWindowPlacement, GetWindowRect, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsZoomed,
+            MINMAXINFO, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNORMAL, SWP_FRAMECHANGED,
+            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowLongPtrW, SetWindowPlacement,
+            SetWindowPos, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WM_GETMINMAXINFO,
+            WM_MOVING, WM_NCDESTROY, WM_NCLBUTTONDOWN, WM_SIZING, WMSZ_BOTTOM, WMSZ_BOTTOMLEFT,
+            WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT, WPF_RESTORETOMAXIMIZED,
+            WS_MAXIMIZEBOX,
         },
     },
 };
 
-/// How far from the edges of the screen a window is put that has no place yet.
+/// How far from the edges of the screen a window is put that has no place yet, or that is dragged close to
+/// them.
 const MARGIN: f32 = 16.;
+/// How close to there it has to be dragged from the middle of the screen.
+const PULL: f32 = 20.;
 
 /// The shape of what a small window shows, and how wide that can be. Widths are in pixels at 100 %.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,6 +66,8 @@ thread_local! {
     static HELD: Cell<Option<Held>> = const { Cell::new(None) };
     /// What it is to be held in, from before it is shown until it is.
     static COMING: Cell<Option<Shape>> = const { Cell::new(None) };
+    /// Where the pointer has it while it is dragged, in widths and heights of the window.
+    static GRIP: Cell<(f32, f32)> = const { Cell::new((0., 0.)) };
 }
 
 /// The edges Windows has around what a window shows, most of which nobody sees. There is none at its
@@ -153,6 +160,85 @@ impl Shape {
     }
 }
 
+/// `at` moved to stand [`MARGIN`] from the edges of `room` that it is close to, or over with up to half of
+/// it: thrown into a corner, it seldom stops in time.
+fn settle(at: RECT, room: RECT, edges: Edges, scale: f32) -> RECT {
+    let (margin, pull) = ((MARGIN * scale) as i32, (PULL * scale) as i32);
+    // How far to go for what shows from `start` to `end`, between the edges `first` and `last`.
+    let step = |start: i32, end: i32, first: i32, last: i32| {
+        let over = margin + (end - start) / 2;
+        let to_first = Some(first + margin - start).filter(|step| (-pull..=over).contains(step));
+        let to_last = Some(last - margin - end).filter(|step| (-over..=pull).contains(step));
+        let steps = to_first.into_iter().chain(to_last);
+        steps.min_by_key(|step| step.abs()).unwrap_or(0)
+    };
+    let x = step(
+        at.left + edges.left,
+        at.right - edges.right,
+        room.left,
+        room.right,
+    );
+    let y = step(at.top, at.bottom - edges.bottom, room.top, room.bottom);
+    RECT {
+        left: at.left + x,
+        top: at.top + y,
+        right: at.right + x,
+        bottom: at.bottom + y,
+    }
+}
+
+/// The part of `monitor` that the taskbar leaves free.
+fn room(monitor: HMONITOR) -> RECT {
+    let mut screen = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: it says how long it is.
+    _ = unsafe { GetMonitorInfoW(monitor, &mut screen) };
+    screen.rcWork
+}
+
+/// Notes where on `window` the pointer was pressed. It has moved on by the time that counts as dragging.
+fn grip(window: HWND, pressed: LPARAM) {
+    let mut at = RECT::default();
+    // SAFETY: it only asks for where the window is.
+    let known = unsafe { GetWindowRect(window, &mut at) };
+    if known.is_ok() && at.right > at.left && at.bottom > at.top {
+        // Two numbers with a sign: a screen can be left of the first one, or above it.
+        let (x, y) = (pressed.0 as i16, (pressed.0 >> 16) as i16);
+        GRIP.set((
+            (i32::from(x) - at.left) as f32 / (at.right - at.left) as f32,
+            (i32::from(y) - at.top) as f32 / (at.bottom - at.top) as f32,
+        ));
+    }
+}
+
+/// Where the window goes that is dragged by the pointer. Windows goes on from where the window is, and so
+/// it would never get away from an edge again: `asked` only says how large it is.
+fn dragged(asked: RECT, edges: Edges, scale: f32) -> Option<RECT> {
+    let mut pointer = POINT::default();
+    // SAFETY: it only asks for the pointer and the screen.
+    let room = unsafe {
+        // The keyboard can move it too, step by step.
+        if GetKeyState(VK_LBUTTON.0.into()) >= 0 {
+            return None;
+        }
+        GetCursorPos(&mut pointer).ok()?;
+        room(MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST))
+    };
+    let (width, height) = (asked.right - asked.left, asked.bottom - asked.top);
+    let (x, y) = GRIP.get();
+    let left = pointer.x - (x * width as f32).round() as i32;
+    let top = pointer.y - (y * height as f32).round() as i32;
+    let at = RECT {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    };
+    Some(settle(at, room, edges, scale))
+}
+
 /// Whether `window` can cover the screen, which it also does when it is dragged to its top.
 fn let_maximize(window: HWND, can: bool) {
     // SAFETY: it changes nothing but that.
@@ -203,22 +289,14 @@ pub fn hold(window: HWND, shape: Shape, spot: Spot) {
     HELD.set(Some(Held { shape, before }));
     COMING.set(None);
     let_maximize(window, false);
-    let room = || {
-        let mut screen = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: it says how long it is.
-        unsafe {
-            let monitor = match spot.corner {
-                Some((x, y)) => MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST),
-                None => MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
-            };
-            _ = GetMonitorInfoW(monitor, &mut screen);
+    // SAFETY: it only asks for the screen.
+    let monitor = unsafe {
+        match spot.corner {
+            Some((x, y)) => MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST),
+            None => MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
         }
-        screen.rcWork
     };
-    let room = room();
+    let room = room(monitor);
     let place = || shape.place(spot, room, Edges::of(window), scale(window));
     listen(window);
     // SAFETY: the window is open.
@@ -334,6 +412,16 @@ unsafe extern "system" fn answer(
                 limits.ptMaxTrackSize = size(shape.most);
                 return LRESULT(0);
             }
+            if message == WM_NCLBUTTONDOWN {
+                grip(window, lparam);
+            }
+            if message == WM_MOVING {
+                let asked = &mut *(lparam.0 as *mut RECT);
+                if let Some(at) = dragged(*asked, edges, scale) {
+                    *asked = at;
+                    return LRESULT(1);
+                }
+            }
             if message == WM_SIZING {
                 let asked = &mut *(lparam.0 as *mut RECT);
                 *asked = shape.fit(*asked, wparam.0 as u32, edges, scale);
@@ -400,6 +488,37 @@ mod tests {
         assert_eq!(widths(50, 1.), 200);
         assert_eq!(widths(2000, 1.), 600);
         assert_eq!(widths(50, 1.5), 300);
+    }
+
+    #[test]
+    fn close_to_an_edge_it_stands_beside_it() {
+        let room = rect(0, 40, 1000, 700);
+        // By what shows, which is 300 pixels wide and 150 high.
+        let settled = |x: i32, y: i32, scale: f32| {
+            let at = settle(rect(x - 8, y, 316, 158), room, EDGES, scale);
+            assert_eq!((at.right - at.left, at.bottom - at.top), (316, 158));
+            (at.left + 8, at.top)
+        };
+        for (at, to) in [
+            // Into the corners, from both sides of where it goes.
+            ((30, 70), (16, 56)),
+            ((0, 40), (16, 56)),
+            ((700, 590), (684, 574)),
+            // Along one edge it goes where it is dragged.
+            ((400, 60), (400, 56)),
+            ((670, 300), (684, 300)),
+            // Over the edges with up to half of it.
+            ((-150, -35), (16, 56)),
+            ((850, 665), (684, 574)),
+            // Neither away from the edges nor further over them.
+            ((37, 77), (37, 77)),
+            ((-151, -36), (-151, -36)),
+            ((851, 666), (851, 666)),
+        ] {
+            assert_eq!(settled(at.0, at.1, 1.), to, "{at:?}");
+        }
+        // Twice as far where everything is twice as large.
+        assert_eq!(settled(70, 300, 2.), (32, 300));
     }
 
     #[test]
