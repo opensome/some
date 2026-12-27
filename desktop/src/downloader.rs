@@ -187,9 +187,9 @@ impl SomeApp {
                 ended.push(download.clone());
             }
         }
-        wanted.retain(|id| {
-            stage(id).is_some_and(|it| matches!(it, Stage::Looking | Stage::Choosing))
-        });
+        // One that was just added isn't in a state from before it yet.
+        wanted
+            .retain(|id| stage(id).is_none_or(|it| matches!(it, Stage::Looking | Stage::Choosing)));
         if choosing
             .as_ref()
             .is_some_and(|it| stage(&it.id) != Some(Stage::Choosing))
@@ -629,5 +629,22 @@ mod tests {
             assert!(app.download_links("https://youtu.be/a-Video_123", cx));
         });
         app.read_with(cx, |app, _| assert_eq!(app.dialog, Some(Dialog::Quality)));
+    }
+
+    #[gpui_kit::test]
+    fn a_video_is_asked_about_after_a_state_from_before_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        update(&app, cx, |app, window, cx| {
+            let state = sample::downloads();
+            let film = state
+                .downloads
+                .iter()
+                .find(|it| it.stage == Stage::Choosing);
+            app.downloader.wanted.push(film.unwrap().id.clone());
+            app.downloads_are(State::default(), window, cx);
+            assert_eq!(app.dialog, None);
+            app.downloads_are(state, window, cx);
+            assert_eq!(app.dialog, Some(Dialog::DownloadVideo));
+        });
     }
 }
