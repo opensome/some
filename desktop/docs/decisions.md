@@ -300,6 +300,11 @@ the end of its section.
   which leaves the terminal in sight. `open` leaves the window as it is, and only shows a playlist or an album,
   which `play` starts. Whether it is a video or music is told by the file or the link, so nobody has to say it.
   The app gets `--play` before the rest, over the same pipe.
+- **Started by `play`, the app opens in that window at once**, and shows there that it is loading. It isn't kept
+  back until the song is there, as the command would seem to do nothing. GPUI first shows a window as large as
+  it was made, so Windows keeps it from the user's eyes until it has its size. It is told how small the window can
+  be before it shows it: a moment later it makes one larger that is smaller than it could be then. If nothing
+  plays, it becomes the large window, as the small one has no room to say why.
 - **What the app can't open is said in the terminal**, before the app is started: a file that isn't there or
   is something else, and a link that leads elsewhere. A link is opened alone, since a list of them is what
   playlists are for.
