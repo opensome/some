@@ -2,7 +2,10 @@ use std::ops::Range;
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::{music::Song, youtube::Video};
+use some_core::{
+    music::Song,
+    youtube::{ListKind, Video},
+};
 
 use super::*;
 use crate::{
@@ -26,13 +29,17 @@ pub fn cover_badge(label: impl Into<SharedString>, symbol: Option<&'static str>)
         .child(label.into())
 }
 
-/// A video's length, or that it is live, at the end of its cover's foot.
+/// A video's length, that it is live, or that it is a Short, at the end of its cover's foot.
 pub fn video_badge(video: &Video) -> Option<Div> {
     if video.live {
         return Some(live_badge());
     }
-    let length = words::length(video.seconds?);
-    Some(cover_badge(length, None).bottom(rem(8.)))
+    let kind = video.short.then(|| texts::channel_shorts().to_owned());
+    let parts: Vec<String> = kind
+        .into_iter()
+        .chain(video.seconds.map(words::length))
+        .collect();
+    (!parts.is_empty()).then(|| cover_badge(parts.join(" · "), None).bottom(rem(8.)))
 }
 
 pub fn live_badge() -> Div {
@@ -42,8 +49,22 @@ pub fn live_badge() -> Div {
         .text_color(color(ColorRole::ON_ERROR))
 }
 
-pub fn count_badge(videos: u64) -> Div {
-    cover_badge(texts::video_count(videos), Some("playlist_play")).bottom(rem(8.))
+/// How much is in a list of videos, on its cover's foot.
+pub fn count_badge(list: &Media) -> Option<Div> {
+    let (symbol, count) = match list {
+        Media::Videos(list) => {
+            let symbol = match list.kind {
+                ListKind::Course => "school",
+                _ => "playlist_play",
+            };
+            (symbol, words::list_count(list)?)
+        }
+        Media::Own(own) if own.kept.holds_videos() => {
+            ("playlist_play", texts::video_count(own.count as u64))
+        }
+        _ => return None,
+    };
+    Some(cover_badge(count, Some(symbol)).bottom(rem(8.)))
 }
 
 /// The columns `min` dp wide cards take in `width` dp.
@@ -102,6 +123,13 @@ pub fn cover_card_grid(
     grid(ui, list, min, indices, gap, |index, _| draw(index))
 }
 
+/// How many columns a grid of cards at least `min` dp wide has.
+pub fn grid_columns(ui: &Ui, min: f32) -> usize {
+    // One large card would fill a wide window's page, which is not that high.
+    let min = if ui.wide { two_at_least(ui, min) } else { min };
+    card_columns(ui.content(), min)
+}
+
 fn grid(
     ui: &Ui,
     list: &'static str,
@@ -111,9 +139,7 @@ fn grid(
     draw: impl Fn(usize, f32) -> Div,
 ) -> Div {
     const ROWS: usize = 4;
-    // One large card would fill a wide window's page, which is not that high.
-    let min = if ui.wide { two_at_least(ui, min) } else { min };
-    let columns = card_columns(ui.content(), min);
+    let columns = grid_columns(ui, min);
     let width = card_width(ui.content(), columns);
     ui.blocks(list, columns, indices, ROWS, gap_y, |indices| {
         div()
@@ -590,10 +616,18 @@ pub fn video_card(ui: &Ui, item: &Item, channel: bool) -> Div {
         Some(by) if by.picture.is_none() => (None, format!("{} · {details}", by.name).into()),
         channel => (channel, details),
     };
+    let face = match video {
+        // Shelves have an upright picture, and no channel. This one is as wide as a video's.
+        Some(video) if video.short && video.channel.is_none() => {
+            let picture = format!("https://i.ytimg.com/vi/{}/hqdefault.jpg", video.id);
+            Face::Picture(Some(picture))
+        }
+        _ => Face::of(media),
+    };
     cover_card(
         ui,
         item,
-        Cover::wide(Face::of(media)),
+        Cover::wide(face),
         video.and_then(video_badge),
         CardText {
             channel,
@@ -614,27 +648,21 @@ pub fn video_grid(ui: &Ui, list: &'static str, videos: &Items) -> Div {
 /// A playlist of videos in a grid.
 pub fn playlist_card(ui: &Ui, item: &Item) -> Div {
     let media = item.media();
-    let (videos, details) = match media {
+    let details = match media {
         Media::Videos(playlist) => {
-            let kind = if playlist.mix {
-                texts::search_mix()
-            } else {
-                texts::playlist()
-            };
-            let details = match &playlist.channel {
+            let kind = words::list_kind(playlist);
+            match &playlist.channel {
                 Some(channel) => format!("{kind} · {channel}"),
                 None => kind.to_owned(),
-            };
-            (playlist.videos, details)
+            }
         }
-        Media::Own(own) => (Some(own.count as u64), String::new()),
-        _ => (None, String::new()),
+        _ => String::new(),
     };
     cover_card(
         ui,
         item,
         Cover::stack(Face::of(media)),
-        videos.map(count_badge),
+        count_badge(media),
         CardText::new(media.title(), details),
     )
 }
@@ -677,6 +705,13 @@ pub fn short_card(ui: &Ui, item: &Item, views: bool) -> Div {
             ui.act(move |app, _, cx| app.play_short(&item, cx))
         }))
         .child(item_menu(ui, item))
+}
+
+/// The Shorts of `list` one beside the other.
+pub fn short_grid(ui: &Ui, list: &'static str, shorts: &Items) -> Div {
+    card_grid(ui, list, SHORT_MIN, shorts.len(), |index, width| {
+        short_card(ui, &Item::new(list, index, shorts), true).h(rem(width * 16. / 9.))
+    })
 }
 
 /// Clear to dark, under text at a picture's foot.

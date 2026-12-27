@@ -2,7 +2,10 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use some_core::music;
+use some_core::{
+    music,
+    youtube::{ListKind, Playlist},
+};
 
 use crate::{
     icu::{self, Unit, short},
@@ -111,6 +114,26 @@ pub fn kind(kind: music::Search) -> &'static str {
         Search::Artists => texts::artists(),
         Search::Podcasts => texts::podcasts(),
     }
+}
+
+/// What `list` is.
+pub fn list_kind(list: &Playlist) -> &'static str {
+    match list.kind {
+        _ if list.mix => texts::search_mix(),
+        ListKind::Playlist => texts::playlist(),
+        ListKind::Course => texts::course(),
+        ListKind::Podcast => texts::podcast(),
+        ListKind::Album => texts::album(),
+    }
+}
+
+/// How much is in `list`, if YouTube says it.
+pub fn list_count(list: &Playlist) -> Option<String> {
+    list.videos.map(|count| match list.kind {
+        ListKind::Course => texts::lesson_count(count),
+        ListKind::Podcast => texts::episode_count(count),
+        ListKind::Playlist | ListKind::Album => texts::video_count(count),
+    })
 }
 
 #[cfg(test)]

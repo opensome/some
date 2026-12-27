@@ -34,6 +34,9 @@ pub const COVER_CORNER: f32 = 16.;
 /// themselves have no limit.
 pub const FLOATING_MAX_WIDTH: f32 = 640.;
 pub const VIDEO_CARD_MIN: f32 = 256.;
+/// The narrowest a Short is in a grid, and how wide it is in a shelf.
+pub const SHORT_MIN: f32 = 160.;
+pub const SHORT_WIDTH: f32 = 136.;
 pub const COLLECTION_WIDTH: f32 = 152.;
 /// A video or a playlist of videos in a shelf.
 pub const VIDEO_WIDTH: f32 = 256.;

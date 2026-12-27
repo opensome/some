@@ -167,9 +167,10 @@ pub fn artist_shelf(
     })
 }
 
-pub fn shorts_shelf(ui: &Ui, key: &'static str, shorts: &Items) -> Div {
-    tile_shelf(ui, key, 136., shorts.len(), |index| {
-        short_card(ui, &Item::new(key, index, shorts), true).h(rem(242.))
+/// Shorts `width` dp wide.
+pub fn shorts_shelf(ui: &Ui, key: &'static str, width: f32, shorts: &Items) -> Div {
+    tile_shelf(ui, key, width, shorts.len(), |index| {
+        short_card(ui, &Item::new(key, index, shorts), true).h(rem(width * 16. / 9.))
     })
 }
 

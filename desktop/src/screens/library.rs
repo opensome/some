@@ -224,14 +224,14 @@ fn list_tile(ui: &Ui, item: &Item, video: bool) -> Div {
     } else {
         Cover::square(face)
     };
-    let (videos, details) = match item.media() {
-        Media::Own(own) if own.kept.holds_videos() => (Some(own.count as u64), None),
-        Media::Own(own) => (None, Some(own.details.to_string())),
-        Media::Videos(playlist) => (playlist.videos, playlist.channel.clone()),
-        Media::Music(collection) => (None, collection.details.clone()),
-        _ => (None, None),
+    let details = match item.media() {
+        Media::Own(own) if own.kept.holds_videos() => None,
+        Media::Own(own) => Some(own.details.to_string()),
+        Media::Videos(playlist) => playlist.channel.clone(),
+        Media::Music(collection) => collection.details.clone(),
+        _ => None,
     };
-    let badge = videos.map(count_badge);
+    let badge = count_badge(item.media());
     cover_tile(ui, item, cover, badge, details.map(Into::into))
 }
 

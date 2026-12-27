@@ -64,7 +64,9 @@ fn newest(app: &SomeApp, ui: &Ui) -> Div {
             Some(show_all("all-subscriptions", ui.open(Page::Subscriptions))),
             strip,
         ))
-        .children((!shorts.is_empty()).then(|| shorts_shelf(ui, "home-shorts", shorts)))
+        .children(
+            (!shorts.is_empty()).then(|| shorts_shelf(ui, "home-shorts", SHORT_WIDTH, shorts)),
+        )
         .child(video_grid(ui, "home-videos", &list.videos))
 }
 

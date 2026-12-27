@@ -2,7 +2,10 @@
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::{music::Collection, youtube::Playlist};
+use some_core::{
+    music::Collection,
+    youtube::{ListKind, Playlist},
+};
 
 use crate::{
     actions::Action,
@@ -11,6 +14,7 @@ use crate::{
     media::{self, By, Items, Media},
     source::{About, Query},
     ui::*,
+    words,
 };
 
 /// A quiet line under a page's title.
@@ -154,12 +158,19 @@ pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
     let query = Query::Playlist(playlist.id.clone());
     let found = app.feeds.get(&query);
     // The list it was opened from may say less about it than its own page.
-    let playlist = match found.about.as_deref() {
-        Some(About::Playlist(playlist)) => playlist,
-        _ => playlist,
+    let playlist = &match found.about.as_deref() {
+        Some(About::Playlist(page)) => Playlist {
+            // It doesn't say that it is a podcast.
+            kind: match page.kind {
+                ListKind::Playlist => playlist.kind,
+                kind => kind,
+            },
+            ..page.clone()
+        },
+        _ => playlist.clone(),
     };
     let list = Media::Videos(playlist.clone());
-    let count = playlist.videos.map(texts::video_count);
+    let count = words::list_count(playlist);
     detail_page(
         ui,
         "video-playlist",
