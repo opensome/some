@@ -5,7 +5,7 @@ use std::{fs::File, path::Path, sync::atomic::AtomicBool};
 use some_core::{
     Http, Listed, Origin, Result, Saving, Wanted,
     music::{Collection, Music, Song},
-    youtube::{Item, Stream, YouTube},
+    youtube::{Item, Playlist, Stream, YouTube},
 };
 
 use crate::{computer, is_stopped};
@@ -29,19 +29,19 @@ impl Online {
     /// The album or the playlist `id` of YouTube Music, as far as its songs need it: many of an album name
     /// none, since their music video stands in their place.
     fn collection(&self, id: &str) -> Result<Collection> {
-        let mut list = Collection {
+        let list = Playlist {
             id: id.to_owned(),
-            title: String::new(),
-            details: None,
-            cover: None,
-            artists: Vec::new(),
+            ..Playlist::default()
         };
-        if list.is_album() {
-            let page = self.youtube.playlist(id)?.playlist;
-            list.title = album(&page.title).to_owned();
-            list.cover = page.thumbnail.filter(|_| page.square);
+        let list = Collection::from(list);
+        if !list.is_album() {
+            return Ok(list);
         }
-        Ok(list)
+        let page = self.youtube.playlist(id)?.playlist;
+        let is_cover = page.square;
+        let mut album = Collection::from(page);
+        album.cover = album.cover.filter(|_| is_cover);
+        Ok(album)
     }
 
     /// Everything in `list`, of videos only the sound if that is wanted as `music`. `found` is told how
@@ -69,11 +69,6 @@ impl Online {
         });
         Ok(videos.collect())
     }
-}
-
-/// What YouTube calls an album, as in "Album - Example".
-fn album(title: &str) -> &str {
-    title.strip_prefix("Album - ").unwrap_or(title)
 }
 
 /// All of a list that comes a part at a time: `part` gives one, and what to ask for the next one with.
@@ -143,11 +138,5 @@ mod tests {
             })
         };
         assert_eq!(whole(|_| {}, parts).unwrap(), [1, 2, 3]);
-    }
-
-    #[test]
-    fn an_album_is_called_what_it_is() {
-        assert_eq!(album("Album - Example - Live"), "Example - Live");
-        assert_eq!(album("Example"), "Example");
     }
 }
