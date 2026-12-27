@@ -287,14 +287,19 @@ the end of its section.
 - **What is there already isn't downloaded again**, unlike in the app, which adds a number: a playlist that was
   stopped goes on where it was when the same line is run again, as with yt-dlp. It goes by the name of the
   file, and the path is given all the same.
+- **`search` finds what to download**, since a link otherwise means going to a browser first. In a terminal it
+  shows a table and asks for the numbers of what to download. Otherwise it gives a line for each, with tabs
+  between its parts and nothing cut, as GitHub's `gh` does.
+- **`--json` is there where the answer is a list or a table.** It is one line, and only in the letters of ASCII:
+  PowerShell reads what a program writes in the old code page of the terminal, which spoils all others.
 - **The device to send to is `--to` its name, or is asked for.** Where nobody can answer, as in a script, the
   names that were found are said instead. It never sends to the only one there is by itself: that may be
   somebody else's.
 - **It is another device on the network than the app**, with an identity of its own in the folder `terminal`.
   With the app's, a paired phone could turn to it for syncing, and the app would be lost to others once it
   ends. It refuses whatever is offered to it, and leaves the app on the same computer out.
-- **Results go to the standard output and all else to the error output**: the first has only the paths of what
-  was downloaded, one on each line, for another program to read. Progress is only drawn in a terminal.
+- **Results go to the standard output and all else to the error output**: `download` only gives the paths of what
+  it saved, one on each line, for another program to read. Progress is only drawn in a terminal.
 - **It ends with 0 if all went well, 1 if something didn't, 2 if it was called wrongly, and 130 after Ctrl+C**,
   as other programs do. If one link of several fails, the others are still saved. Ctrl+C leaves nothing
   behind and tells the other device. A second one doesn't wait for that.

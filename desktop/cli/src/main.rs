@@ -8,6 +8,7 @@ mod download;
 #[allow(dead_code, reason = "the app needs more of it")]
 mod files;
 mod online;
+mod search;
 mod send;
 mod terminal;
 
@@ -36,6 +37,15 @@ Examples:
 Links to YouTube Music are saved as music, others as videos in the quality set in the app.
 What is there already isn't downloaded again, so a playlist that was stopped goes on where it was.
 Put links in quotes: many have an & in them, which means something else to the terminal.";
+
+const WORDS: &str = "\
+Examples:
+  some search example video
+  some search --music \"example song\"
+  some search --playlists example --limit 30 --json
+
+In a terminal it asks which of them to download. Otherwise each line has the link,
+the title, whose it is, and its length, with tabs between them.";
 
 const FILES: &str = "\
 Examples:
@@ -73,6 +83,9 @@ enum Command {
         #[command(flatten)]
         how: How,
     },
+    /// Look for videos, songs, albums, and playlists to download
+    #[command(arg_required_else_help = true, after_help = WORDS)]
+    Search(search::Search),
     /// Send files and folders to a device on the same network
     #[command(arg_required_else_help = true, after_help = FILES)]
     Send {
@@ -121,6 +134,7 @@ fn main() -> ExitCode {
     }
     let done = match arguments.command {
         Command::Download { links, music, how } => download::run(&links, music, &how),
+        Command::Search(search) => search::run(&search),
         Command::Send { files, to } => send::run(&files, to.as_deref()),
     };
     let (what, code) = match done {
@@ -170,7 +184,7 @@ mod tests {
         assert_eq!(error(link), Some(ErrorKind::ValueValidation));
         assert_eq!(error("some uplaod"), Some(ErrorKind::InvalidSubcommand));
         let help = ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand;
-        for line in ["some", "some download", "some send"] {
+        for line in ["some", "some download", "some search", "some send"] {
             assert_eq!(error(line), Some(help), "{line}");
         }
     }

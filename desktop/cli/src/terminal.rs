@@ -7,8 +7,9 @@ use std::{
     time::Duration,
 };
 
-use console::{Term, style};
+use console::{Alignment, Term, measure_text_width, pad_str, style, truncate_str};
 use indicatif::{ProgressBar, ProgressStyle};
+use serde::Serialize;
 
 use crate::{ASKING, Trouble};
 
@@ -76,5 +77,103 @@ pub fn counted(count: usize, one: &str) -> String {
     match count {
         1 => format!("1 {one}"),
         _ => format!("{count} {one}s"),
+    }
+}
+
+/// `text` without what would move the cursor or end the line it is in.
+pub fn plain(text: impl AsRef<str>) -> String {
+    let text = text.as_ref().chars();
+    text.map(|letter| if letter.is_control() { ' ' } else { letter })
+        .collect()
+}
+
+/// `value` as JSON in one line. It has only the letters of ASCII: PowerShell takes what a program writes
+/// for text in the code page of the terminal, which has no others for sure.
+pub fn json(value: &impl Serialize) -> String {
+    let json = serde_json::to_string(value).expect("it has nothing that JSON doesn't");
+    let mut plain = String::with_capacity(json.len());
+    for letter in json.chars() {
+        if letter.is_ascii() {
+            plain.push(letter);
+            continue;
+        }
+        for unit in letter.encode_utf16(&mut [0; 2]) {
+            plain.push_str(&format!("\\u{unit:04x}"));
+        }
+    }
+    plain
+}
+
+/// The most room a column takes that isn't the main one
+const NARROW: usize = 32;
+
+/// `rows` as lines of a table that fits the terminal. The column `main` is cut where there is no room.
+pub fn columns<const COLUMNS: usize>(rows: &[[String; COLUMNS]], main: usize) -> Vec<String> {
+    // Without a terminal nothing has to be cut.
+    let width = Term::stdout().size_checked().map(|(_, width)| width.into());
+    lay_out(rows, main, width.unwrap_or(usize::MAX))
+}
+
+fn lay_out<const COLUMNS: usize>(
+    rows: &[[String; COLUMNS]],
+    main: usize,
+    width: usize,
+) -> Vec<String> {
+    const GAP: usize = 2;
+    let mut widths: [usize; COLUMNS] = std::array::from_fn(|column| {
+        let cells = rows.iter().map(|row| measure_text_width(&row[column]));
+        let widest = cells.max().unwrap_or_default();
+        if column == main {
+            widest
+        } else {
+            widest.min(NARROW)
+        }
+    });
+    let others: usize = widths.iter().sum::<usize>() - widths[main] + GAP * (COLUMNS - 1);
+    // One letter less than there is room for: a full line would go on in the next one.
+    let room = width.saturating_sub(others + 1).max(NARROW / 2);
+    widths[main] = widths[main].min(room);
+    let line = |row: &[String; COLUMNS]| {
+        let cells = row.iter().zip(widths).map(|(cell, width)| {
+            let cell = truncate_str(cell, width, "…");
+            pad_str(&cell, width, Alignment::Left, None).into_owned()
+        });
+        let cells: Vec<_> = cells.collect();
+        cells.join(&" ".repeat(GAP)).trim_end().to_owned()
+    };
+    rows.iter().map(line).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_is_read_whatever_the_code_page() {
+        let read = json(&["ğ \"quoted\"", "🎵"]);
+        assert_eq!(read, r#"["\u011f \"quoted\"","\ud83c\udfb5"]"#);
+        let back: Vec<String> = serde_json::from_str(&read).unwrap();
+        assert_eq!(back, ["ğ \"quoted\"", "🎵"]);
+    }
+
+    #[test]
+    fn a_table_fits_the_terminal() {
+        let rows = [
+            ["1", "Short", "Somebody"],
+            ["2", "A title that is long", "音楽"],
+        ];
+        let rows = rows.map(|row| row.map(str::to_owned));
+        let wide = [
+            "1  Short                 Somebody",
+            "2  A title that is long  音楽",
+        ];
+        assert_eq!(lay_out(&rows, 1, usize::MAX), wide);
+        let narrow = ["1  Short             Somebody", "2  A title that is…  音楽"];
+        assert_eq!(lay_out(&rows, 1, 30), narrow);
+    }
+
+    #[test]
+    fn what_is_found_cant_move_the_cursor() {
+        assert_eq!(plain("a\tb\u{1b}[2J\n"), "a b [2J ");
     }
 }
