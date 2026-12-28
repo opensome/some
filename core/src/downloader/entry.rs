@@ -142,8 +142,8 @@ impl Entry {
         if matches!(self.stage, Stage::Done(_)) {
             return false;
         }
-        // Another quality is another file.
-        if wish.pick.is_some() && self.pick != wish.pick {
+        // Another quality is another file, if it is a video in parts.
+        if self.kind != Some(Kind::File) && wish.pick.is_some() && self.pick != wish.pick {
             return false;
         }
         // Its address is another one each time. A page can have several videos, but they aren't all
