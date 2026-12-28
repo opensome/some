@@ -8,6 +8,7 @@ use std::{
     ffi::{OsStr, OsString},
     fs::{File, OpenOptions},
     io::{self, Read, Write},
+    iter,
     os::windows::{
         ffi::{OsStrExt, OsStringExt},
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
@@ -22,11 +23,11 @@ use gpui_kit::*;
 use some_core::{Linked, Listed, youtube::Playlist};
 use windows::{
     Win32::{
-        Foundation::{ERROR_PIPE_BUSY, HANDLE, INVALID_HANDLE_VALUE},
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HANDLE, INVALID_HANDLE_VALUE},
         Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_INBOUND},
         System::Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
-            PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+            PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT, WaitNamedPipeW,
         },
         UI::WindowsAndMessaging::AllowSetForegroundWindow,
     },
@@ -55,9 +56,19 @@ const REST: Duration = Duration::from_millis(20);
 /// What stands before that which is to be played rather than only opened. Alone it asks for any music.
 const PLAY: &str = "--play";
 
+/// Shows the downloads. Windows starts the app with it when a notification is pressed.
+pub const DOWNLOADS: &str = "--downloads";
+
+/// Has the one that listens stop that, which also ends a Some without a window.
+pub const LEAVE: &str = "--leave";
+
 /// What the app was started with.
 pub fn given() -> Vec<OsString> {
-    std::env::args_os().skip(1).filter_map(whole).collect()
+    let given: Vec<_> = std::env::args_os().skip(1).collect();
+    match &given[..] {
+        [only] if only == DOWNLOADS => host::to_open(),
+        _ => given.into_iter().filter_map(whole).collect(),
+    }
 }
 
 /// What the window opens for if the app is started with what is `given`: what that is to be played in, as
@@ -116,13 +127,7 @@ pub fn claim(pipe: &str, given: Vec<OsString>) -> Option<Receiver<Vec<OsString>>
     let (tell, told) = async_channel::unbounded();
     match listen(pipe) {
         Ok(listener) => {
-            let tell = tell.clone();
-            let listening = thread::Builder::new()
-                .name("handed over".into())
-                .spawn(move || take(listener, &tell));
-            if let Err(error) = listening {
-                log::warn!("nothing can be handed to this Some: {error}");
-            }
+            attend(listener, tell.clone());
         }
         Err(_) => match hand(pipe, &given) {
             Ok(()) => {
@@ -137,6 +142,47 @@ pub fn claim(pipe: &str, given: Vec<OsString>) -> Option<Receiver<Vec<OsString>>
         _ = tell.try_send(given);
     }
     Some(told)
+}
+
+/// Tells what others hand over at `pipe`, unless somebody else is told of it already.
+pub fn hear(pipe: &str) -> Option<Receiver<Vec<OsString>>> {
+    let (tell, told) = async_channel::unbounded();
+    attend(listen(pipe).ok()?, tell);
+    Some(told)
+}
+
+/// Stops hearing what is handed over at `pipe`, and gives what was `told` until then.
+pub fn rest(pipe: &str, told: &Receiver<Vec<OsString>>) -> Vec<Vec<OsString>> {
+    let mut last = Vec::new();
+    match hand(pipe, &[LEAVE.into()]) {
+        // Nobody tells anything after that.
+        Ok(()) => last.extend(iter::from_fn(|| told.recv_blocking().ok())),
+        Err(_) => last.extend(iter::from_fn(|| told.try_recv().ok())),
+    }
+    last.retain(|given| !is_to_leave(given));
+    last
+}
+
+/// Whether what is `given` asks to leave.
+pub fn is_to_leave(given: &[OsString]) -> bool {
+    matches!(given, [only] if only == LEAVE)
+}
+
+/// Whether somebody listens at `pipe`.
+pub fn is_there(pipe: &str) -> bool {
+    // SAFETY: the name outlives the call, which only waits for as long as it is told.
+    unsafe { WaitNamedPipeW(&HSTRING::from(pipe), 1) }.as_bool()
+        || io::Error::last_os_error().raw_os_error() != Some(ERROR_FILE_NOT_FOUND.0 as i32)
+}
+
+/// Listens to others in a thread of its own.
+fn attend(listener: File, tell: Sender<Vec<OsString>>) {
+    let listening = thread::Builder::new()
+        .name("handed over".into())
+        .spawn(move || take(listener, &tell));
+    if let Err(error) = listening {
+        log::warn!("nothing can be handed to this Some: {error}");
+    }
 }
 
 /// The pipe named `pipe`, unless another Some has it.
@@ -160,7 +206,7 @@ fn listen(pipe: &str) -> windows::core::Result<File> {
     }
 }
 
-/// Tells of all that others hand over, for as long as somebody wants to know.
+/// Tells of all that others hand over, for as long as somebody wants to know, or until it is to leave.
 fn take(mut listener: File, tell: &Sender<Vec<OsString>>) {
     let handle = HANDLE(listener.as_raw_handle());
     loop {
@@ -170,8 +216,13 @@ fn take(mut listener: File, tell: &Sender<Vec<OsString>>) {
         let mut said = Vec::new();
         match listener.read_to_end(&mut said) {
             Ok(0) => {}
-            Ok(_) if tell.send_blocking(read(&said)).is_err() => return,
-            Ok(_) => {}
+            Ok(_) => {
+                let given = read(&said);
+                let is_last = is_to_leave(&given);
+                if tell.send_blocking(given).is_err() || is_last {
+                    return;
+                }
+            }
             Err(error) => log::warn!("couldn't read what another Some handed over: {error}"),
         }
         // SAFETY: as above.
@@ -410,6 +461,21 @@ mod tests {
         // Without anything it only comes to the front.
         assert!(claim(&pipe, Vec::new()).is_none());
         assert!(told.recv_blocking().unwrap().is_empty());
+    }
+
+    #[test]
+    fn nothing_is_lost_when_somebody_leaves() {
+        let pipe = format!(r"\\.\pipe\Some leaving test {}", std::process::id());
+        assert!(!is_there(&pipe));
+        let told = hear(&pipe).unwrap();
+        assert!(is_there(&pipe) && hear(&pipe).is_none());
+        let files = vec![OsString::from(r"C:\Music\a.mp3")];
+        hand(&pipe, &files).unwrap();
+        assert_eq!(rest(&pipe, &told), [files]);
+        assert!(!is_there(&pipe));
+        let gone = hand(&pipe, &[]).unwrap_err();
+        assert_eq!(gone.kind(), io::ErrorKind::NotFound);
+        assert!(hear(&pipe).is_some(), "somebody else can listen now");
     }
 
     #[gpui_kit::test]

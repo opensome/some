@@ -1177,7 +1177,7 @@ impl SomeApp {
             "o" if held.secondary(cx) && self.picks_files() => self.pick_files(false, cx),
             "v" if held.secondary(cx) && self.picks_files() => self.paste(cx),
             "v" if held.secondary(cx) && self.shows_downloads() && !asked => {
-                self.download_copied(cx)
+                self.paste_link(window, cx)
             }
             "o" if held.secondary(cx) && self.shows_bench() => self.pick_media(cx),
             "s" if held.secondary(cx) && self.shows_bench() => self.make(cx),

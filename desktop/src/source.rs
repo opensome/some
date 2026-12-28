@@ -246,10 +246,12 @@ impl Services {
         let nearby = nearby.map(Arc::new);
         let sync = nearby.clone();
         let sync = sync.map(|nearby| DeviceSync::new(library.clone(), nearby));
+        // One without a window was told to let go of them, and one that is closing does so by itself.
+        let downloader = downloader::open_soon();
         Self {
             nearby,
             sync: sync.map(Arc::new),
-            downloader: Some(Arc::new(downloader::open())),
+            downloader: downloader.map(Arc::new),
             ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library)
         }
     }

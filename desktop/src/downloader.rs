@@ -2,14 +2,17 @@
 
 use std::{
     collections::HashSet,
-    fs, io, mem,
+    fs::{self, File, TryLockError},
+    io, mem,
     path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
 };
 
 use gpui_kit::*;
 use some_core::{
     Linked, Saving,
-    downloader::{Choice, Download, Downloader, Home, Quality, Stage, State, Wish, links},
+    downloader::{Choice, Download, Downloader, Home, Pick, Quality, Stage, State, Wish, links},
     place_file,
     youtube::Video,
 };
@@ -27,7 +30,10 @@ use crate::{
 };
 
 /// Where the files of this app go.
-struct Folders;
+struct Folders {
+    /// Locked for as long as this process has the downloads, which only one can have at a time
+    _own: File,
+}
 
 impl Home for Folders {
     fn parts(&self) -> PathBuf {
@@ -76,9 +82,38 @@ fn mark(path: &Path) {
     }
 }
 
-/// The downloader with what it had to do when the app was closed.
-pub fn open() -> Downloader {
-    Downloader::new(local_folder(), Folders)
+/// The downloader with what it had to do when the app was closed. While another process of the app still
+/// has it, this waits for as long as `waits` says so.
+pub fn open(mut waits: impl FnMut() -> bool) -> Option<Downloader> {
+    let folder = local_folder();
+    let own = fs::create_dir_all(&folder).and_then(|()| File::create(folder.join("lock")));
+    let own = own.inspect_err(|error| log::error!("there is nowhere to download to: {error}"));
+    let own = own.ok()?;
+    loop {
+        match own.try_lock() {
+            Ok(()) => return Some(Downloader::new(folder, Folders { _own: own })),
+            Err(TryLockError::WouldBlock) if waits() => thread::sleep(Duration::from_millis(20)),
+            Err(error) => {
+                log::warn!("another Some has the downloads: {error}");
+                return None;
+            }
+        }
+    }
+}
+
+/// The same, for as long as another process may take to let go of it.
+pub fn open_soon() -> Option<Downloader> {
+    let since = Instant::now();
+    open(|| since.elapsed() < Duration::from_secs(10))
+}
+
+/// `wish` with the `quality` from Settings, if none was picked for it. It says nothing of other files.
+pub fn as_set(mut wish: Wish, quality: u32) -> Wish {
+    wish.pick.get_or_insert(Pick {
+        lines: quality,
+        sound: None,
+    });
+    wish
 }
 
 /// What is asked about a video before it is downloaded. Its name is typed.
@@ -237,7 +272,7 @@ impl SomeApp {
     }
 
     pub fn say_of_downloads(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
-        let long = std::time::Duration::from_secs(4);
+        let long = Duration::from_secs(4);
         self.say_for(long, message, Some(Lead::Downloads), cx);
     }
 
@@ -269,10 +304,19 @@ impl SomeApp {
         }
     }
 
-    /// Downloads what was copied.
-    pub fn download_copied(&mut self, cx: &mut Context<Self>) {
+    /// Puts what was copied in the page's field, as if that had the keyboard. It is downloaded once the
+    /// user says so.
+    pub fn paste_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let copied = cx.read_from_clipboard().and_then(|it| it.text());
-        self.download_links(&copied.unwrap_or_default(), cx);
+        let typed = self.link_input.read(cx).value();
+        // Several links can be on lines of their own, which the field has only one of.
+        let words = typed.split_whitespace();
+        let copied = copied.unwrap_or_default();
+        let all: Vec<_> = words.chain(copied.split_whitespace()).collect();
+        self.link_input
+            .update(cx, |input, cx| input.set_value(all.join(" "), window, cx));
+        self.type_in(self.link_input.focus_handle(cx));
+        cx.notify();
     }
 
     /// Downloads what the links in `typed` lead to, and says whether there are any.
@@ -285,10 +329,14 @@ impl SomeApp {
                 is_link = true;
                 continue;
             }
-            is_link |= self.fetch(Wish {
+            let wish = Wish {
                 url,
                 ..Wish::default()
-            });
+            };
+            is_link |= match self.settings.asks_quality {
+                true => self.ask_for(wish),
+                false => self.fetch(wish),
+            };
         }
         if !is_link {
             self.say(texts::downloader_no_link(), cx);
@@ -332,6 +380,15 @@ impl SomeApp {
 
     /// Downloads what is wished for. Says whether it can be.
     pub fn fetch(&mut self, wish: Wish) -> bool {
+        let Some(downloader) = &self.services.downloader else {
+            return false;
+        };
+        let wish = as_set(wish, self.settings.download_quality);
+        downloader.add(wish).is_some()
+    }
+
+    /// Downloads what is wished for, and asks what of it if it is a video. Says whether it can be.
+    fn ask_for(&mut self, wish: Wish) -> bool {
         let Some(downloader) = &self.services.downloader else {
             return false;
         };
@@ -398,7 +455,7 @@ impl SomeApp {
             downloader.choose(&choosing.id, choice);
         }
         if !self.shows_downloads() {
-            self.say_of_downloads(texts::downloader_started(), cx);
+            self.say_of_downloads(texts::downloader_started(1), cx);
         }
     }
 
@@ -511,6 +568,20 @@ mod tests {
         cx.run_until_parked();
     }
 
+    #[test]
+    fn a_video_is_saved_in_the_quality_of_settings() {
+        let picked = Pick {
+            lines: 480,
+            sound: Some("English".into()),
+        };
+        let wish = |pick| Wish {
+            pick,
+            ..Wish::default()
+        };
+        assert_eq!(as_set(wish(None), 720).pick.unwrap().lines, 720);
+        assert_eq!(as_set(wish(Some(picked.clone())), 720).pick, Some(picked));
+    }
+
     #[gpui_kit::test]
     fn a_video_is_asked_about_once_it_is_known(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
@@ -583,7 +654,10 @@ mod tests {
         };
         update(&app, cx, |app, window, cx| {
             choose(app, window, cx);
-            assert_eq!(app.message.as_deref(), Some(texts::downloader_started()));
+            assert_eq!(
+                app.message.as_deref(),
+                Some(texts::downloader_started(1).as_str())
+            );
             app.message = None;
             app.open_downloads(cx);
             choose(app, window, cx);
@@ -611,6 +685,57 @@ mod tests {
             app.downloads_are(state, window, cx);
             assert_eq!(app.dialog, None, "all of it is there");
         });
+    }
+
+    #[gpui_kit::test]
+    fn a_pasted_link_is_asked_about_if_settings_say_so(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let folder = std::env::temp_dir().join(format!("some-asked-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let own = File::create(folder.join("lock")).unwrap();
+        let downloader = Downloader::new(&folder, Folders { _own: own });
+        update(&app, cx, |app, _, cx| {
+            app.services.downloader = Some(downloader.into());
+            app.settings.asks_quality = false;
+            // Nobody listens there.
+            assert!(app.download_links("http://127.0.0.1:1/now.m3u8", cx));
+            assert!(app.downloader.wanted.is_empty());
+            app.settings.asks_quality = true;
+            assert!(app.download_links("http://127.0.0.1:1/asked.m3u8", cx));
+            assert_eq!(app.downloader.wanted.len(), 1);
+            // The browser has asked already.
+            assert!(app.fetch(Wish {
+                url: "http://127.0.0.1:1/browser.m3u8".into(),
+                ..Wish::default()
+            }));
+            assert_eq!(app.downloader.wanted.len(), 1);
+            app.services.downloader.take().unwrap().close();
+        });
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn a_pasted_link_waits_in_the_field(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        update(&app, cx, |app, _, cx| app.open_downloads(cx));
+        let link = |name: &str| format!("https://example.com/{name}.zip");
+        let paste = |copied: String, cx: &mut VisualTestContext| {
+            cx.write_to_clipboard(ClipboardItem::new_string(copied));
+            cx.simulate_keystrokes("ctrl-v");
+            cx.run_until_parked();
+            app.read_with(cx, |app, cx| {
+                // It would say that there is no link if it had tried.
+                assert_eq!(app.message, None);
+                app.link_input.read(cx).value()
+            })
+        };
+        // The field doesn't have the keyboard before the first one, and has it from then on.
+        let both = format!("{}\r\n{}", link("a"), link("b"));
+        assert_eq!(paste(both, cx), format!("{} {}", link("a"), link("b")));
+        let third = paste(format!(" {}", link("c")), cx);
+        let all = ["a", "b", "c"].map(link).join(" ");
+        assert_eq!(third, all);
+        assert_eq!(links(&third).len(), 3);
     }
 
     #[gpui_kit::test]

@@ -38,7 +38,23 @@
     <string name="transfer_choose">Choose files</string>
 
     <!-- The tool that downloads what links lead to -->
-    <string name="downloader_started">Download started</string>
+    <!-- Notifications of Windows, for what happens while the app is closed. The names of the files are below. -->
+    <plurals name="downloader_started">
+        <item quantity="one">Download started</item>
+        <item quantity="other">%1$d downloads started</item>
+    </plurals>
+    <plurals name="downloader_goes_on">
+        <item quantity="one">Downloading in the background</item>
+        <item quantity="other">Downloading %1$d files in the background</item>
+    </plurals>
+    <plurals name="downloader_done">
+        <item quantity="one">Download finished</item>
+        <item quantity="other">%1$d downloads finished</item>
+    </plurals>
+    <plurals name="downloader_failed">
+        <item quantity="one">Couldn\'t download</item>
+        <item quantity="other">%1$d downloads failed</item>
+    </plurals>
     <string name="downloader_extension">Browser extension</string>
     <string name="downloader_extension_message">It finds the videos on a page and hands them and your downloads to Some.</string>
     <!-- The steps to load the extension, up to downloader_extension_load. They are of Chrome, Brave, and Edge. -->

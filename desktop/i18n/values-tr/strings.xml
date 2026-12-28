@@ -33,7 +33,22 @@
     <string name="transfer_drop">Dosyaları buraya bırak</string>
     <string name="transfer_choose">Dosya seç</string>
 
-    <string name="downloader_started">İndirme başladı</string>
+    <plurals name="downloader_started">
+        <item quantity="one">İndirme başladı</item>
+        <item quantity="other">%1$d indirme başladı</item>
+    </plurals>
+    <plurals name="downloader_goes_on">
+        <item quantity="one">İndirme arka planda sürüyor</item>
+        <item quantity="other">%1$d indirme arka planda sürüyor</item>
+    </plurals>
+    <plurals name="downloader_done">
+        <item quantity="one">İndirme bitti</item>
+        <item quantity="other">%1$d indirme bitti</item>
+    </plurals>
+    <plurals name="downloader_failed">
+        <item quantity="one">İndirilemedi</item>
+        <item quantity="other">%1$d dosya indirilemedi</item>
+    </plurals>
     <string name="downloader_extension">Tarayıcı eklentisi</string>
     <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve indirmelerini Some\'a verir.</string>
     <string name="downloader_extension_open">Tarayıcında brave://extensions ya da chrome://extensions sayfasını aç.</string>

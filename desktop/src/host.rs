@@ -1,20 +1,22 @@
 //! What the browser's extension asks for. For each message the browser starts the app once more and writes
-//! it to its standard input. That one hands it to the Some that is open, or opens it first, and answers.
+//! it to its standard input. That one hands it to the Some that is open, or to the one without a window,
+//! which it starts first if it has to, and answers.
 
 use std::{
     env,
     ffi::OsString,
     io::{self, Read, Write},
-    path::Path,
     thread,
     time::{Duration, Instant},
 };
 
 use gpui_kit::*;
 use serde::Deserialize;
-use some_core::downloader::Wish;
+use some_core::downloader::{Downloader, Wish};
 
-use crate::{app::SomeApp, browser, computer, handed, language::texts};
+use crate::{
+    app::SomeApp, background, browser, computer, downloader::as_set, handed, language::texts,
+};
 
 /// What stands before a message that is handed over.
 const ASKED: &str = "--asked";
@@ -83,23 +85,43 @@ fn write(to: &mut impl Write, said: &str) -> io::Result<()> {
     to.flush()
 }
 
+/// What the app is given to show the downloads.
+pub fn to_open() -> Vec<OsString> {
+    vec![ASKED.into(), r#"{"do":"open"}"#.into()]
+}
+
 /// Has the app do what was `said`, if that is something it knows.
 fn heed(said: &str) -> io::Result<()> {
-    if let Asked::Hello = serde_json::from_str(said)? {
+    let asked = serde_json::from_str(said)?;
+    if let Asked::Hello = asked {
         return Ok(());
     }
-    let (pipe, given) = (handed::pipe(), [ASKED.into(), said.into()]);
-    let mut opened = None;
+    let (window, background) = (handed::pipe(), background::pipe());
+    let given = [ASKED.into(), said.into()];
+    let is_gone = |answer: &io::Result<()>| {
+        let error = answer.as_ref().err();
+        error.is_some_and(|it| it.kind() == io::ErrorKind::NotFound)
+    };
+    let mut started = None;
     loop {
-        let error = match handed::hand(&pipe, &given) {
+        let mut answer = handed::hand(&window, &given);
+        if let Asked::Open = asked
+            && is_gone(&answer)
+        {
+            return computer::start(&env::current_exe()?, &[handed::DOWNLOADS]);
+        }
+        if is_gone(&answer) {
+            answer = handed::hand(&background, &given);
+        }
+        let error = match answer {
             Err(error) if error.kind() == io::ErrorKind::NotFound => error,
             answer => return answer,
         };
-        let since = match opened {
+        let since = match started {
             Some(since) => since,
             None => {
-                computer::start(&env::current_exe()?, &[] as &[&Path])?;
-                *opened.insert(Instant::now())
+                background::start()?;
+                *started.insert(Instant::now())
             }
         };
         if since.elapsed() > PATIENCE {
@@ -116,6 +138,16 @@ pub fn asked(given: &[OsString]) -> Option<Asked> {
     };
     let said = said.to_str().filter(|_| mark == ASKED)?;
     serde_json::from_str(said).ok()
+}
+
+/// Does what the browser asked for, if that is what was `given`, without a window. Videos are downloaded
+/// in the `quality` from Settings if the browser says nothing of it.
+pub fn answer(given: &[OsString], downloader: &Downloader, quality: u32) {
+    match asked(given) {
+        Some(Asked::Add(wish)) => _ = downloader.add(as_set(*wish, quality)),
+        Some(Asked::Drop { id }) => downloader.remove(&id),
+        Some(Asked::Hello | Asked::Open) | None => {}
+    }
 }
 
 impl SomeApp {
@@ -173,6 +205,7 @@ mod tests {
             Some(Asked::Drop { .. })
         ));
         assert!(asked(r#"{"do":"other"}"#).is_none());
+        assert!(matches!(super::asked(&to_open()), Some(Asked::Open)));
         // Files that are opened are no messages.
         assert!(super::asked(&["C:\\a.mp3".into(), "{}".into()]).is_none());
     }

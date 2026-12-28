@@ -3,6 +3,8 @@
 mod actions;
 mod app;
 mod arrivals;
+#[cfg(not(feature = "capture"))]
+mod background;
 mod bench;
 mod browser;
 #[cfg(feature = "capture")]
@@ -32,6 +34,8 @@ mod local;
 mod logging;
 mod media;
 mod microphone;
+#[cfg(not(feature = "capture"))]
+mod notices;
 mod pictures;
 mod player;
 mod queue;
@@ -75,6 +79,17 @@ fn main() {
     if host::answers() {
         return;
     }
+    #[cfg(not(feature = "capture"))]
+    if let [only] = &std::env::args_os().skip(1).collect::<Vec<_>>()[..] {
+        if only == background::BACKGROUND {
+            return background::run();
+        }
+        // The installer is about to take the app away.
+        if only == handed::LEAVE {
+            background::dismiss();
+            return background::wait();
+        }
+    }
     // Before anything of the user's is opened, which another Some may have.
     #[cfg(not(feature = "capture"))]
     let given = handed::given();
@@ -84,6 +99,10 @@ fn main() {
     let Some(given) = handed::claim(&handed::pipe(), given) else {
         return;
     };
+    #[cfg(not(feature = "capture"))]
+    let told = given.clone();
+    #[cfg(not(feature = "capture"))]
+    background::dismiss();
     #[cfg(not(feature = "capture"))]
     let services = Services::new();
     #[cfg(feature = "capture")]
@@ -143,9 +162,10 @@ fn main() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
-    if let Some(downloader) = downloader {
-        downloader.close();
-    }
     stores.iter().for_each(Store::flush);
     library.flush();
+    #[cfg(not(feature = "capture"))]
+    background::take_over(downloader.as_deref(), &told, &stores[0]);
+    #[cfg(feature = "capture")]
+    drop(downloader);
 }

@@ -33,6 +33,10 @@ UninstallDisplayName=Some
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+; What the app downloads without a window has none to close. It is ended, and goes on with that when it is
+; opened. src\background.rs starts none for as long as this is there.
+CloseApplications=force
+SetupMutex=SomeSetup
 ; The Explorer reads them anew then.
 ChangesAssociations=yes
 ; So does a terminal that is opened after it.
@@ -73,6 +77,10 @@ Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\dev.some.downlo
 Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\dev.some.downloader"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\dev.some.downloader"; Flags: dontcreatekey uninsdeletekey
 
+; And these for its notifications: src\notices.rs.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\opensome.Some"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\opensome-some"; Flags: dontcreatekey uninsdeletekey
+
 #define Type
 #define Left
 #define Ending
@@ -101,6 +109,11 @@ Root: HKA; Subkey: "Software\Classes\{#Type}\shell\open\command"; ValueType: str
 
 [UninstallDelete]
 Type: files; Name: "{localappdata}\Some\dev.some.downloader.json"
+Type: files; Name: "{localappdata}\Some\notification.png"
+
+[UninstallRun]
+; It may be downloading without a window.
+Filename: "{app}\some.exe"; Parameters: "--leave"; RunOnceId: "Leave"
 
 [Icons]
 Name: "{autoprograms}\Some"; Filename: "{app}\some.exe"

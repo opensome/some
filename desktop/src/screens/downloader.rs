@@ -136,7 +136,8 @@ fn status(ui: &Ui, download: &Download) -> String {
     }
 }
 
-fn reason(failure: Failure) -> &'static str {
+/// Why a download failed.
+pub fn reason(failure: Failure) -> &'static str {
     match failure {
         Failure::Page => texts::downloader_error_page(),
         Failure::Protected => texts::downloader_error_protected(),
