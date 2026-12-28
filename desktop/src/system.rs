@@ -17,7 +17,6 @@ use windows::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_HDROP,
-            Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
             Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW},
         },
         UI::{
@@ -62,16 +61,6 @@ pub fn call_attention(window: &Window) {
     };
     // SAFETY: the window is open.
     let _ = unsafe { FlashWindowEx(&flash) };
-}
-
-/// Keeps the computer from going to sleep by itself, or lets it again. The screen still turns off.
-pub fn keep_awake(awake: bool) {
-    let state = match awake {
-        true => ES_CONTINUOUS | ES_SYSTEM_REQUIRED,
-        false => ES_CONTINUOUS,
-    };
-    // SAFETY: it only takes what to do.
-    unsafe { SetThreadExecutionState(state) };
 }
 
 /// Has the user's registry say `value` for `name` in `key`. Without a name it is what the key itself says.

@@ -32,7 +32,6 @@ use crate::{
     notices::{self, Kind, Notice},
     screens::downloader::reason,
     settings::Settings,
-    system,
 };
 
 /// What the app is started with to download without a window.
@@ -230,7 +229,7 @@ fn follow(
             // Windows only heeds it from a thread that stays.
             if awake != busy {
                 awake = busy;
-                system::keep_awake(awake);
+                computer::keep_awake(awake);
             }
             report.due(Instant::now()).iter().for_each(notices::show);
             if busy || report.since.is_some() {
@@ -506,6 +505,7 @@ mod tests {
     #[test]
     fn the_installer_is_waited_for() {
         let script = include_str!("../installer/some.iss");
-        assert!(script.contains(&format!("\nSetupMutex={INSTALLER}\n")));
+        let line = format!("SetupMutex={INSTALLER}");
+        assert!(script.lines().any(|it| it == line));
     }
 }

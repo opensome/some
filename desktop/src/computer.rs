@@ -20,6 +20,7 @@ use windows::{
                 CoTaskMemFree, CoUninitialize, STGM_READ,
             },
             Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
+            Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
             SystemInformation::{ComputerNamePhysicalDnsHostname, GetComputerNameExW},
         },
         UI::Shell::{
@@ -58,6 +59,16 @@ pub fn start(app: &Path, what: &[impl AsRef<OsStr>]) -> io::Result<()> {
         command.creation_flags(0).spawn()
     });
     started.map(drop)
+}
+
+/// Keeps the computer from going to sleep by itself, or lets it again. The screen still turns off.
+pub fn keep_awake(awake: bool) {
+    let state = match awake {
+        true => ES_CONTINUOUS | ES_SYSTEM_REQUIRED,
+        false => ES_CONTINUOUS,
+    };
+    // SAFETY: it only takes what to do.
+    unsafe { SetThreadExecutionState(state) };
 }
 
 /// The text in a buffer Windows filled, up to its first zero.

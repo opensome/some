@@ -13,16 +13,15 @@ use gpui_kit::*;
 use some_core::{
     Linked, Saving,
     downloader::{Choice, Download, Downloader, Home, Pick, Quality, Stage, State, Wish, links},
-    place_file,
     youtube::Video,
 };
 
 use crate::{
     app::{Dialog, Lead, Page, SomeApp, Tab},
-    arrivals::destination,
+    arrivals::{parts_for, put},
     browser, computer,
     feeds::away,
-    files::{form, is_same_drive},
+    files::form,
     language::texts,
     local,
     media::{Items, Media},
@@ -38,25 +37,11 @@ struct Folders {
 impl Home for Folders {
     fn parts(&self) -> PathBuf {
         // Not among the other parts, which are deleted when the app starts.
-        let own = local_folder().join("parts");
-        match dirs::download_dir() {
-            // From one drive to another a large file is copied, which takes long.
-            Some(folder) if !is_same_drive(&folder, &own) => folder,
-            _ => own,
-        }
+        parts_for(dirs::download_dir(), &local_folder().join("parts"))
     }
 
     fn place(&self, part: &Path, name: &str, made: Option<Saving>) -> io::Result<PathBuf> {
-        let folder = match made {
-            Some(saving) => computer::save_folder(saving),
-            None => destination(name).0,
-        };
-        let folder = folder.ok_or_else(|| io::Error::other("there is no folder for it"))?;
-        let path = place_file(part, &folder, name)?;
-        if made.is_none() {
-            mark(&path);
-        }
-        Ok(path)
+        put(part, name, made, None)
     }
 }
 
@@ -69,17 +54,6 @@ fn local_folder() -> PathBuf {
         false => "downloads",
     };
     folder.join("Some").join(name)
-}
-
-/// Has Windows know that the file at `path` came from the internet, as browsers do: it then looks at a
-/// program before it runs. Not every drive can hold that.
-fn mark(path: &Path) {
-    let mut stream = path.as_os_str().to_owned();
-    stream.push(":Zone.Identifier");
-    // Not from where: the file may be given to somebody else.
-    if let Err(error) = fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n") {
-        log::warn!("couldn't mark a download: {error}");
-    }
 }
 
 /// The downloader with what it had to do when the app was closed. While another process of the app still
@@ -241,7 +215,7 @@ impl SomeApp {
         let is_moving = |it: &Download| matches!(it.stage, Stage::Running | Stage::Joining);
         let awake = self.downloader.state.downloads.iter().any(is_moving);
         if mem::replace(&mut self.downloader.awake, awake) != awake {
-            system::keep_awake(awake);
+            computer::keep_awake(awake);
         }
 
         let shown = self.shows_downloads();
@@ -533,18 +507,6 @@ mod tests {
     use super::*;
     use crate::{sample, theme};
     use core::prelude::v1::test;
-
-    #[test]
-    fn a_file_is_marked_as_from_the_internet() {
-        let file = std::env::temp_dir().join(format!("some-marked-{}.txt", std::process::id()));
-        fs::write(&file, "example").unwrap();
-        mark(&file);
-        let mut stream = file.clone().into_os_string();
-        stream.push(":Zone.Identifier");
-        assert!(fs::read_to_string(stream).unwrap().contains("ZoneId=3"));
-        assert_eq!(fs::read_to_string(&file).unwrap(), "example");
-        fs::remove_file(file).unwrap();
-    }
 
     /// The app with the first of the made-up downloads being `wanted` just now.
     fn open(cx: &mut TestAppContext) -> (Entity<SomeApp>, &mut VisualTestContext) {
