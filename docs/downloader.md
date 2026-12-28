@@ -70,11 +70,10 @@ browser-extension/tests/            Run them with `npm test` there
 
 - **The parts are put into one MP4 file without converting them.** If they can't be, such as when the sound changes
   its kind on the way, the parts are saved one after the other as `.ts`, which players know, too.
-- **What to download is asked once the list was read**: the name, video or sound, and the quality with its size. The
-  one from Settings is chosen already. Closing the dialog forgets the download.
-- **The Windows app only asks that for a pasted link, and if Settings says to ask.** Otherwise it takes the quality from
-  Settings, or the next worse one there is. A video from the browser comes as it was picked there, and is never asked
-  about, so that it is the same while the app is closed.
+- **What to download is only asked if Settings says to ask**, once the list was read: the name, video or sound, and the
+  quality with its size. The one from Settings is chosen already. Closing the dialog forgets the download. Otherwise it
+  is the quality from Settings, or the next worse one there is. A video from the browser comes as
+  it was picked there, and is never asked about, so that it is the same while the app is closed.
 - **How far one is is said in percent, not with a whole size.** No list says how large a video is. What it is guessed
   from changes with every part, while the share of its length that is there only grows.
 - **Of DASH, every quality goes with the best sound there is**, as both are files of their own. One text lists all of it,
@@ -136,6 +135,18 @@ browser-extension/tests/            Run them with `npm test` there
 - **The installer ends it**, as an open program can't be replaced. None is started while the installer's mutex is there.
   Nothing is lost, and it goes on when the app is opened.
 
+### In the terminal
+
+- **`some download` takes the same links as the app's page**, and downloads them itself, one after the other, whether the
+  app is open or not. They don't show in the app. See
+  [Command line](../desktop/docs/decisions.md#command-line).
+- **What has come of a stopped one is kept for 30 days**, in a folder of its own for each link, quality, and `--music`.
+  The same line goes on with it. Two terminals can't download the same at once.
+- **A file is there already if one of the same name and size is.** Many sites call theirs the same. How large a video in
+  parts is is only known at its end, so that is downloaded again, but no second one is saved.
+- **`--music` saves the sound of a video in parts.** That of a video that is one file isn't taken out: `extract-sound`
+  does that.
+
 ### On Android
 
 - **Links are typed or pasted.** The extension is for the desktop only.
@@ -158,9 +169,13 @@ browser-extension/tests/            Run them with `npm test` there
 - Downloading without a window, with the real programs: begun by the extension in Edge, which was then ended; the window
   closed and opened in the middle; six downloads at once; one taken back; killed and begun again; what the installer
   does to it, but not the installer itself. The files came out the same.
+- The command line, in a real console: a file, several, one that is refused, a page, a site that isn't there; the same
+  file again, also from two terminals at once; stopped with Ctrl+C and killed, and going on; HLS and DASH from public test
+  streams in a lower quality, and the sound alone.
 - The Android app, on an emulator with Android 15: files of 300 MB that came out the same, with the screen off, after
   the app was killed, and after the network was lost; pausing on the page and in the notification; a video in parts and
-  its sound alone; a link to YouTube; narrow, wide, and sideways screens; the release build.
+  its sound alone; HLS and DASH in the quality from Settings, and being asked; a link to YouTube;
+  narrow, wide, and sideways screens; the release build.
 
 ## Next
 
