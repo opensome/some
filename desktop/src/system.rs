@@ -1,6 +1,8 @@
 //! What Windows knows about its user, its clipboard for files, and its pointer.
 
-use std::{cmp::Ordering, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr};
+use std::{
+    cmp::Ordering, ffi::OsStr, io, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr,
+};
 
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -16,6 +18,7 @@ use windows::{
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_HDROP,
             Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
+            Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW},
         },
         UI::{
             Shell::DROPFILES,
@@ -24,7 +27,7 @@ use windows::{
             },
         },
     },
-    core::{Error, Owned, PCWSTR, PWSTR, Result},
+    core::{Error, HSTRING, Owned, PCWSTR, PWSTR, Result},
 };
 
 use crate::computer::text;
@@ -69,6 +72,26 @@ pub fn keep_awake(awake: bool) {
     };
     // SAFETY: it only takes what to do.
     unsafe { SetThreadExecutionState(state) };
+}
+
+/// Has the user's registry say `value` for `name` in `key`. Without a name it is what the key itself says.
+pub fn register(key: &str, name: &str, value: impl AsRef<OsStr>) -> io::Result<()> {
+    let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+    let value = HSTRING::from(value.as_ref());
+    // With the zero at its end
+    let size = (value.len() + 1) * size_of::<u16>();
+    // SAFETY: the texts end with a zero and outlive the call, and the value is as long as it says.
+    let set = unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            &key,
+            &name,
+            REG_SZ.0,
+            Some(value.as_ptr().cast()),
+            size as u32,
+        )
+    };
+    Ok(set.ok()?)
 }
 
 /// The language the user has Windows in, such as "tr-TR".

@@ -6,10 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use windows::{
-    Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW},
-    core::HSTRING,
-};
+use crate::system::register;
 
 /// Who may ask, which follows from the key in the extension's manifest
 pub const EXTENSION: &str = "chrome-extension://fgpajakfbkejoenmcafgojfbajibkdle/";
@@ -38,23 +35,9 @@ pub fn introduce() -> io::Result<()> {
     });
     fs::create_dir_all(file.parent().ok_or_else(nowhere)?)?;
     fs::write(&file, said.to_string())?;
-    let value = HSTRING::from(file.as_os_str());
     for browser in BROWSERS {
-        let key = HSTRING::from(format!(r"{browser}\NativeMessagingHosts\{NAME}"));
-        // With the zero at its end
-        let size = (value.len() + 1) * size_of::<u16>();
-        // SAFETY: both texts end with a zero and outlive the call, and the value is as long as it says.
-        let set = unsafe {
-            RegSetKeyValueW(
-                HKEY_CURRENT_USER,
-                &key,
-                None,
-                REG_SZ.0,
-                Some(value.as_ptr().cast()),
-                size as u32,
-            )
-        };
-        set.ok()?;
+        let key = format!(r"{browser}\NativeMessagingHosts\{NAME}");
+        register(&key, "", &file)?;
     }
     Ok(())
 }
