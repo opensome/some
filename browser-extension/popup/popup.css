@@ -33,9 +33,14 @@ h1 { margin: 0 0 12px; font-size: 22px; line-height: 28px; font-weight: 400; let
 svg { display: block; fill: currentColor; }
 
 .list { display: flex; flex-direction: column; gap: 2px; max-height: 380px; overflow-y: auto; border-radius: 28px; scrollbar-width: none; }
-.row { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 10px 12px; border-radius: 4px; background: var(--surface-container); }
-.row:first-child { border-top-left-radius: 28px; border-top-right-radius: 28px; }
-.row:last-child { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
+.row { flex: none; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 10px 12px; border-radius: 4px; background: var(--surface-container); }
+/* The qualities below a row, which it opens and closes */
+.under { flex: none; display: grid; grid-template-rows: 0fr; margin-top: -2px; visibility: hidden; transition: grid-template-rows var(--move), margin-top var(--move), visibility var(--fade); }
+.under.opened { grid-template-rows: 1fr; margin-top: 0; visibility: visible; }
+.under > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.under .row { min-height: 56px; padding: 8px 12px 8px 16px; }
+.under .title { flex: 1; }
+.under .choices { flex-wrap: wrap; gap: 8px; }
 .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .title { font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: 0.15px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .below { color: var(--on-surface-variant); }
@@ -56,11 +61,16 @@ button:disabled::after { opacity: 0; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .icon { width: 40px; height: 40px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
 .icon:active { border-radius: 8px; }
+.icon[aria-expanded] svg { transition: transform var(--move); }
+.icon[aria-expanded="true"] { border-radius: 12px; }
+.icon[aria-expanded="true"] svg { transform: rotate(180deg); }
 .icon.done, .icon.copied { border-radius: 12px; background: var(--primary); color: var(--on-primary); }
-.buttons { flex: none; display: flex; gap: 8px; }
 .text { height: 40px; padding: 0 16px; border-radius: 20px; background: none; color: var(--primary); }
 .tonal { height: 40px; padding: 0 16px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
 .text:active, .tonal:active { border-radius: 8px; }
+.choice { height: 32px; padding: 0 12px; border-radius: 8px; background: var(--surface-container-highest); color: var(--on-surface-variant); }
+.choice[aria-checked="true"] { border-radius: 16px; background: var(--secondary-container); color: var(--on-secondary-container); }
+.buttons { flex: none; display: flex; gap: 8px; }
 
 .waits svg { animation: turn 1.2s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }

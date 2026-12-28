@@ -5,17 +5,22 @@ const MOST = 500;
 
 const kept = new Map();
 
-export function listen() {
+function onSent({ url, method, requestHeaders }) {
+  const headers = {};
+  for (const { name, value } of requestHeaders ?? []) {
+    if (value && WANTED.includes(name.toLowerCase())) headers[name.toLowerCase()] = value;
+  }
+  kept.delete(url);
+  kept.set(url, { method, headers });
+  if (kept.size > MOST) kept.delete(kept.keys().next().value);
+}
+
+/** Listens, or no longer does and forgets what it heard. */
+export function hear(on) {
+  chrome.webRequest.onSendHeaders.removeListener(onSent);
+  if (!on) return kept.clear();
   chrome.webRequest.onSendHeaders.addListener(
-    ({ url, method, requestHeaders }) => {
-      const headers = {};
-      for (const { name, value } of requestHeaders ?? []) {
-        if (value && WANTED.includes(name.toLowerCase())) headers[name.toLowerCase()] = value;
-      }
-      kept.delete(url);
-      kept.set(url, { method, headers });
-      if (kept.size > MOST) kept.delete(kept.keys().next().value);
-    },
+    onSent,
     { urls: ["http://*/*", "https://*/*"], types: ["main_frame", "sub_frame", "xmlhttprequest", "media", "object", "other"] },
     ["requestHeaders", "extraHeaders"],
   );

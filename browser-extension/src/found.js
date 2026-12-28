@@ -1,6 +1,6 @@
 // Makes a short list of names out of the many addresses a page loads.
 
-import { lines } from "./hls.js";
+import { picks } from "./hls.js";
 
 /** Smaller files are previews, the sounds of buttons, and pieces of streams. */
 const SMALLEST = 1 << 20;
@@ -9,14 +9,14 @@ const SMALLEST_PLAYED = 200 << 10;
 
 const PIECES = /\.(ts|m4s|m4f|cmf[vat]|aac|vtt|srt|key|jpe?g|png|gif|webp)$/i;
 const MEDIA = /\.(mp4|m4v|webm|mkv|mov|avi|flv|m4a|mp3|ogg|opus|flac|wav)$/i;
+const LIST = /\.(m3u8?|mpd)$/i;
 const SOUND = /\.(m4a|mp3|ogg|opus|flac|wav)$/i;
 
-/** What an answer of the network is: a "stream", a "file", "dash", or nothing of interest. */
+/** What an answer of the network is: a "stream", a "file", or nothing of interest. */
 export function kindOf({ url, type = "", size = 0, isPlayed = false }) {
   const path = new URL(url).pathname;
   type = type.toLowerCase();
-  if (type.includes("mpegurl") || /\.m3u8?$/i.test(path)) return "stream";
-  if (type.includes("dash+xml") || /\.mpd$/i.test(path)) return "dash";
+  if (/mpegurl|dash\+xml/.test(type) || LIST.test(path)) return "stream";
   if (PIECES.test(path) || type.includes("mp2t")) return undefined;
   if (!/^(video|audio)\//.test(type) && !MEDIA.test(path)) return undefined;
   return size && size < (isPlayed ? SMALLEST_PLAYED : SMALLEST) ? undefined : "file";
@@ -27,6 +27,18 @@ export const place = (url) => {
   const { origin, pathname } = new URL(url);
   return origin + pathname;
 };
+
+/** Whether an address says itself that it is one of a list, so that no other video has the same. */
+export const isNamed = (url) => LIST.test(new URL(url).pathname);
+
+/**
+ * What an item is known by. Some servers have everything at one place and tell it apart by the query, whose
+ * parts change, too. There a played file is known by its size, and none takes the place of a list.
+ */
+export function spot({ kind, url, isPlayed, size }) {
+  const at = place(url);
+  return kind === "stream" || MEDIA.test(new URL(url).pathname) ? at : `${at} ${isPlayed ? size : ""}`;
+}
 
 const GENERIC = /^(video|movie|film|media|file|index|master|main|play(list|er)?|stream|source|output|original|download|get|hls|sd|hd|fhd|\d+p?)$/i;
 
@@ -85,14 +97,15 @@ export function shown(kept, page = {}) {
 
   const entries = outer.map((item) => {
     const own = item.list?.isMain ? item.list.qualities.map((it) => byPlace.get(place(it.url))?.list).filter(Boolean) : [item.list].filter(Boolean);
-    const all = item.list?.isMain ? item.list.qualities.map(lines).filter(Boolean) : [];
+    const seconds = Math.max(0, ...own.map((list) => list.seconds ?? 0));
+    const all = item.list?.isMain ? picks(item.list) : [];
     return {
       id: item.id,
       kind: "stream",
       url: item.url,
       name: title,
-      lines: [...new Set(all)].sort((a, b) => b - a),
-      seconds: Math.max(0, ...own.map((list) => list.seconds ?? 0)),
+      qualities: all.map(({ lines, bits, size, sounds }) => ({ lines, size: size ?? (bits ? (bits / 8) * seconds : undefined), sounds })),
+      seconds,
       isLive: own.some((list) => list.isLive),
       isProtected: Boolean(item.list?.isProtected || own.some((list) => list.isProtected)),
     };
@@ -101,7 +114,7 @@ export function shown(kept, page = {}) {
   open.sort((a, b) => b.seconds - a.seconds);
 
   // Beside a stream, a file that no player was given is a piece of it.
-  const hasStreams = streams.length > 0 || kept?.dash;
+  const hasStreams = streams.length > 0;
   const files = current.filter((item) => item.kind === "file" && (item.isPlayed || !hasStreams));
   files.sort((a, b) => b.size - a.size);
   // A page with one video is about that. Of several, each goes by its own name if it has one.
@@ -117,7 +130,7 @@ export function shown(kept, page = {}) {
       size: item.size,
       ending: (ending ?? item.type.split(/[/;]/)[1] ?? "").toUpperCase().slice(0, 5),
       isSound: item.type.startsWith("audio/") || SOUND.test(new URL(item.url).pathname),
-      lines: [],
+      qualities: [],
       seconds: 0,
       isLive: false,
     });

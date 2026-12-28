@@ -28,40 +28,11 @@
     "cookies",
     "downloads",
     "nativeMessaging",
+    "scripting",
     "storage",
     "webRequest"
   ],
   "host_permissions": [
     "<all_urls>"
-  ],
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "exclude_matches": [
-        "*://*.youtube.com/*",
-        "*://*.youtube-nocookie.com/*",
-        "*://youtu.be/*"
-      ],
-      "js": [
-        "src/page.js"
-      ],
-      "world": "MAIN",
-      "run_at": "document_start",
-      "all_frames": true,
-      "match_about_blank": true
-    },
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "src/bridge.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": true,
-      "match_about_blank": true
-    }
   ]
 }

@@ -14,7 +14,8 @@ export function size(bytes, language) {
 export function about(entry, text, language) {
   if (entry.isLive) return text("live");
   const kind = entry.isSound ? text("sound") : text("video");
-  const sharp = entry.lines.length ? `${entry.lines[0]}p` : entry.ending || kind;
+  // Several stand below it.
+  const sharp = entry.qualities.length === 1 ? `${entry.qualities[0].lines}p` : entry.ending || kind;
   const much = entry.seconds ? length(entry.seconds) : entry.size ? size(entry.size, language) : "";
   return [sharp, much].filter(Boolean).join(" · ");
 }

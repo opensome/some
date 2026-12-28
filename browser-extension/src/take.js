@@ -1,28 +1,30 @@
-// Hands the browser's large downloads to Some, which goes on with them after the connection was lost.
+// Hands the browser's downloads to Some, which goes on with them after the connection was lost.
 
-import { nameIn } from "./found.js";
+import { isOn } from "./on.js";
 import { cookies, sent } from "./sent.js";
 import { ask } from "./some.js";
 import { isYouTube } from "./youtube.js";
 
-/** What is smaller is there before it could break off. */
-export const LARGE = 50 * 1000 * 1000;
-/** The browser tells of the downloads it remembers, too, when it starts. */
-const LATELY = 10_000;
-/** What the browser was given back. It doesn't say of a new download yet that the extension asked for it. */
+/** What the browser was given back, by its address. */
 const returned = new Set();
 
-export const isOn = async () => (await chrome.storage.local.get({ takes: true })).takes;
-
-/** Whether Some should have a download that has just begun. */
-export function isWanted(download, method = "GET", now = Date.now()) {
-  const { url, finalUrl, state, startTime, endTime, byExtensionId, totalBytes, fileSize } = download;
-  if (!/^https?:/.test(finalUrl || url) || byExtensionId || endTime || state !== "in_progress") return false;
-  if (isYouTube(finalUrl || url)) return false;
+/** Whether Some can download what the browser is about to. */
+export function isWanted({ url, finalUrl, byExtensionId, mime = "" }, method = "GET") {
+  const from = finalUrl || url;
+  if (!/^https?:/.test(from) || byExtensionId || isYouTube(from)) return false;
   // What a form has sent can't be asked for a second time.
-  if (method !== "GET" || Math.abs(now - Date.parse(startTime)) > LATELY) return false;
-  // Without a size a server can't go on where it was either.
-  return Math.max(totalBytes ?? -1, fileSize ?? -1) >= LARGE;
+  if (method !== "GET") return false;
+  // A page that is saved, which Some takes for a link that leads nowhere.
+  return !/^(text\/html|application\/xhtml|multipart\/related)/.test(mime);
+}
+
+const endingOf = (name) => name.match(/\.[a-z0-9]{1,8}$/i)?.[0].toLowerCase() ?? "";
+
+/** The name the browser has for the file at `url`, unless its address says it is of another kind. */
+export function nameFor(filename, url) {
+  const name = filename.split(/[\\/]/).pop();
+  const ending = endingOf(new URL(url).pathname);
+  return name && (!ending || ending === endingOf(name)) ? name : undefined;
 }
 
 /** Gives the file at `url` to Some, as the browser asked for it. */
@@ -33,34 +35,23 @@ export async function give({ url, size, page, name }) {
   return { ...answer, id };
 }
 
+/** Gives a download to Some if it can have it. Says whether it did. */
 async function take(download) {
-  if (returned.delete(download.url)) return;
+  if (returned.delete(download.url) || !(await isOn())) return false;
   const url = download.finalUrl || download.url;
   const known = sent(url) ?? sent(download.url);
-  if (!isWanted(download, known?.method) || !(await isOn())) return;
-  // It rests until Some has it, so that it isn't lost if Some isn't there.
-  try {
-    await chrome.downloads.pause(download.id);
-  } catch {
-    return;
-  }
-  const size = Math.max(download.totalBytes, download.fileSize);
-  const { ok, id, why } = await give({ url, size, page: known?.headers.referer ?? (download.referrer || undefined) });
-  if (!ok) {
-    await chrome.storage.session.set({ missed: { why, at: Date.now() } });
-    return chrome.downloads.resume(download.id).catch(() => {});
-  }
+  if (!isWanted(download, known?.method)) return false;
+  const size = Math.max(download.totalBytes ?? 0, download.fileSize ?? 0) || undefined;
+  const page = known?.headers.referer ?? (download.referrer || undefined);
+  const { ok, id } = await give({ url, size, page, name: nameFor(download.filename, url) });
+  if (!ok) return false;
   await chrome.downloads.cancel(download.id).catch(() => {});
   await chrome.downloads.erase({ id: download.id }).catch(() => {});
-  await chrome.storage.session.set({ taken: { id, url, name: fileName(url), at: Date.now() } });
+  const name = download.filename.split(/[\\/]/).pop() || new URL(url).hostname;
+  await chrome.storage.session.set({ taken: { id, url, name, at: Date.now() } });
   // It says where the download went. Not every browser lets it be opened so.
   await chrome.action.openPopup().catch(() => {});
-}
-
-/** What a file is called as far as its address says. Some learns more from the server. */
-export function fileName(url) {
-  const ending = new URL(url).pathname.match(/\.[a-z0-9]{1,8}$/i)?.[0] ?? "";
-  return nameIn(url) ? nameIn(url) + ending : new URL(url).hostname;
+  return true;
 }
 
 /** Gives what Some has taken back to the browser. */
@@ -71,4 +62,17 @@ export async function giveBack({ id, url }) {
   await chrome.storage.session.remove("taken");
 }
 
-export const listen = () => chrome.downloads.onCreated.addListener((download) => void take(download));
+// The browser asks what a file is to be called before it asks its user, and doesn't finish even the
+// smallest one until it has the answer. So nothing is lost if Some isn't there.
+function onNamed(download, suggest) {
+  take(download)
+    .catch((error) => console.warn(error))
+    .then((isTaken) => isTaken || suggest());
+  return true;
+}
+
+/** Takes the browser's downloads, or leaves them alone. */
+export function hear(on) {
+  chrome.downloads.onDeterminingFilename.removeListener(onNamed);
+  if (on) chrome.downloads.onDeterminingFilename.addListener(onNamed);
+}
