@@ -357,6 +357,9 @@ concerns the app.
 - **A link to a playlist or an album downloads all of it**, one after the other, since each is fetched in five
   parts at once already. One to a video within a playlist is only that video, which is what is on the screen it
   was copied from. A mix has no end, so it is refused.
+- **A link to any other site downloads what it leads to**, as the app's page for that does, in this terminal and not in
+  the app: the command says when it is done and where the file is, for scripts too. A link to a page of YouTube that is
+  neither is refused as before. See [Downloader](../../docs/downloader.md#in-the-terminal).
 - **What is there already isn't downloaded again**, unlike in the app, which adds a number: a playlist that was
   stopped goes on where it was when the same line is run again, as with yt-dlp. It goes by the name of the
   file, and the path is given all the same.

@@ -57,6 +57,9 @@ pub fn agrees(line: &str) -> bool {
 /// Something that turns while `what` is waited for. It is gone at the end, and not there at all where
 /// nobody could see it.
 pub fn waiting(what: String) -> ProgressBar {
+    // Asking for the colors turns on the mode of the Windows terminals in which a full line doesn't begin the
+    // next one. Without it, each turn would leave a line behind.
+    console::colors_enabled_stderr();
     let spinner = ProgressBar::new_spinner().with_message(what);
     spinner.enable_steady_tick(EVERY);
     spinner
@@ -64,12 +67,17 @@ pub fn waiting(what: String) -> ProgressBar {
 
 /// How far `what` is, in [`STEPS`].
 pub fn progress(what: String) -> ProgressBar {
-    let style = ProgressStyle::with_template("{wide_msg} {bar:24} {percent:>3}%");
-    let bar = ProgressBar::new(STEPS)
-        .with_style(style.expect("the template is right"))
-        .with_message(what);
+    let bar = filling("{bar:24}").with_message(what);
     bar.tick();
     bar
+}
+
+/// A line that says how far something is, with the `parts` of its template between the message and the
+/// percentage.
+pub fn filling(parts: &str) -> ProgressBar {
+    // The last column stays empty: it isn't cleared in the Windows terminals.
+    let style = ProgressStyle::with_template(&format!("{{wide_msg}} {parts} {{percent:>3}}% "));
+    ProgressBar::new(STEPS).with_style(style.expect("the template is right"))
 }
 
 /// Moves `bar` to `share`, from 0 to 1.
