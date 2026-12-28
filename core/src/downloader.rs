@@ -4,6 +4,7 @@
 //! An app has one [`Downloader`]. What is going on is one [`State`], which it waits for and draws, as
 //! with [`Nearby`](crate::nearby::Nearby).
 
+mod dash;
 mod entry;
 mod file;
 mod join;
@@ -14,7 +15,7 @@ mod web;
 mod work;
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs, io,
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -42,8 +43,19 @@ const PACE: Duration = Duration::from_millis(250);
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     File,
-    /// A video in parts, by the lists of HLS
+    /// A video in parts, by the lists of HLS or DASH
     Stream,
+}
+
+/// What was picked of a video before the app looked at it, as in the browser.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pick {
+    /// The [lines](Quality::lines) of its quality, or 0 for the best one
+    #[serde(default)]
+    pub lines: u32,
+    /// What its sound is called, if there is more than one
+    #[serde(default)]
+    pub sound: Option<String>,
 }
 
 /// Something to download, as the browser extension says it.
@@ -69,6 +81,12 @@ pub struct Wish {
     /// The list of a video, as the page got it. Some servers give it out only once.
     #[serde(default)]
     pub list: Option<String>,
+    /// The lists that one names, by their addresses, if only the page can open those
+    #[serde(default)]
+    pub lists: BTreeMap<String, String>,
+    /// What to download of a video. Otherwise that is [chosen](Downloader::choose) once it was looked at.
+    #[serde(default)]
+    pub pick: Option<Pick>,
 }
 
 /// Why something isn't downloaded.
@@ -235,7 +253,10 @@ impl Downloader {
     /// download that had stopped goes on with the new address if it is the same file.
     pub fn add(&self, wish: Wish) -> Option<String> {
         let url = Url::parse(wish.url.trim()).ok()?;
-        if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        // What a page has made itself is only there with what it says.
+        let is_made = url.scheme() == "blob" && wish.list.is_some();
+        let is_there = matches!(url.scheme(), "http" | "https") && url.host_str().is_some();
+        if !is_made && !is_there {
             return None;
         }
         let id = self.0.change(|inner| {

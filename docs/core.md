@@ -92,8 +92,8 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   whenever the network changes. A device that stops answering disappears from the list.
 - **The media tools are in the core too**, in `core/src/media/`: cutting songs and videos and editing tags
   is the same work in both apps. [Media tools](media-tools.md) has the rest.
-- **Downloading from links is in the core too**, in `core/src/downloader/`, for any site and with HLS lists of any
-  kind. [Downloader](downloader.md) has the rest.
+- **Downloading from links is in the core too**, in `core/src/downloader/`, for any site and with HLS and DASH
+  lists of any kind. [Downloader](downloader.md) has the rest.
 - **What the user keeps is one SQLite database**, `library.db`, laid out the same in both apps
   (`core/src/library.rs`): likes, Watch later, saved albums and playlists, playlists of the user's own,
   subscriptions, and where videos were left. Two devices can only have the same if each entry says when it

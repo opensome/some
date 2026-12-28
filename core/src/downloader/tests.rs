@@ -745,6 +745,155 @@ fn a_video_goes_on_with_another_address() {
     assert!(!heard.iter().any(|it| it.contains("0.ts")));
 }
 
+/// A file of `name` whose start says where its `count` parts are, and where that stands in it.
+fn indexed(name: &str, count: usize) -> (Vec<u8>, String) {
+    let parts: Vec<Vec<u8>> = (0..count)
+        .map(|at| data(&format!("{name}{at}.m4s")))
+        .collect();
+    let mut index = Vec::new();
+    index.extend((32 + 12 * count as u32).to_be_bytes());
+    index.extend(b"sidx");
+    for number in [0u32, 1, 1000, 0, 0, count as u32] {
+        index.extend(number.to_be_bytes());
+    }
+    for part in &parts {
+        let length = 4000 / count as u32;
+        for number in [part.len() as u32, length, 0x9000_0000] {
+            index.extend(number.to_be_bytes());
+        }
+    }
+    let head = data(&format!("{name}.mp4"));
+    let place = format!("{}-{}", head.len(), head.len() + index.len() - 1);
+    ([head, index, parts.concat()].concat(), place)
+}
+
+#[test]
+fn a_dash_list_becomes_a_file() {
+    let list = |pictures: &str, sound: &str| {
+        let list = format!(
+            r#"<?xml version="1.0"?><MPD type="static" mediaPresentationDuration="PT4S"><Period><AdaptationSet mimeType="video/mp4"><Representation id="pictures" width="1280" height="720">{pictures}</Representation></AdaptationSet><AdaptationSet mimeType="audio/mp4"><Representation id="sound">{sound}</Representation></AdaptationSet></Period></MPD>"#
+        );
+        list.into_bytes()
+    };
+    let ((pictures, at), (sound, sound_at)) = (indexed("pictures", 2), indexed("sound", 3));
+    // As from servers that call every file the same but for the query
+    let base = |name: &str, at: &str| {
+        format!(r#"<BaseURL>{name}?a=1&amp;b</BaseURL><SegmentBase indexRange="{at}"/>"#)
+    };
+    let size = pictures.len() + sound.len();
+    let mut files = vec![
+        ("list", list(&base("p", &at), &base("s", &sound_at))),
+        ("p", pictures),
+        ("s", sound),
+    ];
+    let manners = |files| Manners {
+        files,
+        more: "Content-Type: application/dash+xml\r\n",
+        ..Manners::default()
+    };
+    let (_folder, path) = watch(manners(files.clone()), "list", Saving::Video);
+    is_whole(&path, Saving::Video);
+    assert!(fs::metadata(&path).unwrap().len() < size as u64 + 4096);
+    let (_folder, path) = watch(manners(files.clone()), "list", Saving::Sound);
+    is_whole(&path, Saving::Sound);
+
+    let template = r#"<SegmentTemplate initialization="$RepresentationID$.mp4" media="$RepresentationID$$Number$.m4s" startNumber="0" timescale="3" duration="LENGTH"/>"#;
+    let of = |length| template.replace("LENGTH", length);
+    files = vec![("list", list(&of("6"), &of("4")))];
+    for name in [
+        "pictures.mp4",
+        "pictures0.m4s",
+        "pictures1.m4s",
+        "sound.mp4",
+        "sound0.m4s",
+        "sound1.m4s",
+        "sound2.m4s",
+    ] {
+        files.push((name, data(name)));
+    }
+    let (_folder, path) = watch(manners(files), "list", Saving::Video);
+    is_whole(&path, Saving::Video);
+}
+
+#[test]
+fn lists_that_a_page_has_made_come_with_it() {
+    let server = Server::new(packed());
+    let folder = Folder::new();
+    let downloader = folder.downloader();
+    let made = |name: &str| format!("blob:https://example.com/{name}");
+    let main = format!(
+        "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=1920x1080\n{}\n#EXT-X-STREAM-INF:BANDWIDTH=5,RESOLUTION=1280x720\n{}\n",
+        made("1"),
+        made("2")
+    );
+    let parts = list("", &server.url("0.ts"), "", &server.url("1.ts"));
+    let parts = String::from_utf8(parts).unwrap();
+    let wish = Wish {
+        kind: Some(Kind::Stream),
+        list: Some(main),
+        lists: [(made("1"), parts.clone()), (made("2"), parts)].into(),
+        pick: Some(Pick {
+            lines: 720,
+            sound: None,
+        }),
+        ..link(made("0"))
+    };
+    downloader.add(wish.clone()).unwrap();
+    is_whole(&done(&downloader), Saving::Video);
+    // Without them there is nothing to ask for.
+    let alone = Wish {
+        list: None,
+        ..wish.clone()
+    };
+    assert!(downloader.add(alone).is_none());
+    let lists = BTreeMap::new();
+    let id = downloader.add(Wish { lists, ..wish }).unwrap();
+    let started = Instant::now();
+    loop {
+        let all = downloader.state().1.downloads;
+        let own = all.iter().find(|it| it.id == id).unwrap();
+        if !own.stage.is_active() {
+            assert_eq!(own.stage, Stage::Failed(Failure::Unreadable));
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(5));
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn what_was_picked_already_is_not_asked() {
+    let mut manners = packed();
+    let main = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=1920x1080\nbetter.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5,RESOLUTION=1280x720\nlist.m3u8\n";
+    let parts = manners.files[0].1.clone();
+    manners.files.push(("main.m3u8", main.into()));
+    manners.files.push(("better.m3u8", parts));
+    let server = Server::new(manners);
+    let folder = Folder::new();
+    let downloader = folder.downloader();
+    let wish = |lines| Wish {
+        kind: Some(Kind::Stream),
+        name: Some("Example film vol.2".to_owned()),
+        pick: Some(Pick { lines, sound: None }),
+        ..link(server.url("main.m3u8"))
+    };
+    let id = downloader.add(wish(720)).unwrap();
+    let path = done(&downloader);
+    is_whole(&path, Saving::Video);
+    assert!(path.ends_with("Example film vol.2.mp4"), "{path:?}");
+    let heard = |name: &str| {
+        let heard = server.heard.lock().unwrap();
+        heard.iter().filter(|it| it.contains(name)).count()
+    };
+    // The best one is only looked at for how long the video is.
+    assert_eq!((heard("better.m3u8"), heard("list.m3u8")), (1, 1));
+    // Any that isn't there anymore becomes the next worse one.
+    downloader.remove(&id);
+    downloader.add(wish(900)).unwrap();
+    done(&downloader);
+    assert_eq!(heard("list.m3u8"), 2);
+}
+
 #[test]
 fn some_videos_cannot_be_downloaded() {
     let fails = |change: &dyn Fn(String) -> String, expected| {

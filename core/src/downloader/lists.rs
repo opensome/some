@@ -3,6 +3,7 @@
 
 use url::Url;
 
+use super::dash;
 use crate::hls::attribute;
 
 /// A list that names others, or the parts of one.
@@ -53,6 +54,8 @@ pub(super) struct Part {
     pub group: u32,
     /// Whether it only says how to read those after it
     pub is_head: bool,
+    /// Whether it only names the parts that come in its place
+    pub is_index: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,16 +64,25 @@ pub(super) struct Key {
     pub start: [u8; 16],
 }
 
-/// Whether `text` is a list.
+/// `text` without what may stand before a list
+fn bare(text: &str) -> &str {
+    text.trim_start_matches('\u{feff}').trim_start()
+}
+
+/// Whether `text`, or the start of one, is a list.
 pub(super) fn is_list(text: &str) -> bool {
-    let text = text.trim_start_matches('\u{feff}').trim_start();
-    text.starts_with("#EXTM3U")
+    let text = bare(text);
+    text.starts_with("#EXTM3U") || dash::is_list(text)
 }
 
 /// Reads `text`, which came from `base`.
 pub(super) fn read(text: &str, base: &Url) -> Option<List> {
+    let text = bare(text);
     if !is_list(text) {
         return None;
+    }
+    if dash::is_list(text) {
+        return dash::read(text, base);
     }
     let is_main = text
         .lines()
@@ -203,6 +215,7 @@ fn parts(text: &str, base: &Url) -> Parts {
                 start: found.seconds,
                 group,
                 is_head: true,
+                is_index: false,
             };
             let same = |it: &Part| (&it.url, it.range) == (&part.url, part.range);
             if !head.as_ref().is_some_and(same) {
@@ -228,6 +241,7 @@ fn parts(text: &str, base: &Url) -> Parts {
                     start: found.seconds,
                     group,
                     is_head: false,
+                    is_index: false,
                 });
             }
             next = own_range.map_or(0, |(start, length)| start + length);

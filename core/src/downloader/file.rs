@@ -202,9 +202,6 @@ pub(super) fn rest(job: &Job, tries: usize, wanted: Option<Duration>) -> Result<
 fn list(answer: &mut Answer) -> Result<Option<(Url, String)>, End> {
     let kind = answer.kind();
     let is_named = stream::is_list(&kind, &answer.url);
-    if kind.contains("dash+xml") || answer.url.path().to_ascii_lowercase().ends_with(".mpd") {
-        return Err(End::Failed(Failure::Unsupported));
-    }
     // Some servers call it a text, or nothing at all.
     let is_plain =
         kind.is_empty() || kind.starts_with("text/plain") || kind.contains("octet-stream");
@@ -216,7 +213,7 @@ fn list(answer: &mut Answer) -> Result<Option<(Url, String)>, End> {
     let mut body = answer.body().take(LARGEST_LIST);
     let lost = |_| End::Failed(Failure::Unreachable);
     body.by_ref()
-        .take(16)
+        .take(1 << 10)
         .read_to_end(&mut start)
         .map_err(lost)?;
     if !lists::is_list(&String::from_utf8_lossy(&start)) {

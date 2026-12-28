@@ -1,4 +1,4 @@
-//! Downloads a video that comes in the parts of HLS lists, and makes one file of them.
+//! Downloads a video that comes in the parts of HLS or DASH lists, and makes one file of them.
 
 use std::{
     cmp::Reverse,
@@ -15,10 +15,10 @@ use aes::cipher::{
     block_padding::{NoPadding, Pkcs7},
 };
 use serde::{Deserialize, Serialize};
-use url::Url;
+use url::{Position, Url};
 
 use super::{
-    Failure, Stage,
+    Failure, Pick, Stage, dash,
     file::{TRIES, rest},
     join::{self, Track},
     lists::{self, Key, List, Part, Parts, Variant},
@@ -42,6 +42,29 @@ pub struct Video {
     pub seconds: f64,
     /// The best first
     pub qualities: Vec<Quality>,
+}
+
+impl Video {
+    /// The choice that comes closest to `pick`: its quality, or the next worse one there is.
+    fn picked(&self, name: String, pick: &Pick) -> Choice {
+        let place =
+            |fits: &dyn Fn(u32) -> bool| self.qualities.iter().position(|it| fits(it.lines));
+        let quality = match pick.lines {
+            0 => 0,
+            lines => place(&|it| it == lines)
+                .or_else(|| place(&|it| it < lines))
+                .unwrap_or(self.qualities.len().saturating_sub(1)),
+        };
+        let sounds = self.qualities.get(quality).map(|it| &it.sounds);
+        let sound =
+            sounds.and_then(|all| all.iter().position(|it| Some(it) == pick.sound.as_ref()));
+        Choice {
+            name,
+            quality,
+            sound: sound.unwrap_or(0),
+            saving: Saving::Video,
+        }
+    }
 }
 
 /// A quality of a [`Video`].
@@ -136,10 +159,39 @@ fn best(mut variants: Vec<Variant>) -> Vec<Variant> {
     variants
 }
 
-/// The text of the list at `url`, asked for again if the connection fails.
+/// The text of the list at `url`, asked for again if the connection fails, unless the page gave it.
 fn text(job: &Job, url: &Url) -> Result<(Url, String), End> {
-    let bytes = fetch(job, &|| job.work.is_stopped(), url, None, LARGEST_LIST)?;
-    Ok((bytes.0, String::from_utf8_lossy(&bytes.1).into_owned()))
+    if !matches!(url.scheme(), "http" | "https") {
+        let list = job.entry.lists.get(&url[..Position::AfterQuery]);
+        let list = list.ok_or(End::Failed(Failure::Unreadable))?;
+        return Ok((url.clone(), list.clone()));
+    }
+    let (mut found, bytes) = fetch(job, &|| job.work.is_stopped(), url, None, LARGEST_LIST)?;
+    // Which part of the list is meant isn't sent.
+    found.set_fragment(url.fragment());
+    Ok((found, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+/// Whether both lead to the same list, if to other parts of it.
+fn is_same(one: &Url, other: &Url) -> bool {
+    one[..Position::AfterQuery] == other[..Position::AfterQuery]
+}
+
+/// Puts the parts that an index names in its place.
+fn unfold(job: &Job, track: &mut Parts) -> Result<(), End> {
+    let mut parts = Vec::new();
+    for part in track.parts.drain(..) {
+        if !part.is_index {
+            parts.push(part);
+            continue;
+        }
+        let stopped = || job.work.is_stopped();
+        let (_, bytes) = fetch(job, &stopped, &part.url, part.range, LARGEST_LIST)?;
+        let found = dash::indexed(&part, &bytes);
+        parts.extend(found.ok_or(End::Failed(Failure::Unreadable))?);
+    }
+    track.parts = parts;
+    Ok(())
 }
 
 /// Finds out what there is to choose from in the list `text` from `url`.
@@ -150,16 +202,19 @@ pub(super) fn look(job: &Job, known: Option<(Url, String)>) -> Result<End, End> 
         None => text(job, &job.entry.url)?,
     };
     let unreadable = || End::Failed(Failure::Unreadable);
-    let mut kept = vec![(url.clone(), list.clone())];
     let (qualities, parts) = match lists::read(&list, &url).ok_or_else(unreadable)? {
         List::Main(variants) => {
             let variants = best(variants);
-            let first = variants.first().ok_or_else(unreadable)?;
-            let (first, list) = text(job, &first.url)?;
+            let first = variants.first();
+            let first = &first.ok_or(End::Failed(Failure::Unsupported))?.url;
+            let (first, list) = if is_same(first, &url) {
+                (first.clone(), list)
+            } else {
+                text(job, first)?
+            };
             let Some(List::Parts(parts)) = lists::read(&list, &first) else {
                 return Err(unreadable());
             };
-            kept.push((first, list));
             let quality = |variant| Quality::new(variant, parts.seconds);
             (variants.into_iter().map(quality).collect(), parts)
         }
@@ -201,6 +256,14 @@ pub(super) fn look(job: &Job, known: Option<(Url, String)>) -> Result<End, End> 
                 .position(|it| Some(it.lines) == lines);
             choice.quality = same.unwrap_or(0);
         }
+        if let (None, Some(pick)) = (&entry.choice, &entry.pick) {
+            let name = entry.given.as_deref();
+            let name = name
+                .unwrap_or_else(|| names::split(&entry.name).0)
+                .to_owned();
+            entry.name = names::whole(&name, "mp4");
+            entry.choice = Some(video.picked(name, pick));
+        }
         entry.video = Some(video);
         entry.list = None;
     });
@@ -216,6 +279,9 @@ fn fetch(
     range: Option<(u64, u64)>,
     largest: u64,
 ) -> Result<(Url, Vec<u8>), End> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(End::Failed(Failure::Unreadable));
+    }
     let (mut tries, mut refused) = (0, 0);
     let wanted = Wanted {
         range: range.map(|(start, length)| (start, Some(start + length.max(1) - 1))),
@@ -358,16 +424,28 @@ pub(super) fn save(job: &Job) -> Result<End, End> {
     let mut renewed_at = None;
     let tracks = loop {
         if reel.texts.len() != urls.len() {
-            let texts: Result<Vec<_>, End> = urls.iter().map(|url| text(job, url)).collect();
-            reel.texts = texts?;
+            let mut texts: Vec<(Url, String)> = Vec::new();
+            for url in &urls {
+                let known = urls.iter().zip(&texts).find(|(it, _)| is_same(it, url));
+                let known = known.map(|(_, (from, text))| {
+                    let mut from = from.clone();
+                    from.set_fragment(url.fragment());
+                    (from, text.clone())
+                });
+                texts.push(known.map_or_else(|| text(job, url), Ok)?);
+            }
+            reel.texts = texts;
         }
         let read = |(url, text): &(Url, String)| match lists::read(text, url) {
             Some(List::Parts(parts)) => Ok(parts),
             _ => Err(unreadable()),
         };
-        let tracks: Vec<Parts> = reel.texts.iter().map(read).collect::<Result<_, End>>()?;
+        let mut tracks: Vec<Parts> = reel.texts.iter().map(read).collect::<Result<_, End>>()?;
         if tracks.iter().any(|track| track.is_protected) {
             return Err(End::Failed(Failure::Protected));
+        }
+        for track in &mut tracks {
+            unfold(job, track)?;
         }
         let counts: Vec<usize> = tracks.iter().map(|track| track.parts.len()).collect();
         if reel.counts != counts {
@@ -457,6 +535,8 @@ fn gather(
     }
     parts.sort_by(|one, other| one.1.start.total_cmp(&other.1.start));
     let seconds = tracks.iter().map(|track| track.seconds).fold(1., f64::max);
+    let all = tracks.iter().flat_map(|track| &track.parts);
+    let exact: Option<u64> = all.map(|part| part.range.map(|(_, size)| size)).sum();
 
     let keys = Keys::default();
     let bytes = |(_, part): &(usize, &Part), stopped: &dyn Fn() -> bool| {
@@ -489,7 +569,7 @@ fn gather(
             let got = reel.got();
             job.work.set_got(got);
             let told = (reel.share > TELLING).then(|| (got as f64 / f64::from(reel.share)) as u64);
-            job.work.set_size(told.or(size).unwrap_or(0));
+            job.work.set_size(exact.or(told).or(size).unwrap_or(0));
             if kept.elapsed() >= KEPT {
                 keep(reel, &files);
                 kept = Instant::now();
@@ -502,7 +582,11 @@ fn gather(
     result
 }
 
-/// Whether `text`, which came as `kind`, is a list of HLS.
+/// Whether what is at `url`, which came as `kind`, says that it is a list.
 pub(super) fn is_list(kind: &str, url: &Url) -> bool {
-    kind.contains("mpegurl") || url.path().to_ascii_lowercase().ends_with(".m3u8")
+    let path = url.path().to_ascii_lowercase();
+    kind.contains("mpegurl")
+        || kind.contains("dash+xml")
+        || path.ends_with(".m3u8")
+        || path.ends_with(".mpd")
 }
