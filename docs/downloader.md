@@ -13,6 +13,7 @@ core/src/downloader.rs          What is being downloaded, which an app waits for
 core/src/downloader/entry.rs    What is kept of a download when the app is closed
 core/src/downloader/file.rs     A file over several connections
 core/src/downloader/lists.rs    HLS lists of any site
+core/src/downloader/dash.rs     DASH lists of any site
 core/src/downloader/stream.rs   A video that comes in parts
 core/src/downloader/join.rs     One MP4 file made of them
 core/src/downloader/web.rs      Asking as the browser did
@@ -42,11 +43,12 @@ browser-extension/tests/            Run them with `npm test` there
   list gives to everybody who may read it, is part of HLS and is read.
 - **Nothing is made for a single site**, and nothing gets around a login or a check for bots. The app only asks for
   what the browser was given, with the same cookies.
-- **HTTP and HLS only.** There are no torrents and no FTP. DASH isn't supported, and the app says so.
+- **HTTP, HLS and DASH only.** There are no torrents and no FTP. DASH is only read as MP4, not as WebM, which the app
+  says isn't supported, and like HLS only once a video has an end.
 - **Links to YouTube go the way they always go in Some**, with the quality from Settings, and show on the page while
   they are being saved.
 - **The extension leaves YouTube alone**, its player on other pages included: it finds nothing there, and its entry in
-  the browser's menu isn't there for links to it. Chrome's store takes no extension that helps to download from it.
+  the browser's menu isn't there for links to it. The rules of Chrome's store are against extensions that help to download from it.
 
 ## Decisions
 
@@ -67,10 +69,12 @@ browser-extension/tests/            Run them with `npm test` there
 - **The parts are put into one MP4 file without converting them.** If they can't be, such as when the sound changes
   its kind on the way, the parts are saved one after the other as `.ts`, which players know, too.
 - **What to download is asked once the list was read**: the name, video or sound, and the quality with its size. The
-  one from Settings is chosen already. Closing the dialog forgets the download. On the desktop it can open over any
-  page, since the browser may have sent the video, so a message then leads to the downloads.
+  one from Settings is chosen already. Closing the dialog forgets the download. For a video from the browser it was
+  picked there.
 - **How far one is is said in percent, not with a whole size.** No list says how large a video is. What it is guessed
   from changes with every part, while the share of its length that is there only grows.
+- **Of DASH, every quality goes with the best sound there is**, as both are files of their own. One text lists all of it,
+  so what of it is meant stands behind the `#` of its address, and everything after that is the same as for HLS.
 - **The parser of the lists is our own.** What there is as a library is hardly maintained, and only a small part of the
   format is needed.
 
@@ -78,9 +82,20 @@ browser-extension/tests/            Run them with `npm test` there
 
 - **It listens to what a page loads** rather than looking through the page. Addresses are known by their endings and
   kinds, and lists that go by another name by their first line.
+- **The quality is picked in the popup**, where they stand below the video, each with about its size, and the sounds if
+  there are several. They fold away, and only one video's are open at a time. Where a quality is one file, its server is
+  asked how large that is. Of one in parts, a few from all over the video are asked for. Lists mostly name only the most
+  that may come in a second, which made films look several times as large. Where no server says it, no size is shown.
+  This happens once the popup is opened, not on every page. The app asks nothing after a quality was picked: being asked
+  in two places was one too many.
+- **Some pages make their lists themselves**, at addresses with `blob:` that only they can open. The texts of those
+  lists go along with the download, and their links can't be copied, as they lead nowhere else.
 - **What belongs together is one entry**, named after the page, with its length, as addresses say nothing to anyone.
-- **Downloads of 50 MB and more go to Some**, which the popup can turn off. The browser's own is only canceled once
-  Some has it. "Use the browser" gives it back.
+- **All downloads go to Some**, small ones, too. The browser's own is only canceled once Some has it, so it goes on if
+  Some isn't there. It is asked for when the browser wants a name for the file, as it doesn't finish before that.
+  "Use the browser" gives a download back.
+- **One switch turns the whole extension off**, in its popup. Then it isn't on any page that is opened, hears nothing of
+  the network, and takes no downloads.
 - **What a form has sent stays with the browser**, as it can't be asked for a second time.
 - **A link can be copied**, too, that of a live video as well. Of a video in parts it is the list with all of its
   qualities. Some links only open with the cookies of the browser, which a copied one goes without.
