@@ -287,8 +287,8 @@ the end of its section.
 - **What comes is put together in the folder for downloads' parts** and moved to its place once it is whole,
   so nothing broken off is ever seen there. A name that is taken gets a number.
 - **Music and videos go where downloads go**, and everything else to Windows' Downloads folder.
-- **The taskbar's button flashes when files are offered** while another window is in front. A notification of
-  Windows would need the app to be registered for them.
+- **The taskbar's button flashes when files are offered** while another window is in front. Windows'
+  notifications are only for what happens without a window.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
 
 ## Downloader
@@ -297,8 +297,10 @@ How it works, with the browser extension, is in [Downloader](../../docs/download
 concerns the app.
 
 - **The computer stays awake while something is downloaded** with this tool, though its screen may turn off.
-- **The app comes to the front only when it has to ask something**, such as a video's quality. A file from the
-  browser just begins.
+- **The app only comes to the front when it has to ask something**: what of a video from a pasted link, if Settings says
+  to ask. One from the browser just begins, even if the app is closed: see
+  [Without a window](../../docs/downloader.md#without-a-window).
+- **A pasted link waits in the field** for Enter or the button, whether the field had the keyboard or not.
 - **A pressed row opens what was downloaded.** Clearing the finished ones leaves the files where they are.
 
 ## Command line

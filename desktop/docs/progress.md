@@ -119,7 +119,7 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
 - Shorts of a channel that uploads nothing else come last on Home if YouTube refused its feed: the list
   that stands in for it doesn't say when they came out.
 - A download of a song or a video from YouTube ends with the app. On the phone it goes on without it. What was
-  written until then is deleted when the app is opened again. Those of the downloader go on then.
+  written until then is deleted when the app is opened again. Those of the downloader go on without a window.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
 - Windows' firewall asks about the command line, too, the first time it goes on the network. Sending works

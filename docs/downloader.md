@@ -19,9 +19,11 @@ core/src/downloader/join.rs     One MP4 file made of them
 core/src/downloader/web.rs      Asking as the browser did
 core/src/downloader/names.rs    What a file is called
 
-desktop/src/downloader.rs           What the app does with it, and the dialogs' answers
+desktop/src/downloader.rs           What the app does with it
 desktop/src/screens/downloader.rs   The page
 desktop/src/host.rs                 Takes what the extension hands over
+desktop/src/background.rs           Downloads while no window is open
+desktop/src/notices.rs              Windows' notifications for that
 desktop/src/browser.rs              Tells the browsers where the app is
 
 mobile/bridge/src/downloader.rs              The core for Kotlin
@@ -57,7 +59,7 @@ browser-extension/tests/            Run them with `npm test` there
 - **Up to five connections fetch one file**, and three downloads run at once. What is left of a slow connection's
   piece is shared with one that has nothing to do. A server that refuses more connections gets fewer.
 - **What has come is written down every few seconds**, so a lost connection, a closed app, or a crash costs only
-  the last ones. Whatever was running goes on when the app is opened again.
+  the last ones. Whatever was running goes on when the app is opened again, or on Windows without a window.
 - **A file that changed on the server is begun anew**, which its `ETag` or its date tells, instead of being put
   together from two.
 - **A link that leads to a page says so** and saves nothing. Those have mostly run out, or need a login.
@@ -69,8 +71,10 @@ browser-extension/tests/            Run them with `npm test` there
 - **The parts are put into one MP4 file without converting them.** If they can't be, such as when the sound changes
   its kind on the way, the parts are saved one after the other as `.ts`, which players know, too.
 - **What to download is asked once the list was read**: the name, video or sound, and the quality with its size. The
-  one from Settings is chosen already. Closing the dialog forgets the download. For a video from the browser it was
-  picked there.
+  one from Settings is chosen already. Closing the dialog forgets the download.
+- **The Windows app only asks that for a pasted link, and if Settings says to ask.** Otherwise it takes the quality from
+  Settings, or the next worse one there is. A video from the browser comes as it was picked there, and is never asked
+  about, so that it is the same while the app is closed.
 - **How far one is is said in percent, not with a whole size.** No list says how large a video is. What it is guessed
   from changes with every part, while the share of its length that is there only grows.
 - **Of DASH, every quality goes with the best sound there is**, as both are files of their own. One text lists all of it,
@@ -105,13 +109,32 @@ browser-extension/tests/            Run them with `npm test` there
 ### Between the two
 
 - **Native messaging connects them**, so no port is open that other pages could reach. The browser starts `some.exe`
-  for each message, which passes it on to the Some that is open or opens it. Only our extension's ID is heard.
+  for each message, which passes it on to the Some that is open, or else starts one without a window. Only our
+  extension's ID is heard.
 - **Opening the page tells the browsers where the app is**, in the registry under Chrome, Edge, and Chromium. Brave
   reads Chrome's. The last Some that opened it is the one that gets the messages.
 - **The extension isn't in a store.** It is installed beside the app and loaded from there with the browser's developer
   mode. The page's button says how.
 - **It has a version of its own** in its manifest, which release-please raises. As it is installed with the app, a
   feature or fix of it releases the app, too.
+
+### Without a window
+
+- **Downloads go on when the app is closed, and begin while it is.** `some.exe --background` is the same program without
+  a window. The extension or the window that is being closed starts it, and it ends by itself a few seconds after there
+  is nothing left to do. It has no icon beside the clock, and it isn't started with Windows: after a restart the
+  downloads wait until the app is opened or another one begins.
+- **Only one process has the downloads.** It keeps the file `lock` beside them locked, which Windows undoes even if it
+  crashes. A window that opens tells the one without to leave, waits for the lock, and goes on from what is written
+  down. The two listen at pipes of their own. Each first takes its own and then looks for the other's, so they can't
+  miss each other, and whoever stops listening first does what came until then.
+- **Windows' notifications say what happens then**: that downloads began, that they go on after the window was closed,
+  and how they ended. There is one for each of these, which gathers all files, rather than one for each file. Pressing
+  one opens the downloads. While the window is open there are none, as the app says it itself.
+- **A pressed notification opens a link of our own**, `opensome-some:`, as the program that showed it may have ended.
+  Nothing in such a link is read, so a page that opens one gets no further than showing the downloads.
+- **The installer ends it**, as an open program can't be replaced. None is started while the installer's mutex is there.
+  Nothing is lost, and it goes on when the app is opened.
 
 ### On Android
 
@@ -132,6 +155,9 @@ browser-extension/tests/            Run them with `npm test` there
   going on; a video in parts that went on after the app was closed; several links at once; a link to YouTube.
 - The extension with the app, in Edge without a window: a download that needs a cookie, with the app open and closed,
   a video of a page, and giving a download back.
+- Downloading without a window, with the real programs: begun by the extension in Edge, which was then ended; the window
+  closed and opened in the middle; six downloads at once; one taken back; killed and begun again; what the installer
+  does to it, but not the installer itself. The files came out the same.
 - The Android app, on an emulator with Android 15: files of 300 MB that came out the same, with the screen off, after
   the app was killed, and after the network was lost; pausing on the page and in the notification; a video in parts and
   its sound alone; a link to YouTube; narrow, wide, and sideways screens; the release build.
