@@ -19,6 +19,7 @@ Writes, for the desktop app:
   desktop/assets/icon.ico         the program's icon: taskbar, window switcher, Explorer
   desktop/assets/logo.png         the logo in the title bar, for the dark theme
   desktop/assets/logo-light.png   the same for the light theme
+  desktop/assets/notification.png the program's icon in Windows' notifications
 
 Usage (from the repository root):
   pip install shapely pillow
@@ -81,6 +82,7 @@ NOTIFICATION_DISC_RADIUS = 11
 # What Windows asks for at 100% to 400% scaling. It scales the next larger one down for the rest.
 ICO_SIZES = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256]
 LOGO_SIZE = 64
+NOTIFICATION_SIZE = 96  # 48 pixels, at twice the density
 
 RIM = 0.03         # how far the dark disc reaches past the letters, in units of the icon's side
 
@@ -292,6 +294,7 @@ def write_desktop():
                    sizes=[(size, size) for size in ICO_SIZES])
     for name, colour in (("logo.png", LIME), ("logo-light.png", DARK)):
         bare(LOGO_SIZE, colour).save(DESKTOP / name)
+    icon(NOTIFICATION_SIZE).save(DESKTOP / "notification.png")
     return icons
 
 
