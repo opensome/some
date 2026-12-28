@@ -82,6 +82,8 @@ browser-extension/tests/            Run them with `npm test` there
 - **Downloads of 50 MB and more go to Some**, which the popup can turn off. The browser's own is only canceled once
   Some has it. "Use the browser" gives it back.
 - **What a form has sent stays with the browser**, as it can't be asked for a second time.
+- **A link can be copied**, too, that of a live video as well. Of a video in parts it is the list with all of its
+  qualities. Some links only open with the cookies of the browser, which a copied one goes without.
 - **Headers and cookies go along**, or many servers refuse. They stay on the computer, with the download, and are
   gone with it.
 

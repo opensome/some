@@ -4,6 +4,8 @@
   "menu": { "message": "Download with Some" },
   "found": { "message": "On this page" },
   "download": { "message": "Download with Some" },
+  "copy": { "message": "Copy link" },
+  "copied": { "message": "Link copied" },
   "sent": { "message": "Sent to Some" },
   "failed": { "message": "Some didn't take it. Try again." },
   "none": { "message": "Nothing found yet" },

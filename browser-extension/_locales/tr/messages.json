@@ -4,6 +4,8 @@
   "menu": { "message": "Some ile indir" },
   "found": { "message": "Bu sayfada" },
   "download": { "message": "Some ile indir" },
+  "copy": { "message": "Bağlantıyı kopyala" },
+  "copied": { "message": "Bağlantı kopyalandı" },
   "sent": { "message": "Some'a gönderildi" },
   "failed": { "message": "Some bunu almadı. Tekrar dene." },
   "none": { "message": "Henüz bir şey bulunamadı" },

@@ -85,6 +85,7 @@ test("shows a video once with all of its qualities", () => {
   assert.equal(entries.length, 1);
   assert.deepEqual([entries[0].id, entries[0].name, entries[0].seconds], [BASE, "Example Film", 10]);
   assert.deepEqual(entries[0].lines, [1080, 360]);
+  assert.equal(entries[0].url, BASE);
   assert.equal(about(entries[0], (it) => it, "en"), "1080p · 0:10");
 });
 

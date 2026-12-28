@@ -6,6 +6,8 @@ const text = (name) => chrome.i18n.getMessage(name);
 const ask = (message) => chrome.runtime.sendMessage(message);
 /** How long the popup says what became of a download that Some took. */
 const LATELY = 15_000;
+/** How long a button says that it copied something. */
+const COPIED = 2000;
 
 function make(tag, { is = "", text = "", ...more } = {}, ...children) {
   const made = Object.assign(document.createElement(tag), more);
@@ -40,7 +42,25 @@ const place = (form, symbol, name) =>
 
 const words = (title, below) => make("span", { is: "words" }, make("span", { is: "title", text: title, title }), below);
 
-function button(tab, entry, below) {
+function copyButton(entry) {
+  const made = make("button", { is: "icon", title: text("copy"), ariaLabel: `${text("copy")}: ${entry.name}` }, icon("content_copy", 20));
+  let ends;
+  made.onclick = async () => {
+    await navigator.clipboard.writeText(entry.url);
+    made.classList.add("copied");
+    made.replaceChildren(icon("check", 20));
+    made.title = text("copied");
+    clearTimeout(ends);
+    ends = setTimeout(() => {
+      made.classList.remove("copied");
+      made.replaceChildren(icon("content_copy", 20));
+      made.title = text("copy");
+    }, COPIED);
+  };
+  return made;
+}
+
+function saveButton(tab, entry, below) {
   const made = make("button", { is: "icon", title: text("download"), ariaLabel: `${text("download")}: ${entry.name}` }, icon("download", 20));
   const says = below.textContent;
   made.onclick = async () => {
@@ -71,7 +91,7 @@ function button(tab, entry, below) {
 function row(tab, entry) {
   const symbol = entry.isLive ? "live_tv" : entry.isSound ? "music_note" : "movie";
   const below = make("span", { is: "below", text: about(entry, text, chrome.i18n.getUILanguage()) });
-  return make("div", { is: "row" }, shape("cookie", symbol, 48), words(entry.name, below), !entry.isLive && button(tab, entry, below));
+  return make("div", { is: "row" }, shape("cookie", symbol, 48), words(entry.name, below), make("div", { is: "buttons" }, copyButton(entry), !entry.isLive && saveButton(tab, entry, below)));
 }
 
 const show = (...content) => document.getElementById("content").replaceChildren(...content);

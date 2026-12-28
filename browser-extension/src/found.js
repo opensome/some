@@ -89,6 +89,7 @@ export function shown(kept, page = {}) {
     return {
       id: item.id,
       kind: "stream",
+      url: item.url,
       name: title,
       lines: [...new Set(all)].sort((a, b) => b - a),
       seconds: Math.max(0, ...own.map((list) => list.seconds ?? 0)),
@@ -111,6 +112,7 @@ export function shown(kept, page = {}) {
     open.push({
       id: item.id,
       kind: "file",
+      url: item.url,
       name: (hasOthers && name) || title || name,
       size: item.size,
       ending: (ending ?? item.type.split(/[/;]/)[1] ?? "").toUpperCase().slice(0, 5),

@@ -56,7 +56,8 @@ button:disabled::after { opacity: 0; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .icon { width: 40px; height: 40px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
 .icon:active { border-radius: 8px; }
-.icon.done { border-radius: 12px; background: var(--primary); color: var(--on-primary); }
+.icon.done, .icon.copied { border-radius: 12px; background: var(--primary); color: var(--on-primary); }
+.buttons { flex: none; display: flex; gap: 8px; }
 .text { height: 40px; padding: 0 16px; border-radius: 20px; background: none; color: var(--primary); }
 .tonal { height: 40px; padding: 0 16px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
 .text:active, .tonal:active { border-radius: 8px; }
