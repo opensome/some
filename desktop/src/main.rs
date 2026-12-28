@@ -3,7 +3,10 @@
 mod actions;
 mod app;
 mod arrivals;
+#[cfg(not(feature = "capture"))]
+mod background;
 mod bench;
+mod browser;
 #[cfg(feature = "capture")]
 mod capture;
 mod computer;
@@ -11,6 +14,7 @@ mod controls;
 mod deck;
 mod details;
 mod dimens;
+mod downloader;
 mod downloads;
 mod feeds;
 mod files;
@@ -19,6 +23,8 @@ mod frame;
 mod gather;
 #[cfg(not(feature = "capture"))]
 mod handed;
+#[cfg(not(feature = "capture"))]
+mod host;
 mod icu;
 mod keys;
 mod language;
@@ -28,6 +34,8 @@ mod local;
 mod logging;
 mod media;
 mod microphone;
+#[cfg(not(feature = "capture"))]
+mod notices;
 mod pictures;
 mod player;
 mod queue;
@@ -66,6 +74,22 @@ use crate::{app::SomeApp, settings::Settings};
 fn main() {
     // Pictures of the design say nothing of how the app does.
     logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
+    // The browser started it for its extension, which only wants an answer.
+    #[cfg(not(feature = "capture"))]
+    if host::answers() {
+        return;
+    }
+    #[cfg(not(feature = "capture"))]
+    if let [only] = &std::env::args_os().skip(1).collect::<Vec<_>>()[..] {
+        if only == background::BACKGROUND {
+            return background::run();
+        }
+        // The installer is about to take the app away.
+        if only == handed::LEAVE {
+            background::dismiss();
+            return background::wait();
+        }
+    }
     // Before anything of the user's is opened, which another Some may have.
     #[cfg(not(feature = "capture"))]
     let given = handed::given();
@@ -76,11 +100,16 @@ fn main() {
         return;
     };
     #[cfg(not(feature = "capture"))]
+    let told = given.clone();
+    #[cfg(not(feature = "capture"))]
+    background::dismiss();
+    #[cfg(not(feature = "capture"))]
     let services = Services::new();
     #[cfg(feature = "capture")]
     let services = capture::services();
     let stores = [services.store.clone(), services.cache.clone()];
     let library = services.library.clone();
+    let downloader = services.downloader.clone();
     if services.saved.is_some() {
         std::thread::spawn(downloads::clear_parts);
     }
@@ -135,4 +164,8 @@ fn main() {
         });
     stores.iter().for_each(Store::flush);
     library.flush();
+    #[cfg(not(feature = "capture"))]
+    background::take_over(downloader.as_deref(), &told, &stores[0]);
+    #[cfg(feature = "capture")]
+    drop(downloader);
 }

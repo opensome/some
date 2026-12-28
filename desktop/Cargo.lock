@@ -8379,9 +8379,11 @@ dependencies = [
 name = "some-core"
 version = "0.1.0"
 dependencies = [
+ "aes 0.9.4",
  "base64 0.23.1",
  "byteorder",
  "bytes",
+ "cbc 0.2.1",
  "crc32fast",
  "if-addrs",
  "localsend",
@@ -8400,6 +8402,7 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "ureq",
+ "url",
  "uuid",
  "zip",
 ]
@@ -9489,6 +9492,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]

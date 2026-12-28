@@ -9,6 +9,7 @@ mod download;
 #[path = "../../src/files.rs"]
 mod files;
 mod identify;
+mod links;
 mod media;
 #[path = "../../src/microphone.rs"]
 mod microphone;
@@ -67,9 +68,12 @@ Examples:
   some download \"https://www.youtube.com/watch?v=VIDEO\"
   some download --quality 720 \"https://www.youtube.com/playlist?list=PLAYLIST\"
   some download --music \"https://youtu.be/VIDEO\" --dir .
+  some download \"https://example.com/large-file.zip\"
 
-Links to YouTube Music are saved as music, others as videos in the quality set in the app.
+Links to YouTube Music are saved as music, other videos in the quality set in the app.
+Links of other sites have to lead to a file or a video itself, not to the page it is on.
 What is there already isn't downloaded again, so a playlist that was stopped goes on where it was.
+So does what comes from another site, if that can do it.
 Put links in quotes: many have an & in them, which means something else to the terminal.";
 
 const WORDS: &str = "\
@@ -151,10 +155,10 @@ enum Command {
         #[arg(long, requires = "what")]
         video: bool,
     },
-    /// Save videos, songs, albums, and playlists to this computer
+    /// Save videos, songs, albums, playlists, and any other file to this computer
     #[command(arg_required_else_help = true, after_help = LINKS)]
     Download {
-        /// Links to videos, songs, albums, or playlists
+        /// Links to videos, songs, albums, or playlists on YouTube, or to files and videos of any site
         #[arg(value_name = "LINK", required = true, value_parser = Link::read)]
         links: Vec<Link>,
 
@@ -341,7 +345,7 @@ mod tests {
     #[test]
     fn what_makes_no_sense_isnt_begun() {
         let error = |line| read(line).err();
-        let link = "some download https://example.com/watch?v=a-Video_123";
+        let link = "some download https://www.youtube.com/@example";
         assert_eq!(error(link), Some(ErrorKind::ValueValidation));
         let missing = ErrorKind::MissingRequiredArgument;
         for line in [

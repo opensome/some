@@ -320,10 +320,11 @@ private fun Total(transfer: Transfer, onStop: () -> Unit, onFinish: () -> Unit) 
     }
 }
 
-/** How far something is. It has waves until it stands [still]. */
+/** How far something is, or only that it goes on if that is null. It has waves until it stands [still]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Progress(progress: Float, still: Boolean, modifier: Modifier) {
+internal fun Progress(progress: Float?, still: Boolean, modifier: Modifier) {
+    if (progress == null) return LinearWavyProgressIndicator(modifier)
     val shown by animateFloatAsState(progress, ProgressIndicatorDefaults.ProgressAnimationSpec, label = "progress")
     LinearWavyProgressIndicator(
         progress = { shown },
@@ -485,7 +486,7 @@ private fun OpenDialog(onOpen: () -> Unit, onShow: () -> Unit, onDismiss: () -> 
 }
 
 /** Opens a [file] that came: a song or a video here, and any other as Android does. */
-private fun open(context: Context, file: SavedFile, onPlayFile: (uri: Uri, isAudio: Boolean) -> Unit) {
+internal fun open(context: Context, file: SavedFile, onPlayFile: (uri: Uri, isAudio: Boolean) -> Unit) {
     val type = mimeType(file.name)
     val folder = sharedFolder(type)
     if (folder != SharedFolder.DOWNLOADS) return onPlayFile(file.uri, folder == SharedFolder.MUSIC)
@@ -494,7 +495,7 @@ private fun open(context: Context, file: SavedFile, onPlayFile: (uri: Uri, isAud
 }
 
 /** Opens the folder that [file] is in, or the list of all downloads where nothing shows folders. */
-private fun showInFolder(context: Context, file: SavedFile) {
+internal fun showInFolder(context: Context, file: SavedFile) {
     val folder = DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, "primary:${file.path}")
     val intent = Intent(Intent.ACTION_VIEW).setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
     if (!context.start(intent)) context.start(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))

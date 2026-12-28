@@ -30,6 +30,12 @@ pub(crate) enum Format {
         units: u32,
         entry: Vec<u8>,
     },
+    /// Sound in any other way, which comes with the box that describes it
+    DescribedSound {
+        /// How many units of a second its times are in
+        units: u32,
+        entry: Vec<u8>,
+    },
     Aac {
         /// The AudioSpecificConfig
         config: Vec<u8>,
@@ -51,8 +57,8 @@ pub(crate) struct Frame {
     pub size: u32,
     /// When it is decoded, in units of its track
     pub time: u64,
-    /// How much later it is shown
-    pub delay: u32,
+    /// How much later it is shown. Some files count so that it can be earlier.
+    pub delay: i32,
     /// Whether playing can start here
     pub key: bool,
 }
@@ -132,15 +138,15 @@ fn matrix() -> Vec<u8> {
 }
 
 impl Format {
-    fn is_picture(&self) -> bool {
+    pub fn is_picture(&self) -> bool {
         matches!(self, Self::H264 { .. } | Self::Described { .. })
     }
 
     /// How many units of a second its times are in
-    fn units(&self) -> u32 {
+    pub fn units(&self) -> u32 {
         match self {
             Self::H264 { .. } => PICTURE_UNITS,
-            Self::Described { units, .. } => *units,
+            Self::Described { units, .. } | Self::DescribedSound { units, .. } => *units,
             Self::Aac { rate, .. } => *rate,
         }
     }
@@ -175,7 +181,7 @@ impl Format {
                 let config = boxed(b"avcC", &[&config]);
                 boxed(b"avc1", &[&start, &[0; 16], &sizes, &rest, &config])
             }
-            Self::Described { entry, .. } => entry.clone(),
+            Self::Described { entry, .. } | Self::DescribedSound { entry, .. } => entry.clone(),
             Self::Aac {
                 config,
                 rate,
@@ -215,7 +221,9 @@ impl Track {
 
     fn last(&self) -> u32 {
         match &self.frames[..] {
-            [.., before, last] if self.format.is_picture() => (last.time - before.time) as u32,
+            [.., before, last] if !matches!(self.format, Format::Aac { .. }) => {
+                (last.time - before.time) as u32
+            }
             _ if self.format.is_picture() => self.format.units() / 30,
             _ => FRAME,
         }
@@ -247,7 +255,7 @@ impl Track {
             Format::H264 { width, height, .. } | Format::Described { width, height, .. } => {
                 [u32::from(width) << 16, u32::from(height) << 16]
             }
-            Format::Aac { .. } => [0, 0],
+            Format::DescribedSound { .. } | Format::Aac { .. } => [0, 0],
         };
         let volume: [u8; 2] = if is_picture { [0, 0] } else { [1, 0] };
         let header = full(
@@ -316,9 +324,12 @@ impl Track {
             full(b"stsd", 0, 0, &[&1u32.to_be_bytes(), &entry]),
             table(b"stts", 2, &runs(self.lengths())),
         ];
-        if self.frames.iter().any(|frame| frame.delay > 0) {
-            let delays = self.frames.iter().map(|frame| frame.delay);
-            tables.push(table(b"ctts", 2, &runs(delays)));
+        if self.frames.iter().any(|frame| frame.delay != 0) {
+            let delays = self.frames.iter().map(|frame| frame.delay as u32);
+            let mut delays = table(b"ctts", 2, &runs(delays));
+            // Only the next version has numbers below 0.
+            delays[8] = u8::from(self.frames.iter().any(|frame| frame.delay < 0));
+            tables.push(delays);
         }
         if self.format.is_picture() {
             let keys = (1..).zip(&self.frames).filter(|(_, frame)| frame.key);
@@ -470,7 +481,7 @@ mod tests {
         found
     }
 
-    fn frame(size: u32, time: u64, delay: u32, key: bool) -> Frame {
+    fn frame(size: u32, time: u64, delay: i32, key: bool) -> Frame {
         Frame {
             size,
             time,

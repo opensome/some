@@ -33,6 +33,30 @@
     <string name="transfer_drop">Dosyaları buraya bırak</string>
     <string name="transfer_choose">Dosya seç</string>
 
+    <plurals name="downloader_started">
+        <item quantity="one">İndirme başladı</item>
+        <item quantity="other">%1$d indirme başladı</item>
+    </plurals>
+    <plurals name="downloader_goes_on">
+        <item quantity="one">İndirme arka planda sürüyor</item>
+        <item quantity="other">%1$d indirme arka planda sürüyor</item>
+    </plurals>
+    <plurals name="downloader_done">
+        <item quantity="one">İndirme bitti</item>
+        <item quantity="other">%1$d indirme bitti</item>
+    </plurals>
+    <plurals name="downloader_failed">
+        <item quantity="one">İndirilemedi</item>
+        <item quantity="other">%1$d dosya indirilemedi</item>
+    </plurals>
+    <string name="downloader_extension">Tarayıcı eklentisi</string>
+    <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve indirmelerini Some\'a verir.</string>
+    <string name="downloader_extension_open">Tarayıcında brave://extensions ya da chrome://extensions sayfasını aç.</string>
+    <string name="downloader_extension_mode">Geliştirici modunu aç.</string>
+    <string name="downloader_extension_load">“Paketlenmemiş öğe yükle”ye bas ve bu klasörü seç:</string>
+    <string name="downloader_extension_copy">Yolu kopyala</string>
+    <string name="downloader_empty_message">Bir bağlantı yapıştır ya da tarayıcı eklentisi bulsun.</string>
+
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <string name="media_drop">Şarkıyı ya da videoyu buraya bırak</string>
     <string name="media_drop_video">Videoyu buraya bırak</string>
@@ -45,7 +69,6 @@
     <string name="playlists_all">Tüm oynatma listeleri</string>
     <string name="subscriptions_import">İçe aktar</string>
     <string name="open_page">%1$s sayfasına git</string>
-    <string name="download_cancel">İndirmeyi iptal et</string>
 
     <!-- Short messages after something was done -->
     <string name="track_playing_next">Sıradaki olarak eklendi</string>

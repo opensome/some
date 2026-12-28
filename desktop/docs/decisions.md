@@ -287,9 +287,21 @@ the end of its section.
 - **What comes is put together in the folder for downloads' parts** and moved to its place once it is whole,
   so nothing broken off is ever seen there. A name that is taken gets a number.
 - **Music and videos go where downloads go**, and everything else to Windows' Downloads folder.
-- **The taskbar's button flashes when files are offered** while another window is in front. A notification of
-  Windows would need the app to be registered for them.
+- **The taskbar's button flashes when files are offered** while another window is in front. Windows'
+  notifications are only for what happens without a window.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
+
+## Downloader
+
+How it works, with the browser extension, is in [Downloader](../../docs/downloader.md#decisions). Here is what only
+concerns the app.
+
+- **The computer stays awake while something is downloaded** with this tool, though its screen may turn off.
+- **The app only comes to the front when it has to ask something**: what of a video from a pasted link, if Settings says
+  to ask. One from the browser just begins, even if the app is closed: see
+  [Without a window](../../docs/downloader.md#without-a-window).
+- **A pasted link waits in the field** for Enter or the button, whether the field had the keyboard or not.
+- **A pressed row opens what was downloaded.** Clearing the finished ones leaves the files where they are.
 
 ## Command line
 
@@ -345,6 +357,9 @@ the end of its section.
 - **A link to a playlist or an album downloads all of it**, one after the other, since each is fetched in five
   parts at once already. One to a video within a playlist is only that video, which is what is on the screen it
   was copied from. A mix has no end, so it is refused.
+- **A link to any other site downloads what it leads to**, as the app's page for that does, in this terminal and not in
+  the app: the command says when it is done and where the file is, for scripts too. A link to a page of YouTube that is
+  neither is refused as before. See [Downloader](../../docs/downloader.md#in-the-terminal).
 - **What is there already isn't downloaded again**, unlike in the app, which adds a number: a playlist that was
   stopped goes on where it was when the same line is run again, as with yt-dlp. It goes by the name of the
   file, and the path is given all the same.

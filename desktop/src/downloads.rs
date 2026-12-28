@@ -37,6 +37,9 @@ pub struct Running(HashMap<(String, Saving), Download>);
 
 #[derive(Clone)]
 struct Download {
+    media: Media,
+    /// How many were begun before it
+    number: usize,
     /// From 0 to 1
     progress: f32,
     stop: Arc<AtomicBool>,
@@ -50,6 +53,20 @@ impl Running {
         }
         let one = |saving| Some(self.0.get(&(media.id().to_owned(), saving))?.progress);
         one(Saving::Sound).or_else(|| one(Saving::Video))
+    }
+
+    /// Each with what it is saved as and how far it has come, the newest first.
+    pub fn all(&self) -> Vec<(&Media, Saving, f32)> {
+        let mut all: Vec<_> = self.0.iter().collect();
+        all.sort_by_key(|(_, download)| std::cmp::Reverse(download.number));
+        all.into_iter()
+            .map(|((_, saving), download)| (&download.media, *saving, download.progress))
+            .collect()
+    }
+
+    fn next(&self) -> usize {
+        let numbers = self.0.values().map(|download| download.number + 1);
+        numbers.max().unwrap_or(0)
     }
 
     /// Whether every one of `items` is being saved so.
@@ -326,6 +343,8 @@ impl SomeApp {
         }
         let stop = Arc::new(AtomicBool::new(false));
         let download = Download {
+            media: media.clone(),
+            number: running.next(),
             progress: 0.,
             stop: stop.clone(),
         };
@@ -423,6 +442,8 @@ impl SomeApp {
         let running = Rc::make_mut(&mut self.downloads.running);
         for (index, media) in items.iter().enumerate() {
             let download = Download {
+                media: media.clone(),
+                number: running.next(),
                 progress: 0.07 + 0.31 * index as f32,
                 stop: Arc::default(),
             };

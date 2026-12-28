@@ -4,17 +4,12 @@
 use std::{
     env, io,
     path::{self, Path, PathBuf},
-    process::{Command, Stdio},
 };
 
 use some_core::{Linked, Listed};
-use windows::Win32::{
-    Foundation::{HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation},
-    System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
-};
 
 use crate::{
-    Trouble,
+    Trouble, computer,
     files::{Form, form},
     search,
     terminal::{give, plain},
@@ -77,7 +72,7 @@ fn is_music(what: &Path) -> bool {
 fn hand(what: &[PathBuf]) -> Result<(), Trouble> {
     let app = env::current_exe().ok().and_then(|own| app(&own));
     let app = app.ok_or_else(|| Trouble::Failed("the app isn't beside this program".into()))?;
-    start(&app, what).map_err(|error| {
+    computer::start(&app, what).map_err(|error| {
         Trouble::Failed(match error.kind() {
             // Windows starts a program with only so many letters.
             io::ErrorKind::InvalidFilename => "these are too many files to open at once".into(),
@@ -120,29 +115,6 @@ fn app(own: &Path) -> Option<PathBuf> {
     let is_installed = own.file_name()?.eq_ignore_ascii_case(APP);
     let beside = if is_installed { own.parent()? } else { own };
     Some(beside.with_file_name(APP)).filter(|app| app.is_file())
-}
-
-/// Starts `app` with `what`, and leaves it alone.
-fn start(app: &Path, what: &[PathBuf]) -> io::Result<()> {
-    // The app would keep them open, and whoever reads what this writes would wait for the app to end.
-    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-        // SAFETY: the handles are this process' own, and one that isn't there is refused.
-        unsafe {
-            if let Ok(handle) = GetStdHandle(which) {
-                _ = SetHandleInformation(handle, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0));
-            }
-        }
-    }
-    // The app brings itself to the front, or the one that is open already.
-    Command::new(app)
-        .args(what)
-        // Windows lets nobody delete the folder a program is in.
-        .current_dir(app.parent().unwrap_or(app))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map(drop)
 }
 
 #[cfg(test)]

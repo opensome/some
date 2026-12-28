@@ -16,10 +16,10 @@ use crate::{
 };
 
 /// How large the shape in an empty place is.
-const SIGN: f32 = 96.;
+pub const SIGN: f32 = 96.;
 
 /// How large an icon button is, for what stands in its place.
-const BUTTON: f32 = 40.;
+pub const BUTTON: f32 = 40.;
 
 /// Whether the card of a transfer says more about it than how far it is.
 pub const DETAILS: &str = "transfer-details";
@@ -113,7 +113,7 @@ pub fn picked(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 /// A title over a panel, with buttons at its end.
-fn titled(
+pub fn titled(
     title: impl Into<SharedString>,
     buttons: Vec<AnyElement>,
     panel: impl IntoElement,
@@ -122,7 +122,7 @@ fn titled(
     column().child(header(title).child(buttons)).child(panel)
 }
 
-fn icon_button(
+pub fn icon_button(
     id: impl Into<ElementId>,
     symbol: &'static str,
     label: &'static str,
@@ -293,7 +293,7 @@ fn thumb_of(file: &Picked) -> Div {
 }
 
 /// The picture of the file `name`, which is at `path` if it is on this computer, or its kind.
-fn thumb(name: &str, path: Option<&Path>) -> Div {
+pub fn thumb(name: &str, path: Option<&Path>) -> Div {
     let path = path.filter(|path| form(path).is_some());
     let picture = path.map(|path| {
         let corners = Corners::all(COVER_CORNER);
@@ -395,7 +395,7 @@ fn refresh_button(app: &SomeApp, ui: &Ui) -> AnyElement {
 }
 
 /// A panel that says in words how it is, where there is nothing else to show.
-fn place(sign: Div, title: &'static str, message: Option<SharedString>) -> Div {
+pub fn place(sign: Div, title: &'static str, message: Option<SharedString>) -> Div {
     let words = column()
         .items_center()
         .gap(rem(4.))

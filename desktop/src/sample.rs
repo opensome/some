@@ -8,7 +8,7 @@ use std::{
 
 use image::RgbaImage;
 use some_core::{
-    File, Origin, Page, Saving, Store, Subscription,
+    File, Origin, Page, Saving, Store, Subscription, downloader,
     hls::{Subtitles, Tracks},
     library::Library,
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch, Whole},
@@ -51,8 +51,69 @@ pub fn services() -> Services {
         folders: None,
         saved: None,
         nearby: None,
+        downloader: None,
         sync: None,
         microphone: |_| Ok(()),
+    }
+}
+
+/// Downloads in each state one can be in, of files that nobody has.
+pub fn downloads() -> downloader::State {
+    use downloader::{Download, Failure, Stage};
+    let quality = |lines: u32, size: u64, sounds: &[&str]| {
+        serde_json::json!({
+            "lines": lines, "rate": null, "size": size, "sounds": sounds,
+            "pictures": "https://example.com/", "sound_lists": [],
+        })
+    };
+    let sounds = ["English", "Turkish"];
+    let video = serde_json::json!({
+        "seconds": 5400.,
+        "qualities": [
+            quality(1080, 2_900_000_000, &sounds),
+            quality(720, 1_600_000_000, &sounds),
+            quality(480, 820_000_000, &[]),
+        ],
+    });
+    let video = serde_json::from_value(video).expect("it is one");
+    let there = |name: &str| Stage::Done(format!("C:/Example/{name}").into());
+    let downloads = [
+        ("Example film.mp4", Stage::Choosing, 0, None),
+        ("example-4.2.1-x64.iso", Stage::Running, 1_240, Some(5_800)),
+        ("Example lecture 3.mp4", Stage::Running, 96, Some(280)),
+        ("Example archive.zip", Stage::Reconnecting, 310, Some(740)),
+        ("Example episode.mp4", Stage::Joining, 612, Some(612)),
+        ("Example backup.7z", Stage::Paused, 2_050, Some(8_300)),
+        ("Example data.csv", Stage::Waiting, 0, Some(64)),
+        ("example.com", Stage::Looking, 0, None),
+        (
+            "Example game.zip",
+            Stage::Failed(Failure::Refused),
+            0,
+            Some(900),
+        ),
+        ("Example setup.exe", there("setup.exe"), 88, Some(88)),
+        ("Example report.pdf", there("report.pdf"), 12, Some(12)),
+        ("Example song.flac", there("song.flac"), 31, Some(31)),
+    ];
+    let download = |(index, (name, stage, got, size)): (usize, (&str, Stage, u64, Option<u64>))| {
+        let is_running = stage == Stage::Running;
+        Download {
+            id: format!("download-{index}"),
+            name: name.into(),
+            size: size.map(|size| size * 1_000_000),
+            // It comes in parts.
+            guessed: index == 2,
+            got: got * 1_000_000,
+            speed: if is_running { 11_400_000 } else { 0 },
+            // Not every server lets a download go on.
+            resumes: index != 2,
+            video: (stage == Stage::Choosing).then(|| downloader::Video::clone(&video)),
+            stage,
+        }
+    };
+    downloader::State {
+        downloads: downloads.into_iter().enumerate().map(download).collect(),
     }
 }
 

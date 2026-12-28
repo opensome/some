@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -41,18 +42,19 @@ import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.youtube.MusicTrack
 
-/** The least a large card needs. Two fit side by side on a phone that is held sideways. */
-private val LargeCardMinWidth = 220.dp
+/** The least a large card needs. All fit side by side on a phone that is held sideways. */
+private val LargeCardMinWidth = 200.dp
 
 /**
- * The Tools tab: what the app can do besides playing. Music recognition and file transfer have large
- * cards, side by side where there is room. Under them is what makes something of a file, as a list on a
+ * The Tools tab: what the app can do besides playing. Music recognition, file transfer and the
+ * downloader have large cards, side by side where there is room for all of them. Under them is what makes something of a file, as a list on a
  * phone and in small cards on a wider window. A tool opens over the tab, so going back from it returns
  * to the cards.
  *
  * @param onPlayTrack Called with the song identified, when it is played.
  * @param onSearch Called with the name of the song identified, when it is searched for.
  * @param onOpenTransfers Opens the page of the files to and from other devices.
+ * @param onOpenDownloader Opens the page of what is downloaded from links.
  * @param onOpenMediaTool Opens the page of a tool that makes something of a song or a video.
  * @param entry A widget's, a shortcut's or the tile's way to a tool, which opens right away.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
@@ -64,6 +66,7 @@ internal fun ToolsScreen(
     onPlayTrack: (MusicTrack) -> Unit,
     onSearch: (String) -> Unit,
     onOpenTransfers: () -> Unit,
+    onOpenDownloader: () -> Unit,
     onOpenMediaTool: (MediaTool) -> Unit,
     entry: AppEntry?,
     onEntryOpened: () -> Unit,
@@ -99,6 +102,16 @@ internal fun ToolsScreen(
                 modifier = modifier,
             )
         }
+        add { modifier ->
+            ToolCard(
+                icon = Icons.Outlined.Download,
+                shape = MaterialShapes.Cookie6Sided,
+                title = stringResource(R.string.downloader_title),
+                summary = stringResource(R.string.downloader_summary),
+                onClick = onOpenDownloader,
+                modifier = modifier,
+            )
+        }
     }
     val scrollState = rememberScrollState()
     ScrollToTopOnReselect(scrollState)
@@ -115,7 +128,9 @@ internal fun ToolsScreen(
             verticalArrangement = Arrangement.spacedBy(ItemGap),
             modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(contentPadding).padding(EdgePadding),
         ) {
-            Cards(large.size, columnsIn(width, LargeCardMinWidth).coerceAtMost(large.size)) { index, modifier -> large[index](modifier) }
+            // One alone in a row would look as if it was more than the others.
+            val abreast = if (columnsIn(width, LargeCardMinWidth) >= large.size) large.size else 1
+            Cards(large.size, abreast) { index, modifier -> large[index](modifier) }
             if (columns == 1) {
                 Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                     tools.forEachIndexed { index, tool -> ToolRow(tool, segmentedShape(index, tools.size), onOpenMediaTool) }

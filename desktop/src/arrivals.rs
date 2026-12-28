@@ -1,5 +1,5 @@
-//! Files that come from another device, until each is where the user finds it. Both programs take them
-//! in this way, as with `computer.rs`.
+//! Files that come from another device or by a link, until each is where the user finds it. Both programs
+//! take them in this way, as with `computer.rs`.
 
 use std::{
     collections::HashMap,
@@ -18,7 +18,7 @@ use some_core::{
 
 use crate::{
     computer,
-    files::{Form, PartFile, folder_of_parts, form, free_space},
+    files::{Form, PartFile, folder_of_parts, form, free_space, is_same_drive},
 };
 
 /// Where a file that came is now.
@@ -31,12 +31,51 @@ pub struct Saved {
 
 /// Where a file with this `name` goes, unless the user wants all of them in one folder: songs and videos
 /// to the user's others, as `form`, and the rest to the downloads.
-fn destination(name: &str) -> (Option<PathBuf>, Option<Form>) {
+pub fn destination(name: &str) -> (Option<PathBuf>, Option<Form>) {
     let form = form(Path::new(name)).filter(|_| !name.contains('/'));
     match form {
         Some(Form::Song) => (computer::save_folder(Saving::Sound), form),
         Some(Form::Video) => (computer::save_folder(Saving::Video), form),
         _ => (dirs::download_dir(), None),
+    }
+}
+
+/// Where a file is put together that goes to `folder` in the end: in `own`, if a large one is moved from
+/// there in no time.
+pub fn parts_for(folder: Option<PathBuf>, own: &Path) -> PathBuf {
+    let elsewhere = folder.filter(|folder| !is_same_drive(folder, own));
+    elsewhere.unwrap_or_else(|| own.to_owned())
+}
+
+/// Puts the file `part` that came by a link where one called `name` goes, or into the folder for `all`. It
+/// is a video or a song if it was `made` here.
+pub fn put(
+    part: &Path,
+    name: &str,
+    made: Option<Saving>,
+    all: Option<&Path>,
+) -> io::Result<PathBuf> {
+    let folder = match (all, made) {
+        (Some(all), _) => Some(all.to_owned()),
+        (None, Some(saving)) => computer::save_folder(saving),
+        (None, None) => destination(name).0,
+    };
+    let folder = folder.ok_or_else(|| io::Error::other("there is no folder for it"))?;
+    let path = place_file(part, &folder, name)?;
+    if made.is_none() {
+        mark(&path);
+    }
+    Ok(path)
+}
+
+/// Has Windows know that the file at `path` came from the internet, as browsers do: it then looks at a
+/// program before it runs. Not every drive can hold that.
+fn mark(path: &Path) {
+    let mut stream = path.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    // Not from where: the file may be given to somebody else.
+    if let Err(error) = std::fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n") {
+        log::warn!("couldn't mark a download: {error}");
     }
 }
 
@@ -150,6 +189,22 @@ mod tests {
         for name in ["Example.jpg", "Example", ".mp3", "Folder/Example.mp3"] {
             assert_eq!(destination(name), (dirs::download_dir(), None), "{name}");
         }
+    }
+
+    #[test]
+    fn a_file_is_marked_as_from_the_internet() {
+        let file = std::env::temp_dir().join(format!("some-marked-{}.txt", std::process::id()));
+        std::fs::write(&file, "example").unwrap();
+        mark(&file);
+        let mut stream = file.clone().into_os_string();
+        stream.push(":Zone.Identifier");
+        assert!(
+            std::fs::read_to_string(stream)
+                .unwrap()
+                .contains("ZoneId=3")
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "example");
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]

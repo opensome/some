@@ -6,6 +6,7 @@ pub mod channel;
 pub mod collection;
 pub mod details;
 pub mod dialogs;
+pub mod downloader;
 pub mod home;
 pub mod kept;
 pub mod library;

@@ -285,6 +285,50 @@
     <string name="transfer_open_title">Open file</string>
     <string name="transfer_open_message">Do you want to open the received file?</string>
 
+    <!-- The tool that downloads what links lead to -->
+    <string name="downloader_title">Downloader</string>
+    <string name="downloader_summary">Download large files and videos by their links.</string>
+    <!-- The field for the address of what is to be downloaded -->
+    <string name="downloader_link">Link</string>
+    <string name="downloader_no_link">That isn\'t a link</string>
+    <!-- Over the downloads that aren't there yet -->
+    <string name="downloader_going">Downloading</string>
+    <!-- Over the downloads that are there -->
+    <string name="downloader_finished">Finished</string>
+    <string name="downloader_empty">No downloads yet</string>
+    <string name="downloader_looking">Looking at the link…</string>
+    <!-- On a video, until the user has said in which quality to download it -->
+    <string name="downloader_choosing">Choose what to download</string>
+    <string name="downloader_reconnecting">Reconnecting…</string>
+    <!-- All parts of a video have come -->
+    <string name="downloader_joining">Putting it together…</string>
+    <string name="downloader_paused">Paused</string>
+    <!-- On the button that goes on with a paused download -->
+    <string name="downloader_resume">Resume</string>
+    <!-- The file of the download stays -->
+    <string name="downloader_remove">Remove from list</string>
+    <string name="downloader_gone">The file isn\'t there anymore</string>
+    <!-- Whether a video or only its sound is downloaded -->
+    <string name="downloader_format">Format</string>
+    <string name="downloader_quality">Quality</string>
+    <!-- Only the sound of a video -->
+    <string name="downloader_sound">Sound</string>
+    <!-- Over the sound tracks of a video, such as its languages -->
+    <string name="downloader_audio">Audio track</string>
+    <string name="downloader_stop_title">Cancel download?</string>
+    <!-- %1$s is the name of a file -->
+    <string name="downloader_stop_message">What has been downloaded of %1$s is deleted.</string>
+    <string name="downloader_stop_continue">Continue</string>
+    <!-- Why something can't be downloaded, up to downloader_error_unwritable -->
+    <string name="downloader_error_page">This link leads to a page, not to a file</string>
+    <string name="downloader_error_protected">It is protected, so it can\'t be downloaded</string>
+    <string name="downloader_error_live">It is live, so it can\'t be downloaded yet</string>
+    <string name="downloader_error_unsupported">This kind of video isn\'t supported</string>
+    <string name="downloader_error_refused">The site doesn\'t give it out. The link may have expired.</string>
+    <string name="downloader_error_unreachable">The site can\'t be reached</string>
+    <string name="downloader_error_unreadable">What came is damaged</string>
+    <string name="downloader_error_unwritable">It can\'t be saved in its folder</string>
+
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <!-- Verbs: keeps a part of a song or a video -->
     <string name="media_cut">Cut</string>
@@ -456,6 +500,7 @@
 
     <!-- Downloads -->
     <string name="download">Download</string>
+    <string name="download_cancel">Cancel download</string>
     <string name="track_download_music">Download as music</string>
     <string name="track_download_video">Download as video</string>
     <string name="download_notification_progress">Downloading</string>

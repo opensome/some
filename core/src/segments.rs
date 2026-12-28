@@ -6,12 +6,12 @@ use crate::mp4::{Chunk, FRAME, Format, Frame};
 use crate::{Error, Result, media};
 
 /// The size of an MPEG-TS packet
-const PACKET: usize = 188;
+pub(crate) const PACKET: usize = 188;
 /// Times in MPEG-TS have 33 bits, which is a day and some hours.
 const CLOCK: u64 = 1 << 33;
 
 /// `stamp` on a clock that doesn't start again, being the closest to `near`.
-fn unwrapped(stamp: u64, near: u64) -> u64 {
+pub(crate) fn unwrapped(stamp: u64, near: u64) -> u64 {
     let ahead = stamp.wrapping_sub(near) % CLOCK;
     if ahead < CLOCK / 2 || near + ahead < CLOCK {
         near + ahead
@@ -30,6 +30,9 @@ pub(crate) struct Pictures {
     start: Vec<u8>,
     /// When the last picture was decoded
     last: Option<u64>,
+    /// Whether it takes what other servers than YouTube's make: streams that start in the middle, whose
+    /// clock jumps, and that don't say how large the pictures are
+    lenient: bool,
 }
 
 impl Pictures {
@@ -40,6 +43,15 @@ impl Pictures {
             format: None,
             start: Vec::new(),
             last: None,
+            lenient: false,
+        }
+    }
+
+    /// The pictures of a stream from anywhere. Their times are as they come, in no order.
+    pub fn lenient() -> Self {
+        Self {
+            lenient: true,
+            ..Self::new(0, 0)
         }
     }
 
@@ -76,20 +88,62 @@ impl Pictures {
         Ok(chunk)
     }
 
+    /// Adds the pictures in `packets` to `chunk`. Pictures needn't start where packets do: the time of a
+    /// packet is that of the first one that starts in it.
+    pub fn read_packed(&mut self, packets: &[Vec<u8>], chunk: &mut Chunk) -> Result<()> {
+        let mut stream = Vec::new();
+        let mut times = Vec::new();
+        for packet in packets {
+            let (time, content) = timed(packet)?;
+            times.extend(time.map(|time| (stream.len(), time)));
+            stream.extend(content);
+        }
+        let mut times = times.into_iter().peekable();
+        let units = units(&stream);
+        let is_marked = units.iter().any(|unit| unit[0] & 0x1f == 9);
+        // Where each picture starts among the units
+        let mut starts = Vec::new();
+        let mut has_slice = !is_marked;
+        for (at, unit) in units.iter().enumerate() {
+            let is_slice = matches!(unit[0] & 0x1f, 1..=5);
+            let is_first = is_slice && unit.get(1).is_some_and(|byte| byte & 0x80 != 0);
+            let is_start = match unit[0] & 0x1f {
+                9 => true,
+                6..=8 => !is_marked && has_slice,
+                _ => !is_marked && has_slice && is_first,
+            };
+            if is_start {
+                starts.push(at);
+                has_slice = false;
+            }
+            has_slice |= is_slice;
+        }
+        // What is before the first one belongs to a picture that was cut off.
+        let ends = starts.iter().skip(1).copied().chain([units.len()]);
+        for (start, end) in starts.iter().zip(ends) {
+            // Behind the mark of three bytes
+            let at = units[*start].as_ptr() as usize - stream.as_ptr() as usize - 3;
+            let mut time = None;
+            while let Some((_, its)) = times.next_if(|(from, _)| *from <= at) {
+                time = Some(its);
+            }
+            let time = time.ok_or_else(|| Error::unreadable("a picture without a time"))?;
+            self.put(&units[*start..end], time, chunk)?;
+        }
+        Ok(())
+    }
+
     /// Adds `picture` to `chunk`: its bytes with their times before them.
     fn add(&mut self, picture: &[u8], chunk: &mut Chunk) -> Result<()> {
-        let short = || Error::unreadable("a picture without a time");
-        let times = picture.get(7).ok_or_else(short)? >> 6;
-        let length = usize::from(*picture.get(8).ok_or_else(short)?);
-        let stamp = |at: usize| Some(stamp(picture.get(at..at + 5)?));
-        let shown = (times & 2 != 0)
-            .then(|| stamp(9))
-            .flatten()
-            .ok_or_else(short)?;
-        // Without a time of its own it is decoded when it is shown.
-        let decoded = (times == 3).then(|| stamp(14)).flatten().unwrap_or(shown);
+        let (time, content) = timed(picture)?;
+        let time = time.ok_or_else(|| Error::unreadable("a picture without a time"))?;
+        self.put(&units(content), time, chunk)
+    }
+
+    /// Adds the picture in `units` to `chunk`, which is `shown` and `decoded` at these times.
+    fn put(&mut self, units: &[&[u8]], (shown, decoded): Times, chunk: &mut Chunk) -> Result<()> {
         let time = unwrapped(decoded, self.last.unwrap_or(0));
-        if self.last.is_some_and(|last| time <= last) {
+        if !self.lenient && self.last.is_some_and(|last| time <= last) {
             return Err(Error::unreadable("pictures out of order"));
         }
         self.last = Some(time);
@@ -97,7 +151,7 @@ impl Pictures {
         let start = chunk.bytes.len();
         let (mut key, mut starts) = (false, 0);
         let (mut sps, mut pps) = (None, None);
-        for unit in units(picture.get(9 + length..).ok_or_else(short)?) {
+        for unit in units.iter().copied() {
             match unit[0] & 0x1f {
                 5 => key = true,
                 7 if self.format.is_none() && sps.is_none() => {
@@ -126,13 +180,23 @@ impl Pictures {
         }
         if self.format.is_none() {
             let (Some(sps), Some(pps)) = (sps.filter(|sps| sps.len() > 3), pps) else {
+                if self.lenient {
+                    // Nothing can be seen before the first one that says it.
+                    chunk.bytes.truncate(start);
+                    return Ok(());
+                }
                 return Err(Error::unreadable(
                     "pictures that don't say how to read them",
                 ));
             };
+            let (width, height) = if self.lenient {
+                sides(sps).ok_or_else(|| Error::unreadable("pictures without a size"))?
+            } else {
+                (self.width, self.height)
+            };
             self.format = Some(Format::H264 {
-                width: self.width,
-                height: self.height,
+                width,
+                height,
                 sps: sps.to_vec(),
                 pps: pps.to_vec(),
             });
@@ -140,7 +204,7 @@ impl Pictures {
         chunk.frames.push(Frame {
             size: (chunk.bytes.len() - start) as u32,
             time,
-            delay: (shown.wrapping_sub(decoded) % CLOCK) as u32,
+            delay: (shown.wrapping_sub(decoded) % CLOCK) as i32,
             key,
         });
         Ok(())
@@ -152,8 +216,24 @@ impl Pictures {
     }
 }
 
+/// When a picture is shown, and when it is decoded
+type Times = (u64, u64);
+
+/// When the pictures in `packet` are shown and decoded, if it says so, and what is in it.
+fn timed(packet: &[u8]) -> Result<(Option<Times>, &[u8])> {
+    let short = || Error::unreadable("a packet that is cut off");
+    let times = packet.get(7).ok_or_else(short)? >> 6;
+    let length = usize::from(*packet.get(8).ok_or_else(short)?);
+    let stamp = |at: usize| Some(stamp(packet.get(at..at + 5)?));
+    let shown = (times & 2 != 0).then(|| stamp(9)).flatten();
+    // Without a time of its own it is decoded when it is shown.
+    let decoded = (times == 3).then(|| stamp(14)).flatten().or(shown);
+    let content = packet.get(9 + length..).ok_or_else(short)?;
+    Ok((shown.zip(decoded), content))
+}
+
 /// The time in the five bytes of `bytes`, between which some bits are always set.
-fn stamp(bytes: &[u8]) -> u64 {
+pub(crate) fn stamp(bytes: &[u8]) -> u64 {
     let part = |at: usize| u64::from(bytes[at]);
     (part(0) >> 1 & 7) << 30 | part(1) << 22 | (part(2) >> 1) << 15 | part(3) << 7 | part(4) >> 1
 }
@@ -223,6 +303,113 @@ fn units(bytes: &[u8]) -> Vec<&[u8]> {
     units.filter(|unit| !unit.is_empty()).collect()
 }
 
+/// The width and the height of the pictures that the sequence parameter set `sps` is for (ISO/IEC
+/// 14496-10, 7.3.2.1.1).
+fn sides(sps: &[u8]) -> Option<(u16, u16)> {
+    // Three bytes in a row that would look like a start have one more in them.
+    let mut bytes = Vec::with_capacity(sps.len());
+    for byte in &sps[1..] {
+        if !(*byte == 3 && bytes.ends_with(&[0, 0])) {
+            bytes.push(*byte);
+        }
+    }
+    let mut at = 0;
+    let mut bit = || {
+        let bit = bytes.get(at / 8)? >> (7 - at % 8) & 1;
+        at += 1;
+        Some(u32::from(bit))
+    };
+    fn number(bit: &mut impl FnMut() -> Option<u32>) -> Option<u32> {
+        let mut zeros = 0;
+        while bit()? == 0 {
+            zeros += 1;
+        }
+        let rest = (0..zeros).try_fold(1u32, |rest, _| Some(rest.checked_mul(2)? | bit()?));
+        rest.map(|number| number - 1)
+    }
+    let profile = (0..8).try_fold(0, |number, _| Some(number << 1 | bit()?))?;
+    for _ in 0..16 {
+        bit()?;
+    }
+    number(&mut bit)?;
+    let mut chroma = 1;
+    let mut is_apart = false;
+    if [100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135].contains(&profile) {
+        chroma = number(&mut bit)?;
+        if chroma == 3 {
+            is_apart = bit()? == 1;
+        }
+        number(&mut bit)?;
+        number(&mut bit)?;
+        bit()?;
+        if bit()? == 1 {
+            // Tables of weights, of which only the length matters here
+            for table in 0..if chroma == 3 { 12 } else { 8 } {
+                if bit()? == 0 {
+                    continue;
+                }
+                let (mut last, mut next) = (8i64, 8i64);
+                for _ in 0..if table < 6 { 16 } else { 64 } {
+                    if next != 0 {
+                        let coded = i64::from(number(&mut bit)?);
+                        let change = if coded % 2 == 1 {
+                            (coded + 1) / 2
+                        } else {
+                            -coded / 2
+                        };
+                        next = (last + change).rem_euclid(256);
+                    }
+                    last = if next == 0 { last } else { next };
+                }
+            }
+        }
+    }
+    number(&mut bit)?;
+    match number(&mut bit)? {
+        0 => {
+            number(&mut bit)?;
+        }
+        1 => {
+            bit()?;
+            number(&mut bit)?;
+            number(&mut bit)?;
+            for _ in 0..number(&mut bit)? {
+                number(&mut bit)?;
+            }
+        }
+        _ => {}
+    }
+    number(&mut bit)?;
+    bit()?;
+    let width = number(&mut bit)?.checked_add(1)?.checked_mul(16)?;
+    let height = number(&mut bit)?.checked_add(1)?.checked_mul(16)?;
+    // Whether each picture is whole, rather than every other line
+    let whole = bit()?;
+    if whole == 0 {
+        bit()?;
+    }
+    bit()?;
+    let height = height.checked_mul(2 - whole)?;
+    let mut cut = [0; 4];
+    if bit()? == 1 {
+        for side in &mut cut {
+            *side = number(&mut bit)?;
+        }
+    }
+    let (across, down) = match chroma {
+        _ if is_apart => (1, 1),
+        1 => (2, 2),
+        2 => (2, 1),
+        _ => (1, 1),
+    };
+    let across = cut[0].checked_add(cut[1])?.checked_mul(across)?;
+    let down = cut[2]
+        .checked_add(cut[3])?
+        .checked_mul(down * (2 - whole))?;
+    let (width, height) = (width.checked_sub(across)?, height.checked_sub(down)?);
+    Some((width.try_into().ok()?, height.try_into().ok()?))
+}
+
 /// The sound of a stream, from one part to the next.
 #[derive(Default)]
 pub(crate) struct Sound {
@@ -266,7 +453,7 @@ impl Sound {
 }
 
 /// When the sound in `part` plays, and `part` without the ID3 tag that says so.
-fn tagged(part: &[u8]) -> Result<(Option<u64>, &[u8])> {
+pub(crate) fn tagged(part: &[u8]) -> Result<(Option<u64>, &[u8])> {
     const OWNER: &[u8] = b"com.apple.streaming.transportStreamTimestamp\0";
     if !part.starts_with(b"ID3") {
         return Ok((None, part));
@@ -284,7 +471,7 @@ fn tagged(part: &[u8]) -> Result<(Option<u64>, &[u8])> {
 }
 
 /// The first frame of sound in `bytes` without its header, what the header says, and what follows.
-fn frame(bytes: &[u8]) -> Result<(Format, &[u8], &[u8])> {
+pub(crate) fn frame(bytes: &[u8]) -> Result<(Format, &[u8], &[u8])> {
     const RATES: [u32; 13] = [
         96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025,
         8_000, 7_350,
@@ -322,7 +509,7 @@ mod tests {
     fn pictures_are_taken_out_of_their_packets() {
         let mut pictures = Pictures::new(640, 360);
         let chunk = pictures.read(&read("pictures.ts")).unwrap();
-        let times: Vec<(u64, u32)> = chunk.frames.iter().map(|it| (it.time, it.delay)).collect();
+        let times: Vec<(u64, i32)> = chunk.frames.iter().map(|it| (it.time, it.delay)).collect();
         assert_eq!(times.len(), 10);
         // Some are decoded before pictures that are shown sooner.
         assert_eq!(
@@ -358,6 +545,7 @@ mod tests {
             (sps[0], &sps[1..4], pps[0]),
             (0x67, &[0x4d, 0x40, 0x1e][..], 0x68)
         );
+        assert_eq!(sides(sps), Some((640, 360)));
 
         // The same ones can't come again.
         assert!(pictures.read(&read("pictures.ts")).is_err());
@@ -399,6 +587,28 @@ mod tests {
         // The same ones can't come again.
         assert!(pictures.read(&file[pieces[1]..]).is_err());
         assert!(pictures.read(b"<html>").is_err());
+    }
+
+    #[test]
+    fn pictures_neednt_start_where_packets_do() {
+        let part = read("pictures.ts");
+        let mut whole = Chunk::default();
+        let mut pictures = Pictures::lenient();
+        let packets = packed(&part).unwrap();
+        pictures.read_packed(&packets, &mut whole).unwrap();
+        assert_eq!(whole, Pictures::new(640, 360).read(&part).unwrap());
+
+        // The end of each picture comes with the next one.
+        let mut moved = packets.clone();
+        for at in 1..moved.len() {
+            let cut = moved[at - 1].len() - 5;
+            let end = moved[at - 1].split_off(cut);
+            let head = 9 + usize::from(moved[at][8]);
+            moved[at].splice(head..head, end);
+        }
+        let mut chunk = Chunk::default();
+        Pictures::lenient().read_packed(&moved, &mut chunk).unwrap();
+        assert_eq!(chunk, whole);
     }
 
     #[test]

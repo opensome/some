@@ -10,6 +10,9 @@ publish = false
 workspace = "../desktop"
 
 [dependencies]
+# Encrypted streams, whose keys everybody is given. MIT or Apache-2.0.
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc", "block-padding"] }
 # What recognizing a song is made of, as in Audile. All are MIT or Apache-2.0.
 base64 = "0.23"
 byteorder = "1.5"
@@ -36,6 +39,8 @@ serde_json = "1"
 # SponsorBlock is asked with a hash. MIT or Apache-2.0.
 sha2 = "0.11"
 ureq = { version = "3.6", default-features = false, features = ["gzip"] }
+# Addresses that lead from one to the next. MIT or Apache-2.0.
+url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 # A Google Takeout with the user's subscriptions is a zip.
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }

@@ -71,8 +71,7 @@ impl PartFile {
     /// One for a file that will be in `folder`. It is on the same drive, if it can be, so that even
     /// a large one is moved there in no time.
     pub fn bound_for(folder: &Path) -> io::Result<Self> {
-        let drive = |path: &Path| path.components().next().map(|it| it.as_os_str().to_owned());
-        if drive(folder) != drive(&folder_of_parts()) {
+        if !is_same_drive(folder, &folder_of_parts()) {
             let part = folder.join(format!("{}.part", Self::name()));
             if File::create_new(&part).is_ok() {
                 return Ok(Self(part));
@@ -96,6 +95,11 @@ impl Drop for PartFile {
     fn drop(&mut self) {
         _ = fs::remove_file(&self.0);
     }
+}
+
+/// Whether a file can be moved from `one` folder to the `other` without being copied.
+pub fn is_same_drive(one: &Path, other: &Path) -> bool {
+    one.components().next() == other.components().next()
 }
 
 /// How much room is left for the user where `folder` is or will be, in bytes.

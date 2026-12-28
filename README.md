@@ -39,6 +39,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library. Videos come in the quality you set, up to 4K, or the app asks each time.
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
 - **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
+- **Downloader:** download large files and videos from links, and go on after the connection was lost or the app was closed. On Windows, a browser extension finds the videos on a page and hands them and your downloads over.
 - **Song and video tools:** cut out the part you want, save a video's sound as a song, remove the sound of a video, and correct a song's title, artist, album and cover.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
@@ -87,6 +88,7 @@ some play example song                                  # find a song and play i
 some play film.mp4                                      # play files or a link at once: videos full screen, music in the small window
 some download "https://www.youtube.com/watch?v=VIDEO"   # save a video, a song, an album or a playlist
 some download --music "https://youtu.be/VIDEO"          # save only its sound, as music
+some download "https://example.com/large-file.zip"      # save a file or a video from any other site
 some search --music example song                        # find songs, and pick which to download
 some send photo.jpg "My folder" --to "My phone"         # send to a device with Some or LocalSend
 some receive                                            # take what such a device sends
@@ -190,11 +192,11 @@ cargo test --workspace --exclude localsend   # run unit tests
   </tr>
   <tr>
     <th>Cut</th>
-    <th>Edit song details</th>
+    <th>Downloader</th>
   </tr>
   <tr>
     <td><img src="assets/screenshots/desktop/cut-tool.webp" alt="Cutting a video, with its preview, the start and end times and a timeline" width="380"></td>
-    <td><img src="assets/screenshots/desktop/edit-info-tool.webp" alt="Editing a song's cover, title, artist, album, year and track number" width="380"></td>
+    <td><img src="assets/screenshots/desktop/downloader-tool.webp" alt="Downloader with a field for links, downloads on their way and finished ones" width="380"></td>
   </tr>
 </table>
 
@@ -224,12 +226,12 @@ cargo test --workspace --exclude localsend   # run unit tests
   <tr>
     <th>File transfer</th>
     <th>Cut</th>
-    <th>Edit song details</th>
+    <th>Downloader</th>
   </tr>
   <tr>
     <td><img src="assets/screenshots/mobile/file-transfer-tool.webp" alt="File transfer with buttons for what to send and the devices nearby" width="240"></td>
     <td><img src="assets/screenshots/mobile/cut-tool.webp" alt="Cutting a video, with its preview, a timeline and the start and end times" width="240"></td>
-    <td><img src="assets/screenshots/mobile/edit-info-tool.webp" alt="Editing a song's cover, title, artist and album" width="240"></td>
+    <td><img src="assets/screenshots/mobile/downloader-tool.webp" alt="Downloader with a field for links, downloads on their way and finished ones" width="240"></td>
   </tr>
   <tr>
     <th>On a foldable</th>

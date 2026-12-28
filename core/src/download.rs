@@ -14,6 +14,8 @@ use std::{
     time::Duration,
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     Error, Http, Result,
     hls::{self, Part, Quality},
@@ -32,7 +34,7 @@ const RENEWALS: u32 = 3;
 const WAITS: [u64; 5] = [1, 2, 4, 8, 16];
 
 /// What to save of a video.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Saving {
     /// Its sound alone, as M4A
     Sound,
@@ -235,20 +237,35 @@ fn fetch(
     http: &Http,
     pieces: &[Piece],
     stop: &AtomicBool,
-    mut take: impl FnMut(&Piece, Vec<u8>) -> Result<()>,
+    take: impl FnMut(&Piece, Vec<u8>) -> Result<()>,
 ) -> Result<()> {
+    let stopped = || stop.load(Ordering::Relaxed);
+    let bytes = |piece: &Piece, stopped: &dyn Fn() -> bool| piece.bytes(http, stopped);
+    in_order(pieces, &stopped, bytes, take, || Error::Stopped)
+}
+
+/// Gives what `fetch` makes of `pieces` to `take` in their order, working on some of them at once. It is
+/// told by what it gets whether it is wanted no more, which `stopped` says, too. `lost` is for when a
+/// piece never came.
+pub(crate) fn in_order<P: Sync, T: Send, E: Send>(
+    pieces: &[P],
+    stopped: &(dyn Fn() -> bool + Sync),
+    fetch: impl Fn(&P, &dyn Fn() -> bool) -> std::result::Result<T, E> + Sync,
+    mut take: impl FnMut(&P, T) -> std::result::Result<(), E>,
+    lost: impl Fn() -> E,
+) -> std::result::Result<(), E> {
     let over = AtomicBool::new(false);
-    let stopped = || stop.load(Ordering::Relaxed) || over.load(Ordering::Relaxed);
+    let stopped = || stopped() || over.load(Ordering::Relaxed);
     thread::scope(|scope| {
         // Each thread fetches every fifth part, and keeps one until it is taken. In 4K one can have
         // more than 20 MB.
-        let threads: Vec<mpsc::Receiver<Result<Vec<u8>>>> = (0..AT_ONCE)
+        let threads: Vec<mpsc::Receiver<std::result::Result<T, E>>> = (0..AT_ONCE)
             .map(|first| {
                 let (send, fetched) = mpsc::sync_channel(0);
-                let stopped = &stopped;
+                let (stopped, fetch) = (&stopped, &fetch);
                 scope.spawn(move || {
                     for piece in pieces.iter().skip(first).step_by(AT_ONCE) {
-                        let bytes = piece.bytes(http, stopped);
+                        let bytes = fetch(piece, stopped);
                         let failed = bytes.is_err();
                         if send.send(bytes).is_err() || failed {
                             break;
@@ -261,7 +278,7 @@ fn fetch(
         let mut threads_in_turn = threads.iter().cycle();
         let result = pieces.iter().try_for_each(|piece| {
             let fetched = threads_in_turn.next().and_then(|thread| thread.recv().ok());
-            take(piece, fetched.unwrap_or(Err(Error::Stopped))?)
+            take(piece, fetched.unwrap_or_else(|| Err(lost()))?)
         });
         // The threads end when nobody listens anymore, and don't read to the end before that.
         over.store(true, Ordering::Relaxed);
@@ -293,7 +310,7 @@ fn patiently(http: &Http, url: &str, stopped: &dyn Fn() -> bool) -> Result<Vec<u
 }
 
 /// `name` as the name of a file, without what Windows doesn't allow in one.
-fn file_name(name: &str) -> String {
+pub(crate) fn file_name(name: &str) -> String {
     const LONGEST: usize = 120;
     let allowed = |letter: char| match letter {
         '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',

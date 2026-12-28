@@ -8,12 +8,12 @@ use std::{
 
 use clap::Args;
 use serde::Deserialize;
-use some_core::{Found, Linked, Listed, Origin, Unsaved, Wanted, music::Song};
+use some_core::{Found, Linked, Listed, Origin, Unsaved, Wanted, downloader, music::Song};
 
 use crate::{
     STOP, Trouble, computer,
     files::PartFile,
-    is_stopped,
+    is_stopped, links,
     online::Online,
     terminal::{advance, complain, give, progress, waiting},
 };
@@ -29,6 +29,8 @@ pub struct Link {
 enum To {
     One(Linked),
     All(Listed),
+    /// A file or a video of any other site, by its address
+    Other(String),
 }
 
 impl Link {
@@ -37,11 +39,28 @@ impl Link {
             (Some(one), _) => To::One(one),
             (_, Some(all)) if is_mix(&all) => return Err("it is a mix, which has no end"),
             (_, Some(all)) => To::All(all),
-            _ => return Err("it isn't a link to a video, a song, or a playlist on YouTube"),
+            _ => match &downloader::links(typed)[..] {
+                [link] if is_youtube(link) => {
+                    return Err("it isn't a link to a video, a song, or a playlist on YouTube");
+                }
+                [link] => To::Other(link.clone()),
+                _ => return Err("it isn't a link"),
+            },
         };
         let typed = typed.trim().to_owned();
         Ok(Self { typed, to })
     }
+}
+
+/// Whether `link` leads to a page of YouTube.
+fn is_youtube(link: &str) -> bool {
+    let host = link.split("://").nth(1).unwrap_or_default();
+    let host = host.split(['/', '?', '#', ':']).next().unwrap_or_default();
+    let host = host.to_ascii_lowercase();
+    ["youtube.com", "youtu.be"].iter().any(|own| {
+        let before = host.strip_suffix(own);
+        before.is_some_and(|before| before.is_empty() || before.ends_with('.'))
+    })
 }
 
 /// Whether YouTube makes `list` up while it is watched, unlike what YouTube Music's editors put together.
@@ -94,10 +113,30 @@ impl Settings {
     }
 }
 
+impl How {
+    /// The most lines the picture of a video has.
+    fn lines(&self) -> u32 {
+        let set = || Settings::of(dirs::data_dir()).download_quality;
+        self.quality.unwrap_or_else(set)
+    }
+
+    /// The folder to save to from wherever this is, if one was named.
+    fn folder(&self) -> Result<Option<PathBuf>, Trouble> {
+        if let Some(dir) = self.dir.as_ref().filter(|dir| dir.is_file()) {
+            let what = format!("{} is a file, not a folder", dir.display());
+            return Err(Trouble::Misused(what));
+        }
+        let dir = self.dir.as_ref().map(std::path::absolute).transpose();
+        dir.map_err(|error| Trouble::Failed(error.to_string()))
+    }
+}
+
 /// Saves what `links` lead to, of videos only the sound if that is wanted as `music`.
 pub fn run(links: &[Link], music: bool, how: &How) -> Result<(), Trouble> {
+    let dir = how.folder()?;
     let online = Online::new();
     let mut wanted = Vec::new();
+    let mut others = Vec::new();
     let mut is_whole = true;
     for link in links {
         let list = match &link.to {
@@ -107,6 +146,10 @@ pub fn run(links: &[Link], music: bool, how: &How) -> Result<(), Trouble> {
             }
             To::One(Linked::Video(id) | Linked::Song(id)) => {
                 wanted.push(Wanted::SoundOf(id.clone()));
+                continue;
+            }
+            To::Other(link) => {
+                others.push(link.clone());
                 continue;
             }
             To::All(list) => list,
@@ -134,24 +177,28 @@ pub fn run(links: &[Link], music: bool, how: &How) -> Result<(), Trouble> {
             }
         }
     }
-    let saved = save_all(&online, &wanted, how);
-    saved.and(if is_whole { Ok(()) } else { Err(Trouble::Said) })
+    match save_all(&online, &wanted, how) {
+        Err(Trouble::Said) => is_whole = false,
+        saved => saved?,
+    }
+    if !others.is_empty() {
+        let wanted = links::Wanted {
+            music,
+            lines: how.lines(),
+            dir,
+        };
+        links::run(&others, &wanted)?;
+    }
+    if is_whole { Ok(()) } else { Err(Trouble::Said) }
 }
 
 /// Saves all that is `wanted` one after the other, and gives where each is. What fails doesn't keep the
 /// others from being saved.
 pub fn save_all(origin: &dyn Origin, wanted: &[Wanted], how: &How) -> Result<(), Trouble> {
-    if let Some(dir) = how.dir.as_ref().filter(|dir| dir.is_file()) {
-        let what = format!("{} is a file, not a folder", dir.display());
-        return Err(Trouble::Misused(what));
-    }
-    let dir = how.dir.as_ref().map(std::path::absolute).transpose();
     let mut saver = Saver {
         origin,
-        lines: how
-            .quality
-            .unwrap_or_else(|| Settings::of(dirs::data_dir()).download_quality),
-        dir: dir.map_err(|error| Trouble::Failed(error.to_string()))?,
+        lines: how.lines(),
+        dir: how.folder()?,
         named: HashMap::new(),
     };
     let mut seen = HashSet::new();
@@ -366,7 +413,19 @@ mod tests {
             assert!(matches!(list(id), Ok(To::All(_))), "{id}");
         }
         assert!(list("RDabc").unwrap_err().contains("no end"));
-        assert!(read("https://www.youtube.com/@example").is_err());
+        for page in [
+            "https://www.youtube.com/@example",
+            "youtu.be",
+            "m.youtube.com/feed",
+        ] {
+            assert!(read(page).unwrap_err().contains("YouTube"), "{page}");
+        }
+        for link in ["https://example.com/a.zip?b=1", "notyoutube.com/a.mp4"] {
+            assert!(matches!(read(link), Ok(To::Other(_))), "{link}");
+        }
+        for typed in ["example", r"C:\Example\a.zip", "ftp://example.com/a.zip"] {
+            assert!(read(typed).is_err(), "{typed}");
+        }
     }
 
     #[test]

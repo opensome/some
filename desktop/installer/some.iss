@@ -33,6 +33,10 @@ UninstallDisplayName=Some
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+; What the app downloads without a window has none to close. It is ended, and goes on with that when it is
+; opened. src\background.rs starts none for as long as this is there.
+CloseApplications=force
+SetupMutex=SomeSetup
 ; The Explorer reads them anew then.
 ChangesAssociations=yes
 ; So does a terminal that is opened after it.
@@ -53,6 +57,8 @@ Source: "target\release\libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "target\release\vulkan-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installer\libmpv.txt"; DestDir: "{app}"; Flags: ignoreversion
+; The browser loads it from here, and anew when it starts after an update.
+Source: "..\browser-extension\*"; Excludes: "\tests,\package.json,\CHANGELOG.md"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; What the app plays, as in src\files.rs, where a test compares both.
 #define Songs "aac ac3 aif aiff ape flac m4a m4b mka mp3 mpc oga ogg opus spx wav wma wv"
@@ -65,6 +71,15 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 Root: HKA; Subkey: "Software\Some"; Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Some\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Some"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Some\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Simple, Opinionated Media Experience"
+
+; The app writes these when its downloader is opened, for the browsers' extension to find it: src\browser.rs.
+Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\dev.some.downloader"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\dev.some.downloader"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\dev.some.downloader"; Flags: dontcreatekey uninsdeletekey
+
+; And these for its notifications: src\notices.rs.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\opensome.Some"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\opensome-some"; Flags: dontcreatekey uninsdeletekey
 
 #define Type
 #define Left
@@ -91,6 +106,14 @@ Root: HKA; Subkey: "Software\Classes\{#Type}\shell\open\command"; ValueType: str
 #expr RegisterType
 #expr Type = "Some.Video", Left = Videos + " "
 #expr RegisterType
+
+[UninstallDelete]
+Type: files; Name: "{localappdata}\Some\dev.some.downloader.json"
+Type: files; Name: "{localappdata}\Some\notification.png"
+
+[UninstallRun]
+; It may be downloading without a window.
+Filename: "{app}\some.exe"; Parameters: "--leave"; RunOnceId: "Leave"
 
 [Icons]
 Name: "{autoprograms}\Some"; Filename: "{app}\some.exe"
