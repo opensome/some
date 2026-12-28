@@ -103,8 +103,8 @@ private val RowWidth = Modifier.widthIn(max = ListMaxWidth)
 private const val SOME_VIDEO = "video.mp4"
 
 /**
- * Downloads what links lead to: a field for them over what is on its way and what is there. A video is asked
- * about once it is known in which qualities there is one. It opens over the Tools tab.
+ * Downloads what links lead to: a field for them over what is on its way and what is there. If Settings
+ * says to ask, a video is asked about once it is known in which qualities there is one. It opens over the Tools tab.
  *
  * @param onPlayFile Called to play a song or a video that was downloaded.
  */
@@ -253,7 +253,8 @@ private fun LinkCard(modifier: Modifier) {
                 label = { Text(stringResource(R.string.downloader_link)) },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 shape = RoundedCornerShape(CoverCorner),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                // A keyboard would make words of what is in a link.
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 onKeyboardAction = { download() },
                 trailingIcon = {
                     if (isEmpty) {

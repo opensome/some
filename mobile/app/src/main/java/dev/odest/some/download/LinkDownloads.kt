@@ -10,6 +10,7 @@ import dev.odest.some.core.LinkFolders
 import dev.odest.some.core.LinkStage
 import dev.odest.some.core.LinkState
 import dev.odest.some.core.PlaceException
+import dev.odest.some.settings.AppSettings
 import dev.odest.some.transfer.mimeType
 import dev.odest.some.transfer.sharedFolder
 import java.io.File
@@ -20,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,7 +44,7 @@ internal object LinkDownloads {
 
     private val _wanted = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The ids of those the user has just added, and is asked about if they are videos. */
+    /** The ids of those the user has just added, and is asked about if they are videos, unless Settings has the answer. */
     val wanted: StateFlow<Set<String>> = _wanted.asStateFlow()
 
     /** Whether the page of the downloads is in sight, which says itself how they end. */
@@ -92,9 +94,16 @@ internal object LinkDownloads {
         next.downloads.filter { it.hasEnded && before[it.id]?.active == true }.forEach { LinkNotifications(app).showEnded(it) }
     }
 
-    /** Downloads what is at [url]. */
-    fun add(context: Context, url: String) = call(context) { downloader ->
-        downloader.add(url)?.let { id -> _wanted.update { it + id } }
+    /** Downloads what is at [url]. For a video Settings says in which quality, or that the user is asked. */
+    fun add(context: Context, url: String) {
+        val settings = AppSettings(context)
+        call(context) { downloader ->
+            if (settings.asksDownloadQuality.first()) {
+                downloader.add(url, lines = null)?.let { id -> _wanted.update { it + id } }
+            } else {
+                downloader.add(url, settings.downloadQuality.first())
+            }
+        }
     }
 
     /** Downloads the video [id] as it was chosen: its name, and the places of its quality and of that one's sound. */
@@ -116,7 +125,7 @@ internal object LinkDownloads {
         state.value.downloads.filter { it.active }.forEach { downloader.pause(it.id) }
     }
 
-    private fun call(context: Context, act: (LinkDownloader) -> Unit) {
+    private fun call(context: Context, act: suspend (LinkDownloader) -> Unit) {
         val app = context.applicationContext
         scope.launch { act(open(app)) }
     }

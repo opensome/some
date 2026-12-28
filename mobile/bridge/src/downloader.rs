@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use some_core::Saving as CoreSaving;
-use some_core::downloader::{self, Choice, Failure, Stage, Wish};
+use some_core::downloader::{self, Choice, Failure, Pick, Stage, Wish};
 
 /// What links lead to, on its way here. See `some_core::downloader`.
 #[derive(uniffi::Object)]
@@ -268,10 +268,17 @@ impl LinkDownloader {
         self.0.state_after(seen as u64).map(Into::into)
     }
 
-    /// Downloads what `url` leads to and says which download that is, or null if it is no address.
-    pub fn add(&self, url: String) -> Option<String> {
+    /// Downloads what `url` leads to and says which download that is, or null if it is no address. A video
+    /// comes in its best quality of at most so many `lines`. Without them it waits to be
+    /// [chosen](Self::choose).
+    pub fn add(&self, url: String, lines: Option<i32>) -> Option<String> {
+        let pick = lines.map(|lines| Pick {
+            lines: u32::try_from(lines).unwrap_or(0),
+            sound: None,
+        });
         self.0.add(Wish {
             url,
+            pick,
             ..Wish::default()
         })
     }
