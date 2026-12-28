@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.31.0](https://github.com/opensome/some/compare/mobile-v0.30.0...mobile-v0.31.0) (2026-12-28)
+
+
+### Features
+
+* **android:** download files and videos from links ([b754068](https://github.com/opensome/some/commit/b754068f4f469eb5a17d2f3445db3c940dfe0eca))
+* **core:** ask for all albums and videos of an artist ([60905e0](https://github.com/opensome/some/commit/60905e0495db64ca0b374505f746dff36815f27a))
+* **core:** download any file over several connections and go on where it was ([bf2638c](https://github.com/opensome/some/commit/bf2638c958f864eb3470a506c0c49c1b680a8999))
+* **core:** download dash videos, lists a page made itself, and a quality that was picked already ([02dbf84](https://github.com/opensome/some/commit/02dbf84d2b576374658b5662bee8c99d9cc6588a))
+* **core:** find shorts, live streams, courses, and podcasts on youtube ([a99f750](https://github.com/opensome/some/commit/a99f750adc9162210670c9898186ae64cae6e086))
+* **core:** save the videos of any site that come as hls ([43f354e](https://github.com/opensome/some/commit/43f354e6899288038e5e58a3ab70d527ba03927a))
+* **core:** tell how long an artist's videos are ([7b62837](https://github.com/opensome/some/commit/7b6283729117d8131c4248d90da2caa30932cc54))
+* download files and videos from links, with a browser extension ([9ebee28](https://github.com/opensome/some/commit/9ebee2899f3a053cde9cb99b890c47087f7076b4))
+* **mobile:** hand shorts, kinds of lists, and shelves over the bridge ([a9f237a](https://github.com/opensome/some/commit/a9f237a81caee1f61a6d9e40d85b34093449c52c))
+* **mobile:** open all of a shelf on an artist's page ([1823dec](https://github.com/opensome/some/commit/1823dec2269cc058e2ab9ec081c6764095268e6e))
+* **mobile:** show courses and podcasts under their own names ([7f9bd85](https://github.com/opensome/some/commit/7f9bd85c859b079a79344374d18bb7f0b15a45d6))
+* **mobile:** show shorts, live streams, and shelves in the search ([fe625c3](https://github.com/opensome/some/commit/fe625c3c09d0cd40cfb0bdf8b2a56c29323323a5))
+* **mobile:** take the quality of videos from links from settings unless they say to ask ([9854cbc](https://github.com/opensome/some/commit/9854cbcfe3edd776774b33602f664bd61904d8f5))
+* show shorts, live streams, courses, and podcasts in the search ([644b2d0](https://github.com/opensome/some/commit/644b2d0d9fb24cbd56bdce5c8997615d0f61c07c))
+
+
+### Bug Fixes
+
+* call the downloads that go on by what they do in turkish ([1824be5](https://github.com/opensome/some/commit/1824be5977561f162ca599ecfb094ad79df7326a))
+* **core:** don't add the ending of a file twice ([4b564b4](https://github.com/opensome/some/commit/4b564b4527b8cdbfd2dcdaf125c8f3250356498d))
+* **core:** keep one download of a file whatever quality was picked ([886315e](https://github.com/opensome/some/commit/886315e782f62ee61e8c12f7b24920e4ea60b460))
+* say how far a video is in percent instead of guessing its size ([cab2adb](https://github.com/opensome/some/commit/cab2adb61662d63f65a1eb5a2e3e94c543e7607b))
+
+
+### Refactoring
+
+* **android:** keep the phone awake in a class of its own ([8842834](https://github.com/opensome/some/commit/88428346e57924afe5faaa32fa2c171f503659e8))
+
 ## [0.30.0](https://github.com/opensome/some/compare/mobile-v0.29.0...mobile-v0.30.0) (2026-12-27)
 
 
