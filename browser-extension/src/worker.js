@@ -1,28 +1,19 @@
 import { cookies, listen as listenToRequests } from "./sent.js";
+import { listen as listenToMenu } from "./menu.js";
 import { ask } from "./some.js";
 import { listOf, listen as listenToTabs, look } from "./tabs.js";
-import { give, giveBack, listen as listenToDownloads } from "./take.js";
+import { giveBack, listen as listenToDownloads } from "./take.js";
 import { shown } from "./found.js";
+import { isYouTube } from "./youtube.js";
 
 // The browser only wakes the extension for what it listens to right away.
 listenToRequests();
 listenToTabs();
 listenToDownloads();
+listenToMenu();
 
 chrome.action.setBadgeBackgroundColor({ color: "#abd290" });
 chrome.action.setBadgeTextColor({ color: "#183706" });
-
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "give",
-    title: chrome.i18n.getMessage("menu"),
-    contexts: ["link", "video", "audio"],
-    targetUrlPatterns: ["http://*/*", "https://*/*"],
-  });
-});
-chrome.contextMenus.onClicked.addListener(({ linkUrl, srcUrl, pageUrl }) => {
-  void give({ url: linkUrl ?? srcUrl, page: pageUrl });
-});
 
 /** The page in `tab`, with what its site is called. */
 async function pageOf(tab) {
@@ -54,7 +45,10 @@ async function save(tab, id) {
 }
 
 const answers = {
-  found: async ({ tab }) => shown(await look(tab), await pageOf(tab)),
+  found: async ({ tab }) => {
+    const page = await pageOf(tab);
+    return isYouTube(page.url) ? { isYouTube: true } : shown(await look(tab), page);
+  },
   save: ({ tab, id }) => save(tab, id),
   hello: () => ask({ do: "hello" }),
   open: () => ask({ do: "open" }),

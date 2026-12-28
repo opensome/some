@@ -96,7 +96,8 @@ function showTaken(taken) {
 }
 
 async function showFound(tab) {
-  const { isProtected, entries = [] } = await ask({ ask: "found", tab });
+  const { isYouTube, isProtected, entries = [] } = await ask({ ask: "found", tab });
+  if (isYouTube) return show(place("cookie", "movie", "youtube"));
   if (entries.length) {
     return show(make("h1", { text: text("found") }), make("div", { is: "list" }, ...entries.map((entry) => row(tab, entry))));
   }

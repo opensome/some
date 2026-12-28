@@ -8,6 +8,8 @@
   "failed": { "message": "Some bunu almadı. Tekrar dene." },
   "none": { "message": "Henüz bir şey bulunamadı" },
   "none_message": { "message": "Videoyu başlatıp biraz bekle." },
+  "youtube": { "message": "YouTube'da çalışmaz" },
+  "youtube_message": { "message": "Eklenti burada video aramaz." },
   "protected": { "message": "Bu video korumalı" },
   "protected_message": { "message": "Sitesi yalnızca tarayıcıda oynatılmasına izin veriyor, bu yüzden indirilemez." },
   "missing": { "message": "Some bağlı değil" },

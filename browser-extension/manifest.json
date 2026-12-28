@@ -39,6 +39,11 @@
       "matches": [
         "<all_urls>"
       ],
+      "exclude_matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*",
+        "*://youtu.be/*"
+      ],
       "js": [
         "src/page.js"
       ],

@@ -18,6 +18,17 @@
   // Fired where a video needs a key that only the browser may have.
   document.addEventListener("encrypted", () => pass({ is: "drm" }), true);
 
+  // What the browser's menu is about to open for
+  document.addEventListener(
+    "mousedown",
+    (event) => {
+      if (event.button !== 2) return;
+      const link = event.composedPath().find((it) => it.href);
+      pass({ is: "menu", url: String(link?.href ?? "") });
+    },
+    true,
+  );
+
   if (window === window.top) {
     chrome.runtime.onMessage.addListener((message, _, answer) => {
       if (message?.ask !== "site") return;

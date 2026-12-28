@@ -3,6 +3,7 @@
 import { nameIn } from "./found.js";
 import { cookies, sent } from "./sent.js";
 import { ask } from "./some.js";
+import { isYouTube } from "./youtube.js";
 
 /** What is smaller is there before it could break off. */
 export const LARGE = 50 * 1000 * 1000;
@@ -17,6 +18,7 @@ export const isOn = async () => (await chrome.storage.local.get({ takes: true })
 export function isWanted(download, method = "GET", now = Date.now()) {
   const { url, finalUrl, state, startTime, endTime, byExtensionId, totalBytes, fileSize } = download;
   if (!/^https?:/.test(finalUrl || url) || byExtensionId || endTime || state !== "in_progress") return false;
+  if (isYouTube(finalUrl || url)) return false;
   // What a form has sent can't be asked for a second time.
   if (method !== "GET" || Math.abs(now - Date.parse(startTime)) > LATELY) return false;
   // Without a size a server can't go on where it was either.

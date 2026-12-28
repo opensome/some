@@ -45,6 +45,8 @@ browser-extension/tests/            Run them with `npm test` there
 - **HTTP and HLS only.** There are no torrents and no FTP. DASH isn't supported, and the app says so.
 - **Links to YouTube go the way they always go in Some**, with the quality from Settings, and show on the page while
   they are being saved.
+- **The extension leaves YouTube alone**, its player on other pages included: it finds nothing there, and its entry in
+  the browser's menu isn't there for links to it. Chrome's store takes no extension that helps to download from it.
 
 ## Decisions
 

@@ -5,6 +5,7 @@ import { about, length } from "../popup/words.js";
 import { kindOf, nameIn, shown, titleOf } from "../src/found.js";
 import { lines, read } from "../src/hls.js";
 import { fileName, isWanted, LARGE } from "../src/take.js";
+import { isYouTube } from "../src/youtube.js";
 
 const BASE = "https://cdn.example.com/film/main.m3u8?key=1";
 const MAIN = `#EXTM3U
@@ -114,9 +115,14 @@ test("takes only large downloads that have just begun", () => {
   assert.equal(isWanted(download, "GET", now), true);
   for (const other of [
     { totalBytes: LARGE - 1 }, { totalBytes: -1 }, { url: "blob:https://example.com/1" }, { byExtensionId: "x" },
-    { state: "complete" }, { startTime: new Date(now - 60_000).toISOString() },
+    { url: "https://a.googlevideo.com/videoplayback" }, { state: "complete" }, { startTime: new Date(now - 60_000).toISOString() },
   ]) assert.equal(isWanted({ ...download, ...other }, "GET", now), false);
   assert.equal(isWanted(download, "POST", now), false);
+});
+
+test("knows YouTube, and what only sounds like it", () => {
+  for (const url of ["https://www.youtube.com/watch?v=1", "https://music.youtube.com", "https://youtu.be/1", "https://www.youtube-nocookie.com/embed/1", "https://r1.googlevideo.com/videoplayback"]) assert.equal(isYouTube(url), true);
+  for (const url of ["https://notyoutube.com/", "https://example.com/youtube.com", "https://youtube.com.example.com/", "null", "", undefined]) assert.equal(isYouTube(url), false);
 });
 
 test("writes lengths as players do", () => {

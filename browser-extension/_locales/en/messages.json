@@ -8,6 +8,8 @@
   "failed": { "message": "Some didn't take it. Try again." },
   "none": { "message": "Nothing found yet" },
   "none_message": { "message": "Start the video and wait a moment." },
+  "youtube": { "message": "Not on YouTube" },
+  "youtube_message": { "message": "The extension doesn't look for videos here." },
   "protected": { "message": "This video is protected" },
   "protected_message": { "message": "Its site only lets the browser play it, so it can't be downloaded." },
   "missing": { "message": "Some isn't connected" },

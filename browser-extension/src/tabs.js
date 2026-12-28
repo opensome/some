@@ -3,6 +3,7 @@
 import { kindOf, place, shown } from "./found.js";
 import { read } from "./hls.js";
 import { sent } from "./sent.js";
+import { isYouTube } from "./youtube.js";
 
 /** Lists are a few hundred KB at most. All that is kept may be 10 MB. */
 const LARGEST_LIST = 1 << 20;
@@ -90,8 +91,10 @@ async function fetchList(tab, url) {
 
 export function listen() {
   chrome.webRequest.onHeadersReceived.addListener(
-    ({ tabId, url, statusCode, type: asked, responseHeaders }) => {
+    ({ tabId, url, initiator, statusCode, type: asked, responseHeaders }) => {
       if (tabId < 0 || (statusCode !== 200 && statusCode !== 206)) return;
+      // Its player is on other pages, too.
+      if (isYouTube(url) || isYouTube(initiator)) return;
       const header = (name) => responseHeaders?.find((it) => it.name.toLowerCase() === name)?.value ?? "";
       const type = header("content-type");
       const size = Number(header("content-range").split("/")[1] || header("content-length")) || 0;
