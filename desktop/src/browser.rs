@@ -1,7 +1,10 @@
 //! The extension for Chrome, Brave, Edge, and their like, which finds the videos on a page and hands them
 //! over: where it is, and how the browser finds this app for it.
 
-use std::{env, fs, io, path::PathBuf};
+use std::{
+    env, fs, io,
+    path::{Path, PathBuf},
+};
 
 use windows::{
     Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW},
@@ -62,8 +65,8 @@ pub fn extension() -> Option<PathBuf> {
     if beside.is_dir() {
         return Some(beside);
     }
-    let source = concat!(env!("CARGO_MANIFEST_DIR"), r"\extension");
-    cfg!(debug_assertions).then(|| source.into())
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).with_file_name("browser-extension");
+    cfg!(debug_assertions).then_some(source)
 }
 
 #[cfg(test)]
@@ -72,9 +75,12 @@ mod tests {
 
     #[test]
     fn the_extension_and_the_installer_know_the_app() {
-        let script = include_str!("../extension/src/some.js");
+        let script = include_str!("../../browser-extension/src/some.js");
         assert!(script.contains(&format!("\"{NAME}\"")));
+        assert!(extension().is_some_and(|it| it.join("manifest.json").is_file()));
         let installer = include_str!("../installer/some.iss");
+        let folder = r#"Source: "..\browser-extension\*"; Excludes: "\tests,\package.json"; DestDir: "{app}\extension""#;
+        assert!(installer.contains(folder));
         for browser in BROWSERS {
             let key = format!(r"{browser}\NativeMessagingHosts\{NAME}");
             assert!(installer.contains(&key), "{key} would stay");

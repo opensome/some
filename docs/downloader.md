@@ -30,9 +30,9 @@ mobile/app/src/main/java/dev/odest/some/
   ui/tools/DownloaderScreen.kt              The page
   ui/tools/DownloadChoiceSheet.kt           Asks what is wanted of a video
 
-desktop/extension/src/              Finds videos and takes downloads over
-desktop/extension/popup/            What its button opens
-desktop/extension/tests/            Run them with `npm test` there
+browser-extension/src/              Finds videos and takes downloads over
+browser-extension/popup/            What its button opens
+browser-extension/tests/            Run them with `npm test` there
 ```
 
 ## Boundaries

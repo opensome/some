@@ -13,6 +13,8 @@ core/      YouTube and YouTube Music access, song recognition, file transfer, an
            with its syncing, which both apps share, in Rust
 mobile/    Android app
 desktop/   Windows app, in Rust
+browser-extension/
+           Extension for Chrome, Brave, and Edge that hands links to the Windows app
 i18n/      The texts both apps have, in every language
 assets/    Logo, README badges and screenshots
 docs/      UI design and feature guides, the Tools tab, the shared core and the texts

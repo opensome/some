@@ -17,7 +17,6 @@ src/screens/    Its pages, players, and dialogs
 src/ui/         What pages are made of: cards, lists, menus
 src/player/     mpv
 cli/            `some`, the program for the terminal
-extension/      The browser extension that hands links to the app
 build/          Build script: writes a function for each text, and the program's icon
 i18n/           The texts only this app has
 docs/           Decisions and progress
