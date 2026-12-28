@@ -5,11 +5,11 @@ use std::{
     fs::{self, File},
     io,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 use some_core::{
-    media::{self, Cover, Details, Make, Media, Work},
+    media::{self, Cover, Details, Keep, Make, Media, Work},
     place,
 };
 use windows::{
@@ -143,6 +143,23 @@ pub fn correct(path: &Path, details: &Details, cover: Cover) -> media::Result<()
     let options = options.read(true).write(true).create(true).truncate(true);
     let mut out = options.open(part.path())?;
     media::correct(&mut file, details, cover, &mut out)?;
+    out.sync_all()?;
+    drop((file, out));
+    replace(path, part.path()).map_err(|error| media::Error::Io(error.into()))
+}
+
+/// Writes the video at `path` anew as it is, which puts what is spread over it together. What it was stays
+/// until all of the new one is there.
+pub fn rewrite(path: &Path, stop: &AtomicBool) -> media::Result<()> {
+    let mut file = File::open(path)?;
+    let part = PartFile::bound_for(path.parent().unwrap_or(Path::new(".")))?;
+    let mut out = File::create(part.path())?;
+    let make = Make {
+        keep: Keep::All,
+        part: None,
+    };
+    let progress = &|_| {};
+    Media::read(&mut file)?.make(&mut file, &make, &mut out, &Work { stop, progress })?;
     out.sync_all()?;
     drop((file, out));
     replace(path, part.path()).map_err(|error| media::Error::Io(error.into()))
