@@ -72,3 +72,6 @@ pub const TOP_BAR: f32 = 56.;
 pub const MEDIUM: f32 = 600.;
 pub const EXPANDED: f32 = 840.;
 pub const LARGE: f32 = 1200.;
+
+/// The bar a recording is controlled with, wide and high.
+pub const RECORDING_BAR: (f32, f32) = (288., 64.);

@@ -95,7 +95,7 @@ pub struct Plan {
     /// Whether what the computer plays is in it
     pub sound: bool,
     pub microphone: bool,
-    /// Where the video will be, which nothing has the name of
+    /// Where the video will be. What is there is written over.
     pub path: PathBuf,
 }
 
@@ -121,7 +121,10 @@ impl Recording {
                     Err(trouble) => Stage::Failed(trouble),
                 },
                 // It was called off before there was anything.
-                Ok(false) => Stage::Failed(Trouble::Gone),
+                Ok(false) => {
+                    _ = std::fs::remove_file(&plan.path);
+                    Stage::Failed(Trouble::Gone)
+                }
                 Err(trouble) => {
                     // What there is up to then can still be played.
                     if its.length.load(Relaxed) > u64::from(RATE) && is_playable(&plan.path) {

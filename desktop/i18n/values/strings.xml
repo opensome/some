@@ -159,6 +159,33 @@
     <string name="shortcuts_to_start">Go to the start of the part</string>
     <string name="shortcuts_to_end">Go to the end of the part</string>
 
+    <!-- Screen recorder -->
+    <!-- The tool that records the screen. Its card says it in one line. -->
+    <string name="recorder_title">Screen recorder</string>
+    <string name="recorder_summary">Record your screen or a window with its sound.</string>
+    <string name="recorder_screen">Screen</string>
+    <string name="recorder_window">Window</string>
+    <!-- One of several screens, such as “Screen 2” -->
+    <string name="recorder_screen_number">Screen %1$d</string>
+    <!-- What the computer plays, as part of a recording -->
+    <string name="recorder_sound">Computer sound</string>
+    <string name="recorder_microphone">Microphone</string>
+    <string name="recorder_start">Start recording</string>
+    <string name="recorder_stop">Stop recording</string>
+    <string name="recorder_pause">Pause recording</string>
+    <string name="recorder_resume">Resume recording</string>
+    <string name="recorder_microphone_on">Turn on microphone</string>
+    <string name="recorder_microphone_off">Turn off microphone</string>
+    <string name="recorder_no_windows">No open windows</string>
+    <string name="recorder_no_screens">Couldn\'t see the screen</string>
+    <string name="recorder_recordings">Recordings</string>
+    <!-- The name of a recording's file, with the date and the time -->
+    <string name="recorder_file_name">Screen recording %1$s</string>
+    <string name="recorder_saving">Saving</string>
+    <string name="recorder_failed">Couldn\'t record</string>
+    <string name="recorder_gone">The window was closed</string>
+    <string name="recorder_stopped_full">Recording stopped: the drive is almost full</string>
+
     <!-- Settings -->
     <string name="settings_video_quality_summary">Auto adapts to your connection</string>
     <string name="about_report_message">This opens a new report on GitHub. The log file isn\'t sent by itself: add it to the report if it helps.</string>

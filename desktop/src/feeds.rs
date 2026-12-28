@@ -368,6 +368,7 @@ struct Shown {
     lists: Vec<Query>,
     subscriptions: bool,
     device: bool,
+    screens: bool,
     nearby: bool,
 }
 
@@ -387,6 +388,7 @@ impl SomeApp {
             lists: lists.map(|(query, _)| query.clone()).collect(),
             subscriptions: self.subscriptions.is_shown() || self.pages == [Page::Subscriptions],
             device: self.shows_device(),
+            screens: self.shows_recorder(),
             nearby: self.can_refresh_devices(),
         }
     }
@@ -405,6 +407,10 @@ impl SomeApp {
         if shown.nearby {
             // They say themselves for how long.
             return self.refresh_devices(cx);
+        }
+        if shown.screens {
+            self.list_recordings(cx);
+            return self.look_at_screens(cx);
         }
         if shown.device {
             self.look_through_device(cx);

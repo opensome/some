@@ -128,6 +128,29 @@
     <string name="shortcuts_to_start">Parçanın başına git</string>
     <string name="shortcuts_to_end">Parçanın sonuna git</string>
 
+    <!-- Screen recorder -->
+    <string name="recorder_title">Ekran kaydı</string>
+    <string name="recorder_summary">Ekranını ya da bir pencereyi sesiyle kaydet.</string>
+    <string name="recorder_screen">Ekran</string>
+    <string name="recorder_window">Pencere</string>
+    <string name="recorder_screen_number">Ekran %1$d</string>
+    <string name="recorder_sound">Bilgisayarın sesi</string>
+    <string name="recorder_microphone">Mikrofon</string>
+    <string name="recorder_start">Kaydı başlat</string>
+    <string name="recorder_stop">Kaydı bitir</string>
+    <string name="recorder_pause">Kaydı duraklat</string>
+    <string name="recorder_resume">Kayda devam et</string>
+    <string name="recorder_microphone_on">Mikrofonu aç</string>
+    <string name="recorder_microphone_off">Mikrofonu kapat</string>
+    <string name="recorder_no_windows">Açık pencere yok</string>
+    <string name="recorder_no_screens">Ekran görülemedi</string>
+    <string name="recorder_recordings">Kayıtlar</string>
+    <string name="recorder_file_name">Ekran kaydı %1$s</string>
+    <string name="recorder_saving">Kaydediliyor</string>
+    <string name="recorder_failed">Kayıt yapılamadı</string>
+    <string name="recorder_gone">Pencere kapandı</string>
+    <string name="recorder_stopped_full">Kayıt durdu: diskte neredeyse hiç yer kalmadı</string>
+
     <!-- Settings -->
     <string name="settings_video_quality_summary">Otomatik, bağlantına göre ayarlanır</string>
     <string name="about_report_message">GitHub\'da yeni bir bildirim açılır. Log dosyası kendiliğinden gönderilmez; işe yarayacaksa bildirime sen ekle.</string>

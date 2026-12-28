@@ -210,6 +210,8 @@ pub struct Services {
     pub folders: Option<fn() -> Vec<PathBuf>>,
     /// Says where songs and videos are saved to, if they are really saved
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
+    /// Says where recordings of the screen go, if it is really recorded
+    pub recordings: Option<fn() -> Option<PathBuf>>,
     /// This computer among the devices nearby, if it can be
     pub nearby: Option<Arc<Nearby>>,
     /// Downloads what links lead to, if that is really done
@@ -266,6 +268,7 @@ impl Services {
             plays: true,
             folders: Some(shell::media_folders),
             saved: Some(computer::save_folder),
+            recordings: Some(computer::recordings_folder),
             nearby: None,
             downloader: None,
             sync: None,

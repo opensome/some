@@ -35,6 +35,9 @@ pub struct Settings {
     pub volume: u32,
     /// Whether the app looks for its new versions by itself, and says so
     pub updates: bool,
+    /// Whether what the computer plays is in recordings of the screen
+    pub records_sound: bool,
+    pub records_microphone: bool,
 }
 
 impl Default for Settings {
@@ -49,6 +52,8 @@ impl Default for Settings {
             skips: true,
             volume: 100,
             updates: true,
+            records_sound: true,
+            records_microphone: false,
         }
     }
 }

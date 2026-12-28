@@ -44,7 +44,7 @@ use windows::{
         UI::WindowsAndMessaging::{
             EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongW, GetWindowTextW,
             GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, MONITORINFOF_PRIMARY,
-            WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+            SetForegroundWindow, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
         },
     },
     core::{BOOL, Interface, Result, factory},
@@ -90,6 +90,14 @@ impl Target {
             Self::Window(window) => unsafe {
                 MonitorFromWindow(HWND(window as _), MONITOR_DEFAULTTONEAREST)
             },
+        }
+    }
+
+    /// Brings a window before the others, as it is recorded even where it is covered.
+    pub fn come_forward(self) {
+        if let Self::Window(window) = self {
+            // SAFETY: it does nothing for one that is gone.
+            _ = unsafe { SetForegroundWindow(HWND(window as _)) };
         }
     }
 

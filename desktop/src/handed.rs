@@ -410,7 +410,7 @@ impl SomeApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{app::Page, sample, theme};
+    use crate::{app::Page, sample, small::Small, theme};
     use core::prelude::v1::test;
 
     #[test]
@@ -602,15 +602,15 @@ mod tests {
         let gone = OsStr::new("https://music.youtube.com/watch?v=gone-song_1");
         let (video, music) = (Some(Player::Video), Some(Player::Music));
         assert_eq!(open(&[play, &film]), (video, true, None));
-        assert_eq!(open(&[play, &song]), (music, false, music));
+        assert_eq!(open(&[play, &song]), (music, false, Some(Small::Music)));
         // It leaves the window as it is.
-        assert_eq!(open(&[&film]), (video, false, video));
+        assert_eq!(open(&[&film]), (video, false, Some(Small::Video)));
         assert_eq!(open(&[play, videos]), (video, true, None));
-        assert_eq!(open(&[play, songs]), (music, false, music));
-        assert_eq!(open(&[play, gone]), (music, false, music));
+        assert_eq!(open(&[play, songs]), (music, false, Some(Small::Music)));
+        assert_eq!(open(&[play, gone]), (music, false, Some(Small::Music)));
         assert_eq!(open(&[play, videos]), (video, true, None));
-        assert_eq!(open(&[play, tune]), (music, false, music));
-        assert_eq!(open(&[play]), (music, false, music));
+        assert_eq!(open(&[play, tune]), (music, false, Some(Small::Music)));
+        assert_eq!(open(&[play]), (music, false, Some(Small::Music)));
         app.read_with(cx, |app, _| assert!(app.pages.is_empty()));
     }
 
@@ -630,8 +630,8 @@ mod tests {
             });
             cx.run_until_parked();
             app.read_with(cx, |app, _| {
-                let music = Some(Player::Music);
-                assert_eq!((app.player, app.small, &app.message), (music, music, &None));
+                let (music, small) = (Some(Player::Music), Some(Small::Music));
+                assert_eq!((app.player, app.small, &app.message), (music, small, &None));
                 let song = app.playing_song().unwrap().to_owned();
                 (song, app.deck.queue.len())
             })
