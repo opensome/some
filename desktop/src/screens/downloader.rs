@@ -16,6 +16,7 @@ use crate::{
     words,
 };
 
+use super::bench::card;
 use super::transfer::{BUTTON, SIGN, icon_button, place, thumb, titled};
 
 /// A field for a link over what is being downloaded and what is there.
@@ -82,19 +83,20 @@ fn link(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let is_empty = app.link_input.read(cx).value().trim().is_empty();
     let field = TextField::new("download-link", &app.link_input)
         .label(texts::downloader_link())
+        .outlined()
+        .density(TextFieldDensity::Compact)
         .w_full();
-    let button = primary_button("download-link-done", ButtonVariant::Filled)
+    let button = material_button("download-link-done", ButtonVariant::Filled)
         .child(texts::download())
         .disabled(is_empty)
         .on_click(ui.act(|app, window, cx| app.download_typed(window, cx)));
-    row()
-        .w_full()
-        .gap(rem(12.))
-        .p(rem(16.))
-        .rounded(rem(CONTAINER_CORNER))
-        .bg(color(ColorRole::SURFACE_CONTAINER))
-        .child(div().flex_1().min_w_0().child(field))
-        .child(div().flex_shrink_0().child(button))
+    card().child(
+        row()
+            .w_full()
+            .gap(rem(ITEM_GAP))
+            .child(div().flex_1().min_w_0().child(field))
+            .child(div().flex_shrink_0().child(button)),
+    )
 }
 
 /// How far `download` is, or what it waits for. How fast it goes is only said where there is room.
@@ -383,7 +385,7 @@ pub fn choice(app: &SomeApp, ui: &Ui) -> Div {
     });
     column()
         .w_full()
-        .gap(rem(20.))
+        .gap(rem(CARD_GAP))
         .child(name)
         .child(group(texts::downloader_format(), format.into_any_element()))
         .children(qualities)
