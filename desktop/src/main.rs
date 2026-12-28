@@ -40,6 +40,7 @@ mod pictures;
 mod player;
 mod queue;
 mod recognition;
+mod recorder;
 #[cfg(any(test, feature = "capture"))]
 mod sample;
 mod screens;
