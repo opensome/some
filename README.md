@@ -40,6 +40,7 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
 - **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
 - **Downloader:** download large files and videos from links, and go on after the connection was lost or the app was closed. On Windows, a browser extension finds the videos on a page and hands them and your downloads over.
+- **Screen recorder (Windows):** record the screen or a window with the computer's sound and your microphone, pause in between, and cut the video right after.
 - **Song and video tools:** cut out the part you want, save a video's sound as a song, remove the sound of a video, and correct a song's title, artist, album and cover.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.

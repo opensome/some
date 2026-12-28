@@ -12,6 +12,7 @@ built, what was decided on the way, and how far the work is.
 | Music recognition | `ui/tools/RecognitionSheet.kt`, `recognition/` | `src/screens/dialogs.rs`, `src/recognition.rs` |
 | File transfer | `ui/tools/`, `transfer/` | `src/screens/transfer.rs`, `src/transfers.rs` |
 | Downloader | `ui/tools/DownloaderScreen.kt`, `ui/tools/DownloadChoiceSheet.kt`, `download/LinkDownloads.kt` | `src/screens/downloader.rs`, `src/downloader.rs` |
+| Screen recorder | | `src/screens/recorder.rs`, `src/recorder.rs`, `src/recorder/` |
 | Media tools | `ui/tools/MediaToolScreen.kt`, `ui/tools/SongDetailsScreen.kt`, `media/` | `src/screens/bench.rs`, `src/screens/details.rs` |
 
 The media tools cut songs and videos, take the sound out of a video or remove it, and correct what a song says
@@ -19,6 +20,9 @@ about itself. [Media tools](media-tools.md) is about them.
 
 The downloader fetches large files and videos from links, on the desktop also from the browser.
 [Downloader](downloader.md) is about it.
+
+The screen recorder is only on the desktop. [Decisions](../desktop/docs/decisions.md#screen-recorder) of the desktop
+app is about it.
 
 What happens on the network is in the core for both: `core/src/nearby.rs` and its folder, over the copy of
 LocalSend's core in `core/localsend/`.
@@ -29,11 +33,12 @@ LocalSend's core in `core/localsend/`.
 
 - **Tools is the fourth of five tabs**: Home, Search, Library, Tools, Settings. Its icon is a toolbox. A
   wrench beside Settings' gear would look like more settings.
-- **Music recognition, file transfer, and the downloader have large cards, the other tools small ones under
-  them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
+- **Music recognition, file transfer, the downloader, and the screen recorder have large cards, the other tools
+  small ones under them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
   have the icon on a Material shape of its own, the name, and what the tool does.
-- **The page's width decides, on both apps.** The three large cards are side by side from 200 dp each on, so also
-  on a phone that is held sideways, and one below the other in less, never two and one. The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
+- **The page's width decides, on both apps.** The three large cards of the phone are side by side from 200 dp each on, so also
+  when it is held sideways, and one below the other in less, never two and one. The desktop has four, in one
+  column, two, or four. The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
   in a row, and their edges are those of the large ones.
 - **A tool opens over the page, not in the card.** Going back from it returns to the cards, however it was
   opened.
