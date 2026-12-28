@@ -3,3 +3,4 @@
 mod grab;
 mod sound;
 mod timeline;
+mod writer;
