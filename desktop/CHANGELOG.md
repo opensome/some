@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.6.0](https://github.com/opensome/some/compare/desktop-v0.5.0...desktop-v0.6.0) (2026-12-28)
+
+
+### Features
+
+* **core:** ask for all albums and videos of an artist ([60905e0](https://github.com/opensome/some/commit/60905e0495db64ca0b374505f746dff36815f27a))
+* **core:** download any file over several connections and go on where it was ([bf2638c](https://github.com/opensome/some/commit/bf2638c958f864eb3470a506c0c49c1b680a8999))
+* **core:** download dash videos, lists a page made itself, and a quality that was picked already ([02dbf84](https://github.com/opensome/some/commit/02dbf84d2b576374658b5662bee8c99d9cc6588a))
+* **core:** find shorts, live streams, courses, and podcasts on youtube ([a99f750](https://github.com/opensome/some/commit/a99f750adc9162210670c9898186ae64cae6e086))
+* **core:** save the videos of any site that come as hls ([43f354e](https://github.com/opensome/some/commit/43f354e6899288038e5e58a3ab70d527ba03927a))
+* **core:** tell how long an artist's videos are ([7b62837](https://github.com/opensome/some/commit/7b6283729117d8131c4248d90da2caa30932cc54))
+* **desktop:** add a downloader for the links of large files and videos to the tools ([0872976](https://github.com/opensome/some/commit/08729767acc08a5c3f1e9765923c26438801008e))
+* **desktop:** add the names of courses, podcasts, and shelves ([edc1a47](https://github.com/opensome/some/commit/edc1a472b2c04bde3de49b063bdffad5a84aaf6e))
+* **desktop:** download any file or video from the command line ([1ed08f3](https://github.com/opensome/some/commit/1ed08f3e6a91168ab383ab62d819a109abeca8b0))
+* **desktop:** download links to youtube from the downloader and show those downloads there ([279bbfc](https://github.com/opensome/some/commit/279bbfca8a6591af05c1a92664d581de6846c421))
+* **desktop:** download while the app is closed, with windows notifications ([998e625](https://github.com/opensome/some/commit/998e6251e3df06904d6de6a9077e8b81d7748db8))
+* **desktop:** find a page's videos and hand large downloads over in a browser extension ([492cd65](https://github.com/opensome/some/commit/492cd6507dbc6026531a98608d4582df0805be91))
+* **desktop:** lead to the downloads once a video was chosen on another page ([577e832](https://github.com/opensome/some/commit/577e8320250e69349e0ea505baa949027cb3f950))
+* **desktop:** let the small window snap to the edges of the screen ([e194e00](https://github.com/opensome/some/commit/e194e00d2f6d8a92f268cfc4ee16afdcd3244438))
+* **desktop:** open all of a shelf on an artist's page ([6e22527](https://github.com/opensome/some/commit/6e225272b0de2a3fbd5bb36412576a236b7c7bbd))
+* **desktop:** play a liked song and its radio with only some play ([551405c](https://github.com/opensome/some/commit/551405cf67f17b2823c5760df3255668d579efbf))
+* **desktop:** play by name or pick a song with some play ([7f696e4](https://github.com/opensome/some/commit/7f696e4f34b6ec71c864735787360635179da8cd))
+* **desktop:** play songs and videos by their name from the terminal ([d72255c](https://github.com/opensome/some/commit/d72255cdbf65786dc7d89f85e3148ed9ae97d711))
+* **desktop:** say that the extension hands over all downloads ([d9b6662](https://github.com/opensome/some/commit/d9b66622f0dc0ea95d1d56083e951dee96271ee3))
+* **desktop:** show courses and podcasts under their own names ([f0e423b](https://github.com/opensome/some/commit/f0e423b09fead6d0c485a579e1233c677f3ab3b5))
+* **desktop:** show shorts, live streams, and shelves in the search ([9c11586](https://github.com/opensome/some/commit/9c115868feec0d627c180d265c01ff65a1bd2b99))
+* **desktop:** take videos and downloads that the browser extension hands over ([41c47b8](https://github.com/opensome/some/commit/41c47b8e619285c8db957b58f5a994449f5185c9))
+* download files and videos from links, with a browser extension ([9ebee28](https://github.com/opensome/some/commit/9ebee2899f3a053cde9cb99b890c47087f7076b4))
+* **extension:** copy the link of a video ([9ba2961](https://github.com/opensome/some/commit/9ba2961770e2c26605c4f879e24f2a5c8543c9bd))
+* **extension:** leave youtube alone ([8818142](https://github.com/opensome/some/commit/88181422b2952fe830ca36cbf360b2025799b8e5))
+* **extension:** read dash lists and those a page made itself ([5da93e3](https://github.com/opensome/some/commit/5da93e3a2f54b60438b1476e73df57d6b712ce46))
+* **extension:** take every download, pick the quality in the popup, and turn it off with a switch ([c0616ee](https://github.com/opensome/some/commit/c0616eea7854dbc9b933268e182e5056979da952))
+* show shorts, live streams, courses, and podcasts in the search ([644b2d0](https://github.com/opensome/some/commit/644b2d0d9fb24cbd56bdce5c8997615d0f61c07c))
+
+
+### Bug Fixes
+
+* call the downloads that go on by what they do in turkish ([1824be5](https://github.com/opensome/some/commit/1824be5977561f162ca599ecfb094ad79df7326a))
+* **core:** don't add the ending of a file twice ([4b564b4](https://github.com/opensome/some/commit/4b564b4527b8cdbfd2dcdaf125c8f3250356498d))
+* **core:** keep one download of a file whatever quality was picked ([886315e](https://github.com/opensome/some/commit/886315e782f62ee61e8c12f7b24920e4ea60b460))
+* **desktop:** ask about every video when several links are pasted ([bb9c85b](https://github.com/opensome/some/commit/bb9c85b8af1c606ad7082d9433590e4107e1a5bb))
+* **desktop:** leave downloads with the browser once they were given back to it ([bf4d355](https://github.com/opensome/some/commit/bf4d35508a3e3be829a9b5238207d2cb2586cfef))
+* **desktop:** open the window at its final size when playing from the terminal ([1ec3856](https://github.com/opensome/some/commit/1ec3856c804e56697153cd73a16b8fa7976b75eb))
+* **desktop:** open the window at its final size when playing from the terminal ([410c17b](https://github.com/opensome/some/commit/410c17bad4a779ca6b7daf2b45c49fec76320bdf))
+* **desktop:** show in the small window that a song is on its way ([972d917](https://github.com/opensome/some/commit/972d9175dd468d9f262545d06621fce0a2e220b8))
+* **desktop:** stop asking whether to cancel a download that is there by now ([92a3fe9](https://github.com/opensome/some/commit/92a3fe92711f389b3d82c35f1ceb8c9b070caa9c))
+* say how far a video is in percent instead of guessing its size ([cab2adb](https://github.com/opensome/some/commit/cab2adb61662d63f65a1eb5a2e3e94c543e7607b))
+
+
+### Refactoring
+
+* **desktop:** keep a window hidden until it has its size ([b192d49](https://github.com/opensome/some/commit/b192d499b0a45a34a9511e507a4edd6af756fec4))
+* **desktop:** let other commands of the terminal take the first hit of a search ([d095f4d](https://github.com/opensome/some/commit/d095f4d8952f7191142eb1b9a9c47bede9a9c802))
+* **desktop:** share how downloaded files are placed with the command line ([aba982d](https://github.com/opensome/some/commit/aba982d8059525e5a6fe62d05a5a76b6dc2127f6))
+* **desktop:** tell from the arguments what the app is started to play ([c6ec7d3](https://github.com/opensome/some/commit/c6ec7d34b4b9dc4265f689721e34eb8d80998ef4))
+* **desktop:** write to the registry in one place ([32c0378](https://github.com/opensome/some/commit/32c03786df80d921fdd6bafe75185c886398ea21))
+* give the browser extension a folder of its own ([672aac0](https://github.com/opensome/some/commit/672aac093781db78af6da9a1ead312ef581c7b36))
+* **i18n:** share the names of courses, podcasts, and shelves ([c24a015](https://github.com/opensome/some/commit/c24a015db4fe2c52a154f8f9632c914ab27ae0c9))
+* read the links that are typed in the core ([8cc362a](https://github.com/opensome/some/commit/8cc362aec2e6cb97a5a08d9b1b7f2910b73356c0))
+* share the texts of the downloader ([b3ae53b](https://github.com/opensome/some/commit/b3ae53b30558a9d9129005f93d51ce9c8021375e))
+
 ## [0.5.0](https://github.com/opensome/some/compare/desktop-v0.4.0...desktop-v0.5.0) (2026-12-27)
 
 

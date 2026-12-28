@@ -8359,7 +8359,7 @@ dependencies = [
 
 [[package]]
 name = "some-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "clap",
  "console",
@@ -8409,7 +8409,7 @@ dependencies = [
 
 [[package]]
 name = "some-desktop"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "async-channel",
  "blocking",
