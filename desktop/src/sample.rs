@@ -80,7 +80,7 @@ pub fn downloads() -> downloader::State {
     let downloads = [
         ("Example film.mp4", Stage::Choosing, 0, None),
         ("example-4.2.1-x64.iso", Stage::Running, 1_240, Some(5_800)),
-        ("Example lecture 3.mp4", Stage::Running, 96, None),
+        ("Example lecture 3.mp4", Stage::Running, 96, Some(280)),
         ("Example archive.zip", Stage::Reconnecting, 310, Some(740)),
         ("Example episode.mp4", Stage::Joining, 612, Some(612)),
         ("Example backup.7z", Stage::Paused, 2_050, Some(8_300)),
@@ -102,6 +102,8 @@ pub fn downloads() -> downloader::State {
             id: format!("download-{index}"),
             name: name.into(),
             size: size.map(|size| size * 1_000_000),
+            // It comes in parts.
+            guessed: index == 2,
             got: got * 1_000_000,
             speed: if is_running { 11_400_000 } else { 0 },
             // Not every server lets a download go on.

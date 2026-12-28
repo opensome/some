@@ -103,9 +103,13 @@ fn link(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
 fn status(ui: &Ui, download: &Download) -> String {
     let so_far = || {
         let got = words::size(download.got);
-        match download.size {
-            Some(size) => format!("{got} / {}", words::size(size)),
-            None => got,
+        match (download.size, download.progress()) {
+            // A size that is only guessed would go up and down.
+            (_, Some(progress)) if download.guessed => {
+                format!("{got} · {}", texts::percent((progress * 100.) as u32))
+            }
+            (Some(size), _) if !download.guessed => format!("{got} / {}", words::size(size)),
+            _ => got,
         }
     };
     match &download.stage {

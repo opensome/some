@@ -208,6 +208,7 @@ impl Entry {
             name: self.name.clone(),
             stage: self.stage.clone(),
             size,
+            guessed: self.kind == Some(Kind::Stream) && !is_done,
             got: if is_done { size.unwrap_or(got) } else { got },
             speed,
             resumes: self.plan.as_ref().is_none_or(|plan| plan.ranged),

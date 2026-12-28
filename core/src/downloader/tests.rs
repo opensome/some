@@ -717,7 +717,8 @@ fn a_video_goes_on_with_another_address() {
         ..link(server.url(path))
     };
     let id = downloader.add(wish("list.m3u8?1")).unwrap();
-    wait(&downloader, |it| it.stage == Stage::Choosing);
+    let film = wait(&downloader, |it| it.stage == Stage::Choosing);
+    assert!(film.guessed, "no list says how large it is");
     // The page had it already.
     assert!(server.heard.lock().unwrap().is_empty());
     let choice = Choice {

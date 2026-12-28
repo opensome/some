@@ -77,6 +77,8 @@ pub struct LinkDownload {
     /// Whether something is being done, or will be without anybody asking for it
     pub active: bool,
     pub size: Option<i64>,
+    /// Whether that is only about right, and changes with what comes
+    pub guessed: bool,
     pub got: i64,
     /// In bytes a second, or 0 while nobody knows
     pub speed: i64,
@@ -214,6 +216,7 @@ impl From<downloader::Download> for LinkDownload {
         Self {
             active: download.stage.is_active(),
             size: download.size.map(long),
+            guessed: download.guessed,
             got: long(download.got),
             speed: long(download.speed),
             progress: download.progress(),

@@ -130,8 +130,10 @@ pub struct Download {
     /// The name of its file, as far as it is known
     pub name: String,
     pub stage: Stage,
-    /// In bytes, if it is known. Of a video it is about right.
+    /// In bytes, if it is known
     pub size: Option<u64>,
+    /// Whether that is only about right, and changes with what comes, as of a video in parts
+    pub guessed: bool,
     /// How many of them have come
     pub got: u64,
     /// In bytes a second, or 0 while nobody knows

@@ -12,7 +12,13 @@ import dev.odest.some.player.formatTime
 /** How far [download] is, or what it waits for, or why there is nothing of it. */
 internal fun statusText(context: Context, download: LinkDownload): String {
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-    val soFar = listOfNotNull(download.got, download.size).joinToString(" / ", transform = ::size)
+    // A size that is only guessed would go up and down.
+    val soFar = if (download.guessed) {
+        val percent = download.progress?.let { context.getString(R.string.percent, (it * 100).toInt()) }
+        listOfNotNull(size(download.got), percent).joinToString(" · ")
+    } else {
+        listOfNotNull(download.got, download.size).joinToString(" / ", transform = ::size)
+    }
     return when (val stage = download.stage) {
         LinkStage.Looking -> context.getString(R.string.downloader_looking)
         LinkStage.Choosing -> context.getString(R.string.downloader_choosing)
