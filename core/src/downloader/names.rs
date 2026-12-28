@@ -35,7 +35,7 @@ const ENDINGS: [(&str, &str); 24] = [
 /// The endings of what makes the file, not of the file itself
 const MAKERS: [&str; 7] = ["asp", "aspx", "cgi", "htm", "html", "jsp", "php"];
 
-/// The name for the file at `url`: the one that was `given`, which has no ending, or else the one its
+/// The name for the file at `url`: the one that was `given`, with or without its ending, or else the one its
 /// server gives it in the header `disposition`, or the one in the address.
 pub(super) fn name(
     given: Option<&str>,
@@ -70,7 +70,20 @@ pub(super) fn name(
     // Only one that wasn't given has its ending already.
     match split(name) {
         (name, own) if given.is_none() && !own.is_empty() => whole(name, own),
-        _ => whole(name, ending),
+        _ => whole(without(name, ending), ending),
+    }
+}
+
+/// `name` without `ending`, if it has it already.
+fn without<'a>(name: &'a str, ending: &str) -> &'a str {
+    let at = name.len().checked_sub(ending.len() + 1);
+    let parts = at.and_then(|at| name.split_at_checked(at));
+    let Some((start, end)) = parts.filter(|(start, _)| !start.is_empty()) else {
+        return name;
+    };
+    match end.strip_prefix('.') {
+        Some(own) if !own.is_empty() && own.eq_ignore_ascii_case(ending) => start,
+        _ => name,
     }
 }
 
@@ -242,7 +255,14 @@ mod tests {
         let header: Option<&[u8]> = Some(b"attachment; filename=\"b.tar.gz\"");
         assert_eq!(name(None, header, "", &plain), "b.tar.gz");
         assert_eq!(name(given, header, "", &plain), "Example_ Film.tar.gz");
+        let whole = |given, kind, url| name(Some(given), None, kind, url);
+        assert_eq!(whole("Example.ISO", "", &plain), "Example.iso");
+        assert_eq!(whole("filmçiso", "", &plain), "filmçiso.iso");
+        assert_eq!(whole("aöso", "", &plain), "aöso.iso");
+        assert_eq!(name(Some("a.tar.gz"), header, "", &plain), "a.tar.gz");
         let nameless = url("https://example.com/download");
+        assert_eq!(whole("a.pdf", "application/pdf", &nameless), "a.pdf");
+        assert_eq!(whole("a.txt", "", &nameless), "a.txt");
         assert_eq!(
             name(None, None, "application/zip", &nameless),
             "download.zip"
