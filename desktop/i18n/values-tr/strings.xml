@@ -35,7 +35,7 @@
 
     <string name="downloader_started">İndirme başladı</string>
     <string name="downloader_extension">Tarayıcı eklentisi</string>
-    <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve büyük indirmeleri Some\'a verir.</string>
+    <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve indirmelerini Some\'a verir.</string>
     <string name="downloader_extension_open">Tarayıcında brave://extensions ya da chrome://extensions sayfasını aç.</string>
     <string name="downloader_extension_mode">Geliştirici modunu aç.</string>
     <string name="downloader_extension_load">“Paketlenmemiş öğe yükle”ye bas ve bu klasörü seç:</string>

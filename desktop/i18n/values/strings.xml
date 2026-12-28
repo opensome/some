@@ -40,7 +40,7 @@
     <!-- The tool that downloads what links lead to -->
     <string name="downloader_started">Download started</string>
     <string name="downloader_extension">Browser extension</string>
-    <string name="downloader_extension_message">It finds the videos on a page and hands them and large downloads to Some.</string>
+    <string name="downloader_extension_message">It finds the videos on a page and hands them and your downloads to Some.</string>
     <!-- The steps to load the extension, up to downloader_extension_load. They are of Chrome, Brave, and Edge. -->
     <string name="downloader_extension_open">Open brave://extensions or chrome://extensions in your browser.</string>
     <string name="downloader_extension_mode">Turn on developer mode.</string>
