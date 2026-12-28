@@ -21,6 +21,7 @@ use windows::{
         DirectX::{Direct3D11::IDirect3DDevice, DirectXPixelFormat},
         SizeInt32,
     },
+    Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus,
     Win32::{
         Foundation::{HMODULE, HWND, LPARAM, RECT, TRUE},
         Graphics::{
@@ -258,12 +259,13 @@ impl Grab {
         let format = DirectXPixelFormat::B8G8R8A8UIntNormalized;
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&device, format, FRAMES, size)?;
         let session = pool.CreateCaptureSession(&item)?;
-        // Older Windows knows neither: it draws a yellow line around what is recorded.
+        // Windows draws a yellow line around what is recorded, which isn't in the pictures. Older ones
+        // always do, and others where the user doesn't let apps go without it.
         let bare = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless)
             .and_then(|asked| asked.join())
-            .and_then(|_| session.SetIsBorderRequired(false));
-        if let Err(error) = bare {
-            log::info!("what is recorded has a border: {error}");
+            .and_then(|answer| session.SetIsBorderRequired(false).map(|_| answer));
+        if !matches!(bare, Ok(AppCapabilityAccessStatus::Allowed)) {
+            log::info!("what is recorded has a border: {bare:?}");
         }
         // Otherwise it is 60 times a second at most, which leaves some out where they don't fit.
         _ = session.SetMinUpdateInterval(TimeSpan { Duration: 50_000 });
@@ -391,8 +393,8 @@ fn read(device: &ID3D11Device, context: &ID3D11DeviceContext, shot: &Shot) -> Re
         for line in 0..shot.height as usize {
             let line = seen.pData.cast::<u8>().add(line * seen.RowPitch as usize);
             let line = slice::from_raw_parts(line, shot.width as usize * 4);
-            let opaque = |pixel: &[u8]| [pixel[2], pixel[1], pixel[0], 255];
-            pixels.extend(line.chunks_exact(4).flat_map(opaque));
+            let opaque = |pixel: &[u8; 4]| [pixel[2], pixel[1], pixel[0], 255];
+            pixels.extend(line.as_chunks().0.iter().flat_map(opaque));
         }
         context.Unmap(&copy, 0);
     }

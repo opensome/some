@@ -82,7 +82,7 @@ impl SomeApp {
     pub fn start_for(&mut self, player: Player, window: &mut Window, cx: &mut Context<Self>) {
         self.staged = true;
         self.starting = true;
-        let small = Some(Small::Music).filter(|_| player == Player::Music);
+        let small = (player == Player::Music).then_some(Small::Music);
         if small.is_some() {
             self.small = small;
         } else {

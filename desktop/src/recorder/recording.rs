@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use some_core::media::Media;
+use some_core::media::{self, Keep, Make, Media, Work};
 use windows::{
     Win32::{
         Foundation::{ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL},
@@ -30,7 +30,10 @@ use super::{
     timeline::{RATE, Timeline},
     writer::{Writer, choose},
 };
-use crate::{files, microphone};
+use crate::{
+    files::{self, PartFile},
+    microphone,
+};
 
 /// How long it is waited for the sound of a moment. Windows gives it a little later.
 const LATE: u64 = RATE as u64 / 5;
@@ -319,7 +322,7 @@ impl Shared {
         if self.hurried.load(Relaxed) || free < size + (ROOM >> 2) {
             return Ok(full);
         }
-        if let Err(error) = files::rewrite(path, &self.hurried) {
+        if let Err(error) = rewrite(path, &self.hurried) {
             // It plays as it is, too.
             log::warn!("the recording stays in parts: {error}");
         }
@@ -347,6 +350,23 @@ fn mix(
         *heard += mix.len() as u64;
     }
     Ok(())
+}
+
+/// Writes the video at `path` anew as it is, which puts what is spread over it together. What it was stays
+/// until all of the new one is there.
+fn rewrite(path: &Path, stop: &AtomicBool) -> media::Result<()> {
+    let mut file = File::open(path)?;
+    let part = PartFile::bound_for(path.parent().unwrap_or(Path::new(".")))?;
+    let mut out = File::create(part.path())?;
+    let make = Make {
+        keep: Keep::All,
+        part: None,
+    };
+    let progress = &|_| {};
+    Media::read(&mut file)?.make(&mut file, &make, &mut out, &Work { stop, progress })?;
+    out.sync_all()?;
+    drop((file, out));
+    files::replace(path, part.path()).map_err(|error| media::Error::Io(error.into()))
 }
 
 fn is_playable(path: &Path) -> bool {

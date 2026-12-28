@@ -5,11 +5,11 @@ use std::{
     fs::{self, File},
     io,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use some_core::{
-    media::{self, Cover, Details, Keep, Make, Media, Work},
+    media::{self, Cover, Details, Make, Media, Work},
     place,
 };
 use windows::{
@@ -113,7 +113,7 @@ pub fn free_space(folder: &Path) -> Option<u64> {
 
 /// Puts the file `new` in the place of the one at `path`, whose name, permissions, and age it takes
 /// over. Both have to be on the same drive. Whatever goes wrong, there is a whole file at `path`.
-fn replace(path: &Path, new: &Path) -> Result<()> {
+pub fn replace(path: &Path, new: &Path) -> Result<()> {
     // Without a place for the old one, Windows can lose it halfway.
     let old = new.with_extension("old");
     let [at, by, aside] = [path, new, &old].map(|path| HSTRING::from(path.as_os_str()));
@@ -143,23 +143,6 @@ pub fn correct(path: &Path, details: &Details, cover: Cover) -> media::Result<()
     let options = options.read(true).write(true).create(true).truncate(true);
     let mut out = options.open(part.path())?;
     media::correct(&mut file, details, cover, &mut out)?;
-    out.sync_all()?;
-    drop((file, out));
-    replace(path, part.path()).map_err(|error| media::Error::Io(error.into()))
-}
-
-/// Writes the video at `path` anew as it is, which puts what is spread over it together. What it was stays
-/// until all of the new one is there.
-pub fn rewrite(path: &Path, stop: &AtomicBool) -> media::Result<()> {
-    let mut file = File::open(path)?;
-    let part = PartFile::bound_for(path.parent().unwrap_or(Path::new(".")))?;
-    let mut out = File::create(part.path())?;
-    let make = Make {
-        keep: Keep::All,
-        part: None,
-    };
-    let progress = &|_| {};
-    Media::read(&mut file)?.make(&mut file, &make, &mut out, &Work { stop, progress })?;
     out.sync_all()?;
     drop((file, out));
     replace(path, part.path()).map_err(|error| media::Error::Io(error.into()))
