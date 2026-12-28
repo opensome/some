@@ -33,6 +33,7 @@
     <string name="transfer_drop">Dosyaları buraya bırak</string>
     <string name="transfer_choose">Dosya seç</string>
 
+    <string name="downloader_started">İndirme başladı</string>
     <string name="downloader_extension">Tarayıcı eklentisi</string>
     <string name="downloader_extension_message">Sayfadaki videoları bulur, onları ve büyük indirmeleri Some\'a verir.</string>
     <string name="downloader_extension_open">Tarayıcında brave://extensions ya da chrome://extensions sayfasını aç.</string>

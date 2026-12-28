@@ -378,8 +378,9 @@ impl SomeApp {
         }
     }
 
-    /// Downloads the video that was asked about as it was picked.
-    pub fn download_chosen(&mut self, cx: &App) {
+    /// Downloads the video that was asked about as it was picked. On another page it says so, and leads
+    /// to the downloads.
+    pub fn download_chosen(&mut self, cx: &mut Context<Self>) {
         let Some(name) = self.typed_name(cx) else {
             return;
         };
@@ -395,6 +396,9 @@ impl SomeApp {
         };
         if let Some(downloader) = &self.services.downloader {
             downloader.choose(&choosing.id, choice);
+        }
+        if !self.shows_downloads() {
+            self.say_of_downloads(texts::downloader_started(), cx);
         }
     }
 
@@ -566,6 +570,25 @@ mod tests {
             become_done(app, window, cx);
         });
         app.read_with(cx, |app, _| assert_eq!(app.message, None));
+    }
+
+    #[gpui_kit::test]
+    fn a_chosen_video_leads_to_the_downloads(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let choose = |app: &mut SomeApp, window: &mut Window, cx: &mut Context<SomeApp>| {
+            app.downloads_are(sample::downloads(), window, cx);
+            app.choose_download("download-0", window, cx);
+            app.download_chosen(cx);
+            assert_eq!(app.dialog, None);
+        };
+        update(&app, cx, |app, window, cx| {
+            choose(app, window, cx);
+            assert_eq!(app.message.as_deref(), Some(texts::downloader_started()));
+            app.message = None;
+            app.open_downloads(cx);
+            choose(app, window, cx);
+            assert_eq!(app.message, None, "it is seen there");
+        });
     }
 
     #[gpui_kit::test]

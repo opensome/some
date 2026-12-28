@@ -442,6 +442,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             input.set_value("https://example.com/files/example.zip", window, cx)
         }),
         "choose-video" => app.choose_download("download-0", window, cx),
+        "chosen" => app.download_chosen(cx),
         "only-sound" => app.pick_choice(|choosing| choosing.saving = Saving::Sound),
         "extension" => app.ask(Dialog::Extension),
         "drop-download" => app.drop_download("download-1"),

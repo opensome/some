@@ -65,7 +65,10 @@ desktop/extension/tests/            Run them with `npm test` there
 - **The parts are put into one MP4 file without converting them.** If they can't be, such as when the sound changes
   its kind on the way, the parts are saved one after the other as `.ts`, which players know, too.
 - **What to download is asked once the list was read**: the name, video or sound, and the quality with its size. The
-  one from Settings is chosen already. Closing the dialog forgets the download.
+  one from Settings is chosen already. Closing the dialog forgets the download. On the desktop it can open over any
+  page, since the browser may have sent the video, so a message then leads to the downloads.
+- **How far one is is said in percent, not with a whole size.** No list says how large a video is. What it is guessed
+  from changes with every part, while the share of its length that is there only grows.
 - **The parser of the lists is our own.** What there is as a library is hardly maintained, and only a small part of the
   format is needed.
 
