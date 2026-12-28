@@ -91,6 +91,8 @@ browser-extension/tests/            Run them with `npm test` there
   reads Chrome's. The last Some that opened it is the one that gets the messages.
 - **The extension isn't in a store.** It is installed beside the app and loaded from there with the browser's developer
   mode. The page's button says how.
+- **It has a version of its own** in its manifest, which release-please raises. As it is installed with the app, a
+  feature or fix of it releases the app, too.
 
 ### On Android
 

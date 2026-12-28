@@ -6,6 +6,9 @@ name: Release
 # tags the release and creates the GitHub release; the app is then built and its files are added to
 # that release: the APKs for the mobile app, the Windows installer for the desktop app.
 #
+# The browser extension has versions of its own, too, as browser-extension-v1.2.3, without files. It comes
+# to its users in the desktop app's installer, so a feature or fix of it also releases the desktop app.
+#
 # The builds run in this workflow because a release created with GITHUB_TOKEN doesn't start
 # other workflows, so `on: release` would never fire without a PAT.
 #
@@ -54,20 +57,38 @@ jobs:
 
       # The shared core and texts are released as part of the apps, but release-please only looks at which
       # folders a commit touches, so one outside of both apps' would release neither. A commit without
-      # files counts for both, so each feature or fix in what they share is repeated as one, once.
-      - name: Repeat shared changes for both apps
+      # files counts for both, so each feature or fix in what they share is repeated as one, once. It
+      # doesn't count for the extension, as release-please passes over it where exclude-paths are set.
+      #
+      # What is new in the extension is repeated for the desktop app alone, so with a file in its folder.
+      - name: Repeat shared changes for the apps
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           before=$(git rev-parse HEAD)
           # When only the core was shared, they were named Core-Commit.
           repeated=$(git log --format='%(trailers:key=Shared-Commit,key=Core-Commit,valueonly)')
+          # Whether a commit is to be repeated for the apps in the folders after it.
+          is_new() {
+            subject=$(git log -1 --format=%s "$1")
+            [[ "$subject" =~ ^(feat|fix|perf)(\(.+\))?!?: && "$repeated" != *"$1"* ]] &&
+              git diff-tree --quiet "$1^" "$1" -- "${@:2}"
+          }
+          repeat() {
+            git commit --quiet --allow-empty -m "$subject" -m "Shared-Commit: $1"
+            repeated+=" $1"
+            echo "Repeated $subject"
+          }
           for commit in $(git rev-list --reverse --no-merges HEAD -- core i18n); do
-            subject=$(git log -1 --format=%s "$commit")
-            if [[ "$subject" =~ ^(feat|fix|perf)(\(.+\))?!?: && "$repeated" != *"$commit"* ]] &&
-              git diff-tree --quiet "$commit^" "$commit" -- mobile desktop; then
-              git commit --quiet --allow-empty -m "$subject" -m "Shared-Commit: $commit"
-              echo "Repeated $subject"
+            if is_new "$commit" mobile desktop; then
+              repeat "$commit"
+            fi
+          done
+          for commit in $(git rev-list --reverse --no-merges HEAD -- browser-extension ':!browser-extension/tests'); do
+            if is_new "$commit" desktop; then
+              echo "$commit" > desktop/installer/extension.txt
+              git add desktop/installer/extension.txt
+              repeat "$commit"
             fi
           done
           if [[ "$(git rev-parse HEAD)" != "$before" ]]; then
@@ -309,6 +330,9 @@ jobs:
           if ($run.ExitCode -ne 0) { throw "The installer failed ($($run.ExitCode))." }
           foreach ($file in "some.exe", "libmpv-2.dll", "vulkan-1.dll", "LICENSE.txt", "libmpv.txt") {
             if (-not (Test-Path (Join-Path $folder $file))) { throw "$file wasn't installed." }
+          }
+          if ((Test-Path ..\browser-extension) -and -not (Test-Path (Join-Path $folder "extension\manifest.json"))) {
+            throw "The browser extension wasn't installed."
           }
           if (Test-Path cli) {
             $said = & (Join-Path $folder "bin\some.exe") --version

@@ -36,6 +36,14 @@
         { "type": "toml", "path": "cli/Cargo.toml", "jsonpath": "$.package.version" },
         { "type": "toml", "path": "Cargo.lock", "jsonpath": "$.package[?(@.name.value=='some-desktop' || @.name.value=='some-cli')].version" }
       ]
+    },
+    "browser-extension": {
+      "component": "browser-extension",
+      "make-latest": false,
+      "exclude-paths": ["browser-extension/tests"],
+      "extra-files": [
+        { "type": "json", "path": "manifest.json", "jsonpath": "$.version" }
+      ]
     }
   }
 }

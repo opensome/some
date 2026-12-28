@@ -54,7 +54,7 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "target\release\vulkan-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installer\libmpv.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; The browser loads it from here, and anew when it starts after an update.
-Source: "..\browser-extension\*"; Excludes: "\tests,\package.json"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\browser-extension\*"; Excludes: "\tests,\package.json,\CHANGELOG.md"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; What the app plays, as in src\files.rs, where a test compares both.
 #define Songs "aac ac3 aif aiff ape flac m4a m4b mka mp3 mpc oga ogg opus spx wav wma wv"

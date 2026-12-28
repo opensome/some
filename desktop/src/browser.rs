@@ -79,7 +79,7 @@ mod tests {
         assert!(script.contains(&format!("\"{NAME}\"")));
         assert!(extension().is_some_and(|it| it.join("manifest.json").is_file()));
         let installer = include_str!("../installer/some.iss");
-        let folder = r#"Source: "..\browser-extension\*"; Excludes: "\tests,\package.json"; DestDir: "{app}\extension""#;
+        let folder = r#"Source: "..\browser-extension\*"; Excludes: "\tests,\package.json,\CHANGELOG.md"; DestDir: "{app}\extension""#;
         assert!(installer.contains(folder));
         for browser in BROWSERS {
             let key = format!(r"{browser}\NativeMessagingHosts\{NAME}");
