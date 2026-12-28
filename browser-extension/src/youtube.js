@@ -1,4 +1,4 @@
-// The extension leaves YouTube alone: the browsers' stores take none that helps to download from there.
+// The extension leaves YouTube alone: the rules of Chrome's store are against helping to download from there.
 
 const HOSTS = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/i;
 
