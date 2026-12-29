@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -42,19 +43,20 @@ import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.youtube.MusicTrack
 
-/** The least a large card needs. All fit side by side on a phone that is held sideways. */
-private val LargeCardMinWidth = 200.dp
+/** The least a large card needs. Two fit side by side on a phone, and all on one that is held sideways. */
+private val LargeCardMinWidth = 156.dp
 
 /**
- * The Tools tab: what the app can do besides playing. Music recognition, file transfer and the
- * downloader have large cards, side by side where there is room for all of them. Under them is what makes something of a file, as a list on a
- * phone and in small cards on a wider window. A tool opens over the tab, so going back from it returns
+ * The Tools tab: what the app can do besides playing. Music recognition, file transfer, the downloader and
+ * the screen recorder have large cards. Under them is what makes something of a file, as a list on a phone
+ * and in small cards on a wider window. A tool opens over the tab, so going back from it returns
  * to the cards.
  *
  * @param onPlayTrack Called with the song identified, when it is played.
  * @param onSearch Called with the name of the song identified, when it is searched for.
  * @param onOpenTransfers Opens the page of the files to and from other devices.
  * @param onOpenDownloader Opens the page of what is downloaded from links.
+ * @param onOpenRecorder Opens the page that records the screen.
  * @param onOpenMediaTool Opens the page of a tool that makes something of a song or a video.
  * @param entry A widget's, a shortcut's or the tile's way to a tool, which opens right away.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
@@ -67,6 +69,7 @@ internal fun ToolsScreen(
     onSearch: (String) -> Unit,
     onOpenTransfers: () -> Unit,
     onOpenDownloader: () -> Unit,
+    onOpenRecorder: () -> Unit,
     onOpenMediaTool: (MediaTool) -> Unit,
     entry: AppEntry?,
     onEntryOpened: () -> Unit,
@@ -112,25 +115,28 @@ internal fun ToolsScreen(
                 modifier = modifier,
             )
         }
+        add { modifier ->
+            ToolCard(
+                icon = Icons.Outlined.RadioButtonChecked,
+                shape = MaterialShapes.Cookie12Sided,
+                title = stringResource(R.string.recorder_title),
+                summary = stringResource(R.string.recorder_summary),
+                onClick = onOpenRecorder,
+                modifier = modifier,
+            )
+        }
     }
     val scrollState = rememberScrollState()
     ScrollToTopOnReselect(scrollState)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth - EdgePadding * 2
         val tools = MediaTool.entries
-        // As many as leave none of them alone in a row, so their edges are those of the large ones.
-        val columns = when (columnsIn(width, VideoCardMinWidth)) {
-            1 -> 1
-            2, 3 -> 2
-            else -> tools.size
-        }
+        val columns = fullColumns(tools.size, width, VideoCardMinWidth)
         Column(
             verticalArrangement = Arrangement.spacedBy(ItemGap),
             modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(contentPadding).padding(EdgePadding),
         ) {
-            // One alone in a row would look as if it was more than the others.
-            val abreast = if (columnsIn(width, LargeCardMinWidth) >= large.size) large.size else 1
-            Cards(large.size, abreast) { index, modifier -> large[index](modifier) }
+            Cards(large.size, fullColumns(large.size, width, LargeCardMinWidth)) { index, modifier -> large[index](modifier) }
             if (columns == 1) {
                 Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                     tools.forEachIndexed { index, tool -> ToolRow(tool, segmentedShape(index, tools.size), onOpenMediaTool) }
@@ -150,8 +156,14 @@ internal fun ToolsScreen(
     }
 }
 
-/** How many cards of at least [min] fit side by side in [width]. */
-private fun columnsIn(width: Dp, min: Dp): Int = ((width + ItemGap) / (min + ItemGap)).toInt().coerceAtLeast(1)
+/**
+ * How many of [count] cards of at least [min] are side by side in [width]: as many as fit and leave no row with fewer than
+ * the others. One alone would look as if it was more than they are.
+ */
+private fun fullColumns(count: Int, width: Dp, min: Dp): Int {
+    val fitting = ((width + ItemGap) / (min + ItemGap)).toInt().coerceAtLeast(1)
+    return (minOf(fitting, count) downTo 1).first { count % it == 0 }
+}
 
 /** [count] cards in [columns], each as high as the highest beside it, which a lazy grid can't do. */
 @Composable

@@ -102,6 +102,7 @@ import dev.odest.some.media.MediaTool
 import dev.odest.some.ui.tools.Addressed
 import dev.odest.some.ui.tools.DownloaderScreen
 import dev.odest.some.ui.tools.MediaToolScreen
+import dev.odest.some.ui.tools.RecorderScreen
 import dev.odest.some.ui.tools.SongDetailsScreen
 import dev.odest.some.ui.tools.SongRewrite
 import dev.odest.some.ui.tools.ToolsScreen
@@ -371,7 +372,7 @@ private fun Tabs(
         openCollection(null)
         playerSheet.collapse()
         current = when (entry) {
-            AppEntry.RECOGNIZE, AppEntry.TRANSFERS, AppEntry.DOWNLOADER -> Destination.TOOLS
+            AppEntry.RECOGNIZE, AppEntry.TRANSFERS, AppEntry.DOWNLOADER, AppEntry.RECORDER -> Destination.TOOLS
             AppEntry.LIBRARY -> Destination.LIBRARY
             else -> Destination.SEARCH
         }
@@ -752,8 +753,11 @@ private fun TabsScaffold(
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var transfersOpen by rememberSaveable { mutableStateOf(false) }
     var downloaderOpen by rememberSaveable { mutableStateOf(false) }
+    var recorderOpen by rememberSaveable { mutableStateOf(false) }
     // The tool open over the Tools tab that makes something of a song or a video.
     var mediaTool by rememberSaveable { mutableStateOf<MediaTool?>(null) }
+    // The recording that is open in it, if it was opened from there.
+    var recordingToCut by rememberSaveable { mutableStateOf<Uri?>(null) }
     // The video list open over the tab, if any: one of the app's own or a playlist made in it.
     var videoListJson by rememberSaveable { mutableStateOf<String?>(null) }
     // What a tool asked the Search tab to search for, until it does.
@@ -775,6 +779,7 @@ private fun TabsScaffold(
             subscriptionsOpen = false
             transfersOpen = false
             downloaderOpen = false
+            recorderOpen = false
             mediaTool = null
             videoListJson = null
         }
@@ -788,10 +793,11 @@ private fun TabsScaffold(
         subscriptionsOpen = false
         transfersOpen = tabEntry == AppEntry.TRANSFERS
         downloaderOpen = tabEntry == AppEntry.DOWNLOADER
+        recorderOpen = tabEntry == AppEntry.RECORDER
         mediaTool = null
         videoListJson = null
         // The Search tab opens its bar and the Tools tab the panel; the others are open by now.
-        if (tabEntry == AppEntry.LIBRARY || transfersOpen || downloaderOpen) onTabEntryOpened()
+        if (tabEntry == AppEntry.LIBRARY || transfersOpen || downloaderOpen || recorderOpen) onTabEntryOpened()
     }
     androidx.compose.runtime.CompositionLocalProvider(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
@@ -819,7 +825,7 @@ private fun TabsScaffold(
                     onClick = {
                         // A page open over the tab closes first; only the tab itself answers a second tap.
                         val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null &&
-                            !subscriptionsOpen && !transfersOpen && !downloaderOpen && mediaTool == null && videoListOpen == null
+                            !subscriptionsOpen && !transfersOpen && !downloaderOpen && !recorderOpen && mediaTool == null && videoListOpen == null
                         if (selected && onTab) tabReselected.tryEmit(Unit)
                         onCloseMusicPages()
                         channelUrl = null
@@ -827,6 +833,7 @@ private fun TabsScaffold(
                         subscriptionsOpen = false
                         transfersOpen = false
                         downloaderOpen = false
+                        recorderOpen = false
                         mediaTool = null
                         videoListJson = null
                         onSelect(destination)
@@ -865,10 +872,10 @@ private fun TabsScaffold(
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Selection survives rotation, but not leaving the library for another tab or page.
                 val libraryVisible = current == Destination.LIBRARY && musicRoutes.isEmpty() &&
-                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen && !transfersOpen && !downloaderOpen && mediaTool == null
+                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen && !transfersOpen && !downloaderOpen && !recorderOpen && mediaTool == null
                 val deviceSelection = rememberDeviceSelection(libraryVisible)
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !transfersOpen && !downloaderOpen && mediaTool == null && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !transfersOpen && !downloaderOpen && !recorderOpen && mediaTool == null && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTabReselected provides tabReselected) {
                     TabContent(
@@ -900,7 +907,11 @@ private fun TabsScaffold(
                         },
                         onOpenTransfers = { transfersOpen = true },
                         onOpenDownloader = { downloaderOpen = true },
-                        onOpenMediaTool = { mediaTool = it },
+                        onOpenRecorder = { recorderOpen = true },
+                        onOpenMediaTool = {
+                            recordingToCut = null
+                            mediaTool = it
+                        },
                         searchReselected = tabReselected,
                     )
                     }
@@ -1003,6 +1014,20 @@ private fun TabsScaffold(
                         )
                     }
                 }
+                if (recorderOpen) {
+                    // Kept under a channel opened from the player over it, too, and under the tool that cuts a recording.
+                    Box(if (channelUrl == null && playlistUrl == null && mediaTool == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
+                        RecorderScreen(
+                            bottomPadding = miniPlayerHeight,
+                            onBack = { recorderOpen = false },
+                            onPlay = { onPlayFile(it, false) },
+                            onCut = {
+                                recordingToCut = it
+                                mediaTool = MediaTool.CUT
+                            },
+                        )
+                    }
+                }
                 mediaTool?.let { tool ->
                     // Kept under a channel opened from the player over it, too.
                     Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
@@ -1010,11 +1035,13 @@ private fun TabsScaffold(
                             SongDetailsScreen(bottomPadding = miniPlayerHeight, onBack = { mediaTool = null }, onRewrite = onRewriteSong)
                         } else MediaToolScreen(
                             tool = tool,
+                            file = recordingToCut,
                             bottomPadding = miniPlayerHeight,
                             onBack = { mediaTool = null },
                             onPlay = { onPlayFile(it.uri, it.isSong) },
                             onOpenLibrary = { side ->
                                 mediaTool = null
+                                recorderOpen = false
                                 librarySide = side
                                 onSelect(Destination.LIBRARY)
                             },
@@ -1115,6 +1142,7 @@ private fun TabContent(
     onSearchFor: (String) -> Unit,
     onOpenTransfers: () -> Unit,
     onOpenDownloader: () -> Unit,
+    onOpenRecorder: () -> Unit,
     onOpenMediaTool: (MediaTool) -> Unit,
     searchReselected: Flow<Unit>,
 ) {
@@ -1178,6 +1206,7 @@ private fun TabContent(
             onSearch = onSearchFor,
             onOpenTransfers = onOpenTransfers,
             onOpenDownloader = onOpenDownloader,
+            onOpenRecorder = onOpenRecorder,
             onOpenMediaTool = onOpenMediaTool,
             entry = entry,
             onEntryOpened = onEntryOpened,

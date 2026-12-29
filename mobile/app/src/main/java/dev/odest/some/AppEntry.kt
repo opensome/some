@@ -25,6 +25,9 @@ enum class AppEntry {
 
     /** The page of what is downloaded from links, over the Tools tab. */
     DOWNLOADER,
+
+    /** The page that records the screen, over the Tools tab. */
+    RECORDER,
 }
 
 private const val ACTION_OPEN = "dev.odest.some.action.OPEN"
