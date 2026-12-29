@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.7.0](https://github.com/opensome/some/compare/desktop-v0.6.0...desktop-v0.7.0) (2026-12-29)
+
+
+### Features
+
+* add a screen recorder to both apps ([9361553](https://github.com/opensome/some/commit/93615535b61d8bb34698beb78586bf1a361d74a9))
+* **desktop:** add the screen recorder to the tools ([6849dfd](https://github.com/opensome/some/commit/6849dfd26f9539fee511e903e91c3e5c0106f279))
+* **desktop:** capture what the computer plays and its microphone ([2ef9ede](https://github.com/opensome/some/commit/2ef9ede268a31e370f4ed147ca49597b4f898d78))
+* **desktop:** choose a past search or a suggestion with the arrow keys ([49a3077](https://github.com/opensome/some/commit/49a3077478ac889c98775c45a778730972b5b8c6))
+* **desktop:** grab the picture of a screen or a window ([bea466b](https://github.com/opensome/some/commit/bea466b6cd47af7e82fc8da95c6eae6f0d756f7d))
+* **desktop:** lay the large tool cards two by two ([7946d07](https://github.com/opensome/some/commit/7946d074451a832461ba939bafd3ce894fd4fae9))
+* **desktop:** record the screen with its sound into a video ([1c65217](https://github.com/opensome/some/commit/1c6521703261c385d245bfb54261755071fafd8f))
+* **desktop:** write videos with the best encoder the computer has ([03451f5](https://github.com/opensome/some/commit/03451f56351540bd47e89968637309755c045f87))
+
+
+### Bug Fixes
+
+* **desktop:** don't keep the sound of a pause in memory ([56ba720](https://github.com/opensome/some/commit/56ba720c705a727ee68fe8173e4683a3db26c7eb))
+* **desktop:** let go of the old pictures of what can be recorded ([8c2d3fb](https://github.com/opensome/some/commit/8c2d3fbdae05b69b3cdffb49a02035ea4b15bcd4))
+* **desktop:** let the wheel scroll a list within a page ([f8ac59b](https://github.com/opensome/some/commit/f8ac59bfb63aef7a4a9495825e4dd4f0026e0713))
+* **desktop:** show the length of a song from the shelves in the queue ([77ef49c](https://github.com/opensome/some/commit/77ef49c06db4b7e6066264d7c7f94641b2a4d126))
+* **desktop:** take deleted recordings off their list ([35c012a](https://github.com/opensome/some/commit/35c012a4dfdeeae50cb83d390eb10ea8e4a7528f))
+
+
+### Refactoring
+
+* **desktop:** keep what only the recorder needs with it ([c5e974e](https://github.com/opensome/some/commit/c5e974ea27ba69bdd318143c6c0cdea8e7fc3a4e))
+* share the texts of the screen recorder ([43b7273](https://github.com/opensome/some/commit/43b7273738c45d384e6e0c9cb82b2b34238ec74f))
+
 ## [0.6.0](https://github.com/opensome/some/compare/desktop-v0.5.0...desktop-v0.6.0) (2026-12-28)
 
 
