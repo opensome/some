@@ -133,7 +133,7 @@ internal class ScreenRecording(
     private fun change(change: (now: Long) -> Unit) {
         handler.post {
             if (!timeline.hasBegun || end.isCompleted) return@post
-            change(now())
+            attempt(pictures) { change(now()) }
             tell()
         }
     }
@@ -261,7 +261,7 @@ internal class ScreenRecording(
      * Gives the encoder what was heard before [until], in whole blocks, or all of it at the [isLast] time. Where nothing was
      * heard it is silent.
      */
-    private fun mix(until: Long, isLast: Boolean = false) {
+    private fun mix(until: Long, isLast: Boolean = false) = attempt(sounds) {
         val encoder = soundEncoder ?: return
         val sources = listOfNotNull(device, microphone)
         sources.forEach { it.listen(origin) }
@@ -281,26 +281,39 @@ internal class ScreenRecording(
         if (!timeline.isRunning && timeline.next(written, until) == null) sources.forEach { it.track.forget(until) }
     }
 
+    /** Does [work] with the encoder of [output]. If it fails, the recording ends with what there is, as when the encoder says so. */
+    private inline fun attempt(output: Output?, work: () -> Unit) {
+        if (output?.ended?.isCompleted == true) return
+        try {
+            work()
+        } catch (e: IllegalStateException) {
+            // Also what a codec throws of its own, such as when Android has taken it for another app
+            Log.w(TAG, "An encoder doesn't go on", e)
+            end.complete(End.BROKEN)
+            output?.ended?.complete(Unit)
+        }
+    }
+
     /** Has everything that was seen and heard until now written, and closes the [file]. */
     private suspend fun finish(file: VideoFile, stopMixing: suspend () -> Unit) {
         timeline.pause(now())
         display?.surface = null
         val pictures = pictures
         if (pictures == null || !timeline.hasBegun) throw IOException("Nothing was recorded")
-        // One that failed has nothing to say anymore.
-        if (!pictures.ended.isCompleted) pictureEncoder?.codec?.signalEndOfInputStream()
+        attempt(pictures) { pictureEncoder?.codec?.signalEndOfInputStream() }
         val sound = soundEncoder
         if (sound != null && sounds?.ended?.isCompleted == false) {
             delay(LATE_MICROS / 1_000)
             stopMixing()
             withTimeoutOrNull(EndTime) {
                 val length = timeline.length(now())
-                while (written < length) {
+                while (written < length && sounds?.ended?.isCompleted == false) {
                     mix(until = now(), isLast = true)
                     delay(Tick)
                 }
+                if (sounds?.ended?.isCompleted == true) return@withTimeoutOrNull
                 while (!sound.isReady) delay(Tick)
-                sound.end(written)
+                attempt(sounds) { sound.end(written) }
                 sounds?.ended?.await()
             } ?: Log.w(TAG, "The last of the sound is missing")
         } else {

@@ -13,6 +13,7 @@ import dev.odest.some.R
 import dev.odest.some.download.MediaKind
 import dev.odest.some.download.fileName
 import dev.odest.some.download.saveFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,6 +113,12 @@ internal object Recorder {
             }
         } catch (e: IOException) {
             Log.w(TAG, "Nothing was recorded", e)
+            RecorderNews(R.string.recorder_failed, hasFailed = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            // What codecs throw, and Android if it doesn't let the screen be shown.
+            Log.w(TAG, "Nothing could be recorded", e)
             RecorderNews(R.string.recorder_failed, hasFailed = true)
         } catch (e: SecurityException) {
             // The user has taken their consent back by now.
