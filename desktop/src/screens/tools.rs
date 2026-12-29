@@ -4,7 +4,7 @@ use gpui_kit_material::prelude::*;
 use crate::{app::SomeApp, bench::Tool, dimens::*, ui::*};
 
 /// What the app can do besides playing. Song recognition, file transfer, the downloader, and the
-/// screen recorder have large cards, side by side where there is room, over smaller ones for what is done
+/// screen recorder have large cards, two by two where there is room, over smaller ones for what is done
 /// to a file, which are a list in a narrow window. A tool opens over the page: in a dialog if it is done in a moment, or as a page of its own.
 pub fn page(ui: &Ui) -> Div {
     /// The least a large card needs, and a small one, whose words are beside its shape.
@@ -43,12 +43,12 @@ pub fn page(ui: &Ui) -> Div {
         ui.act(|app: &mut SomeApp, _, _| app.open_recorder()),
     );
     // There are four of both. One alone in a row would look as if it was more than the others.
-    let columns = |least| match card_columns(ui.content(), least) {
+    let abreast = card_columns(ui.content(), LARGE_MIN).min(2) as u16;
+    let columns = match card_columns(ui.content(), CARD_MIN) {
         1 => 1,
         2 | 3 => 2,
         _ => 4,
     };
-    let (abreast, columns) = (columns(LARGE_MIN), columns(CARD_MIN));
     let gap = if ui.wide { CARD_GAP } else { ITEM_GAP };
     let grid = |columns: u16| div().w_full().grid().grid_cols(columns).gap(rem(gap));
     let large = grid(abreast)

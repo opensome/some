@@ -36,8 +36,10 @@ LocalSend's core in `core/localsend/`.
 - **Music recognition, file transfer, the downloader, and the screen recorder have large cards, the other tools
   small ones under them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
   have the icon on a Material shape of its own, the name, and what the tool does.
-- **The page's width decides, on both apps.** The four large cards are in one column, two, or four, and never three
-  and one. On a phone two are side by side, and all of them when it is held sideways. The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
+- **The page's width decides, on both apps.** The four large cards are two by two, and in one column in a narrow
+  window; never three and one. On Android all of them are side by side where there is room, as a phone that is held
+  sideways is low.
+  The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
   in a row, and their edges are those of the large ones.
 - **A tool opens over the page, not in the card.** Going back from it returns to the cards, however it was
   opened.
