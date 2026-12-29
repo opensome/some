@@ -260,7 +260,10 @@ impl SomeApp {
                     Kind::Screen => &mut app.recorder.screens,
                     Kind::Window => &mut app.recorder.windows,
                 };
-                *list = choices.collect();
+                let old = std::mem::replace(list, choices.collect());
+                for picture in old.into_iter().filter_map(|choice| choice.picture) {
+                    cx.drop_image(picture, None);
+                }
                 app.recorder.looked = true;
                 app.recorder.looking = None;
                 cx.notify();
