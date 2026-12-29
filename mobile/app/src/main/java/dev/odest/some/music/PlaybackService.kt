@@ -69,6 +69,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                keepLength(player)
                 continueRadio(player)
             }
 
@@ -80,6 +81,7 @@ class PlaybackService : MediaSessionService() {
                 if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && player.shuffleModeEnabled) {
                     keepAddedUpcoming(player)
                 }
+                keepLength(player)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -158,6 +160,19 @@ class PlaybackService : MediaSessionService() {
         Log.i(TAG, "Looking the audio of $videoId up again")
         streams.remove(videoId)
         player.prepare()
+    }
+
+    /**
+     * Notes the length of the current song once the player knows it, for the queue and the liked
+     * songs. YouTube Music's shelves don't say it.
+     */
+    private fun keepLength(player: Player) {
+        val item = player.currentMediaItem ?: return
+        val durationMs = player.duration
+        if (item.mediaMetadata.durationMs != null || durationMs == C.TIME_UNSET) return
+        val metadata = item.mediaMetadata.buildUpon().setDurationMs(durationMs).build()
+        // The song plays on, as only what is told of it changes.
+        player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
     }
 
     /** The queue's media IDs as of the last shuffle order set, to tell the songs added since. */
