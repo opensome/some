@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.32.0](https://github.com/opensome/some/compare/mobile-v0.31.0...mobile-v0.32.0) (2026-12-29)
+
+
+### Features
+
+* add a screen recorder to both apps ([9361553](https://github.com/opensome/some/commit/93615535b61d8bb34698beb78586bf1a361d74a9))
+* **android:** add the screen recorder to the tools ([c497ed9](https://github.com/opensome/some/commit/c497ed9cdcf98a0e0d8beb4ae2f4604cd34e5d20))
+* **android:** keep the time of a recording and its sound together ([9e6b2ef](https://github.com/opensome/some/commit/9e6b2efc98bd63554277e6e3fbc56e8b316fc386))
+* **android:** list the videos of a single folder ([fc82a03](https://github.com/opensome/some/commit/fc82a03f47dfc1e6ecee1a6cae68d07f6cf02ad6))
+* **android:** record the screen and its sound into a video ([9dfd7e3](https://github.com/opensome/some/commit/9dfd7e3f98c77d8477a00e46622322aea90057ca))
+
+
+### Bug Fixes
+
+* **android:** don't crash when a shared file can't be read ([7a18699](https://github.com/opensome/some/commit/7a18699b099a18f1c710793d1de816fef2a94086))
+* **android:** keep the recording when an encoder fails ([6fb92e0](https://github.com/opensome/some/commit/6fb92e0f2efa126015ec4db5d33e212a0d27df42))
+* **android:** show the length of a song from the shelves in the queue ([357bfe0](https://github.com/opensome/some/commit/357bfe0603e946922c8542aefcfe6950c4b97705))
+
 ## [0.31.0](https://github.com/opensome/some/compare/mobile-v0.30.0...mobile-v0.31.0) (2026-12-28)
 
 
