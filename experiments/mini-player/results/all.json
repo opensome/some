@@ -1,0 +1,4714 @@
+{
+ "rows": [
+  {
+   "program": "cpp",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 0.382,
+   "lowest": 0.382,
+   "highest": 0.382,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 70.0,
+   "lowest": 67,
+   "highest": 73,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.0,
+   "lowest": 20.0,
+   "highest": 20.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "width",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "height",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 7.155,
+   "lowest": 7.13,
+   "highest": 7.18,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 7.69,
+   "lowest": 7.68,
+   "highest": 7.7,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 29.15,
+   "lowest": 29.13,
+   "highest": 29.17,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 9.065,
+   "lowest": 9.06,
+   "highest": 9.07,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 9.73,
+   "lowest": 9.69,
+   "highest": 9.77,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 0.39,
+   "lowest": 0.0,
+   "highest": 0.78,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.039,
+   "lowest": 0.0,
+   "highest": 0.078,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 17.241,
+   "lowest": 16.9,
+   "highest": 17.583,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 321.75,
+   "lowest": 321.0,
+   "highest": 322.5,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 10.05,
+   "lowest": 9.8,
+   "highest": 10.3,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 25.565,
+   "lowest": 25.551,
+   "highest": 25.579,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.1,
+   "lowest": 0.1,
+   "highest": 0.1,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 17.0,
+   "lowest": 17,
+   "highest": 17,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 496.5,
+   "lowest": 495,
+   "highest": 498,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "user",
+   "middle": 15.0,
+   "lowest": 15,
+   "highest": 15,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 63.0,
+   "lowest": 63,
+   "highest": 63,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 0.522,
+   "lowest": 0.512,
+   "highest": 0.533,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "seconds",
+   "middle": 6.05,
+   "lowest": 6.0,
+   "highest": 6.1,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "pointer_over_percent",
+   "middle": 100.0,
+   "lowest": 100,
+   "highest": 100,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "width",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "height",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "private_ws",
+   "middle": 7.43,
+   "lowest": 7.42,
+   "highest": 7.44,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "private_ws_max",
+   "middle": 7.57,
+   "lowest": 7.46,
+   "highest": 7.68,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "ws",
+   "middle": 29.45,
+   "lowest": 29.44,
+   "highest": 29.46,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "commit",
+   "middle": 9.28,
+   "lowest": 9.24,
+   "highest": 9.32,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "commit_peak",
+   "middle": 9.73,
+   "lowest": 9.69,
+   "highest": 9.77,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "cpu_ms_per_s",
+   "middle": 2.591,
+   "lowest": 0.0,
+   "highest": 5.182,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "cpu_percent_core",
+   "middle": 0.259,
+   "lowest": 0.0,
+   "highest": 0.5182,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "mcycles_per_s",
+   "middle": 20.303,
+   "lowest": 16.695,
+   "highest": 23.911,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "switches_per_s",
+   "middle": 338.6,
+   "lowest": 322.3,
+   "highest": 354.9,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "faults_per_s",
+   "middle": 0.65,
+   "lowest": 0.5,
+   "highest": 0.8,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "read_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "read_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "threads",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "handles",
+   "middle": 496.5,
+   "lowest": 495,
+   "highest": 498,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "gdi",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "user",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "modules",
+   "middle": 63.0,
+   "lowest": 63,
+   "highest": 63,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "hover",
+   "measure": "core_percent",
+   "middle": 0.615,
+   "lowest": 0.506,
+   "highest": 0.725,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "seconds",
+   "middle": 10.05,
+   "lowest": 10.0,
+   "highest": 10.1,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "width",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "height",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "private_ws",
+   "middle": 2.385,
+   "lowest": 2.34,
+   "highest": 2.43,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "private_ws_max",
+   "middle": 2.65,
+   "lowest": 2.64,
+   "highest": 2.66,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "ws",
+   "middle": 4.805,
+   "lowest": 4.73,
+   "highest": 4.88,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "commit",
+   "middle": 9.06,
+   "lowest": 9.0,
+   "highest": 9.12,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "commit_peak",
+   "middle": 9.73,
+   "lowest": 9.69,
+   "highest": 9.77,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "cpu_ms_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "cpu_percent_core",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "mcycles_per_s",
+   "middle": 15.278,
+   "lowest": 14.352,
+   "highest": 16.205,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "switches_per_s",
+   "middle": 295.35,
+   "lowest": 294.3,
+   "highest": 296.4,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "faults_per_s",
+   "middle": 24.75,
+   "lowest": 24.6,
+   "highest": 24.9,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "read_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "read_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "threads",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "handles",
+   "middle": 495.5,
+   "lowest": 494,
+   "highest": 497,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "gdi",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "user",
+   "middle": 15.0,
+   "lowest": 15,
+   "highest": 15,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "modules",
+   "middle": 63.0,
+   "lowest": 63,
+   "highest": 63,
+   "runs": 2
+  },
+  {
+   "program": "cpp",
+   "state": "trimmed",
+   "measure": "core_percent",
+   "middle": 0.463,
+   "lowest": 0.435,
+   "highest": 0.491,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.418,
+   "lowest": 188.418,
+   "highest": 188.418,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 314.5,
+   "lowest": 310,
+   "highest": 319,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.05,
+   "lowest": 20.0,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 25.92,
+   "lowest": 25.85,
+   "highest": 25.99,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 26.315,
+   "lowest": 26.25,
+   "highest": 26.38,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 69.625,
+   "lowest": 69.55,
+   "highest": 69.7,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 55.25,
+   "lowest": 55.18,
+   "highest": 55.32,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 75.245,
+   "lowest": 75.04,
+   "highest": 75.45,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 1.171,
+   "lowest": 0.779,
+   "highest": 1.562,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.117,
+   "lowest": 0.0779,
+   "highest": 0.1562,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 38.53,
+   "lowest": 38.047,
+   "highest": 39.013,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 214.05,
+   "lowest": 211.0,
+   "highest": 217.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 12.75,
+   "lowest": 12.7,
+   "highest": 12.8,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 7.4,
+   "lowest": 7.4,
+   "highest": 7.4,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 4.6,
+   "lowest": 4.6,
+   "highest": 4.6,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 15.973,
+   "lowest": 15.946,
+   "highest": 16.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.25,
+   "lowest": 0.25,
+   "highest": 0.25,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 51.0,
+   "lowest": 51,
+   "highest": 51,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 509.5,
+   "lowest": 508,
+   "highest": 511,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "user",
+   "middle": 27.5,
+   "lowest": 27,
+   "highest": 28,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 92.0,
+   "lowest": 92,
+   "highest": 92,
+   "runs": 2
+  },
+  {
+   "program": "gpui-1-frames",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 1.167,
+   "lowest": 1.153,
+   "highest": 1.182,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.418,
+   "lowest": 188.418,
+   "highest": 188.418,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 313.5,
+   "lowest": 299,
+   "highest": 328,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.05,
+   "lowest": 20.0,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 19.605,
+   "lowest": 19.21,
+   "highest": 20.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 21.455,
+   "lowest": 19.57,
+   "highest": 23.34,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 60.38,
+   "lowest": 60.03,
+   "highest": 60.73,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 37.06,
+   "lowest": 36.63,
+   "highest": 37.49,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 75.3,
+   "lowest": 75.26,
+   "highest": 75.34,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 1.948,
+   "lowest": 1.562,
+   "highest": 2.333,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.195,
+   "lowest": 0.1562,
+   "highest": 0.2333,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 45.678,
+   "lowest": 41.479,
+   "highest": 49.877,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 224.2,
+   "lowest": 207.5,
+   "highest": 240.9,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 85.2,
+   "lowest": 12.1,
+   "highest": 158.3,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 15.957,
+   "lowest": 15.923,
+   "highest": 15.99,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.004,
+   "lowest": 0.0,
+   "highest": 0.008,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.25,
+   "lowest": 0.25,
+   "highest": 0.25,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.05,
+   "lowest": 0.0,
+   "highest": 0.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 36.0,
+   "lowest": 36,
+   "highest": 36,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 446.5,
+   "lowest": 445,
+   "highest": 448,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "user",
+   "middle": 21.5,
+   "lowest": 21,
+   "highest": 22,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 88.0,
+   "lowest": 88,
+   "highest": 88,
+   "runs": 2
+  },
+  {
+   "program": "gpui-2-gpu",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 1.384,
+   "lowest": 1.257,
+   "highest": 1.511,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.418,
+   "lowest": 188.418,
+   "highest": 188.418,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 521.0,
+   "lowest": 318,
+   "highest": 724,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.1,
+   "lowest": 20.1,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 13.84,
+   "lowest": 13.82,
+   "highest": 13.86,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 13.84,
+   "lowest": 13.82,
+   "highest": 13.86,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 53.71,
+   "lowest": 53.69,
+   "highest": 53.73,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 30.775,
+   "lowest": 30.76,
+   "highest": 30.79,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 72.005,
+   "lowest": 71.98,
+   "highest": 72.03,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 2.337,
+   "lowest": 2.337,
+   "highest": 2.337,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.234,
+   "lowest": 0.2337,
+   "highest": 0.2337,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 35.295,
+   "lowest": 34.585,
+   "highest": 36.005,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 197.25,
+   "lowest": 197.0,
+   "highest": 197.5,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 15.953,
+   "lowest": 15.951,
+   "highest": 15.954,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.25,
+   "lowest": 0.25,
+   "highest": 0.25,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 31.0,
+   "lowest": 31,
+   "highest": 31,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 446.0,
+   "lowest": 446,
+   "highest": 446,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "user",
+   "middle": 21.0,
+   "lowest": 21,
+   "highest": 21,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 88.0,
+   "lowest": 88,
+   "highest": 88,
+   "runs": 2
+  },
+  {
+   "program": "gpui-3-mpv",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 1.07,
+   "lowest": 1.048,
+   "highest": 1.091,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.418,
+   "lowest": 188.418,
+   "highest": 188.418,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 324.0,
+   "lowest": 323,
+   "highest": 325,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.0,
+   "lowest": 20.0,
+   "highest": 20.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 14.555,
+   "lowest": 14.27,
+   "highest": 14.84,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 14.555,
+   "lowest": 14.27,
+   "highest": 14.84,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 55.09,
+   "lowest": 53.98,
+   "highest": 56.2,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 31.51,
+   "lowest": 31.27,
+   "highest": 31.75,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 73.43,
+   "lowest": 72.44,
+   "highest": 74.42,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 2.731,
+   "lowest": 2.343,
+   "highest": 3.119,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.273,
+   "lowest": 0.2343,
+   "highest": 0.3119,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 41.927,
+   "lowest": 40.284,
+   "highest": 43.57,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 220.2,
+   "lowest": 218.3,
+   "highest": 222.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 0.1,
+   "lowest": 0.0,
+   "highest": 0.2,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 15.98,
+   "lowest": 15.968,
+   "highest": 15.992,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.25,
+   "lowest": 0.25,
+   "highest": 0.25,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 31.0,
+   "lowest": 31,
+   "highest": 31,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 444.0,
+   "lowest": 443,
+   "highest": 445,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "user",
+   "middle": 22.0,
+   "lowest": 22,
+   "highest": 22,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 87.5,
+   "lowest": 87,
+   "highest": 88,
+   "runs": 2
+  },
+  {
+   "program": "gpui-4-heaps",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 1.271,
+   "lowest": 1.221,
+   "highest": 1.32,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.418,
+   "lowest": 188.418,
+   "highest": 188.418,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.1,
+   "lowest": 20.1,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 21.295,
+   "lowest": 20.68,
+   "highest": 21.91,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 21.905,
+   "lowest": 21.28,
+   "highest": 22.53,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 65.09,
+   "lowest": 64.48,
+   "highest": 65.7,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 28.555,
+   "lowest": 27.95,
+   "highest": 29.16,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 87.425,
+   "lowest": 86.71,
+   "highest": 88.14,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 1.167,
+   "lowest": 0.779,
+   "highest": 1.556,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.117,
+   "lowest": 0.0779,
+   "highest": 0.1556,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 19.646,
+   "lowest": 18.618,
+   "highest": 20.675,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 337.65,
+   "lowest": 330.2,
+   "highest": 345.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 10.95,
+   "lowest": 10.6,
+   "highest": 11.3,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 25.512,
+   "lowest": 25.489,
+   "highest": 25.535,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.1,
+   "lowest": 0.1,
+   "highest": 0.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 34.0,
+   "lowest": 34,
+   "highest": 34,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 656.0,
+   "lowest": 656,
+   "highest": 656,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "user",
+   "middle": 28.0,
+   "lowest": 28,
+   "highest": 28,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 97.0,
+   "lowest": 97,
+   "highest": 97,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows-used",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 0.595,
+   "lowest": 0.564,
+   "highest": 0.627,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.418,
+   "lowest": 188.418,
+   "highest": 188.418,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 329.5,
+   "lowest": 314,
+   "highest": 345,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.1,
+   "lowest": 20.1,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 10.425,
+   "lowest": 10.31,
+   "highest": 10.54,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 10.985,
+   "lowest": 10.91,
+   "highest": 11.06,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 45.785,
+   "lowest": 45.66,
+   "highest": 45.91,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 16.92,
+   "lowest": 16.82,
+   "highest": 17.02,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 48.355,
+   "lowest": 48.23,
+   "highest": 48.48,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 0.389,
+   "lowest": 0.0,
+   "highest": 0.778,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.039,
+   "lowest": 0.0,
+   "highest": 0.0778,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 17.995,
+   "lowest": 17.62,
+   "highest": 18.37,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 333.05,
+   "lowest": 331.4,
+   "highest": 334.7,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 10.15,
+   "lowest": 10.0,
+   "highest": 10.3,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 25.494,
+   "lowest": 25.49,
+   "highest": 25.498,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.1,
+   "lowest": 0.1,
+   "highest": 0.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 27.0,
+   "lowest": 27,
+   "highest": 27,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 520.5,
+   "lowest": 519,
+   "highest": 522,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "user",
+   "middle": 20.0,
+   "lowest": 20,
+   "highest": 20,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 81.0,
+   "lowest": 81,
+   "highest": 81,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 0.546,
+   "lowest": 0.534,
+   "highest": 0.557,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "seconds",
+   "middle": 6.05,
+   "lowest": 6.0,
+   "highest": 6.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "pointer_over_percent",
+   "middle": 100.0,
+   "lowest": 100,
+   "highest": 100,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "private_ws",
+   "middle": 16.56,
+   "lowest": 16.14,
+   "highest": 16.98,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "private_ws_max",
+   "middle": 16.765,
+   "lowest": 16.27,
+   "highest": 17.26,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "ws",
+   "middle": 56.935,
+   "lowest": 56.43,
+   "highest": 57.44,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "commit",
+   "middle": 38.085,
+   "lowest": 37.65,
+   "highest": 38.52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "commit_peak",
+   "middle": 48.355,
+   "lowest": 48.23,
+   "highest": 48.48,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "cpu_ms_per_s",
+   "middle": 3.873,
+   "lowest": 2.6,
+   "highest": 5.147,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "cpu_percent_core",
+   "middle": 0.387,
+   "lowest": 0.26,
+   "highest": 0.5147,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "mcycles_per_s",
+   "middle": 93.507,
+   "lowest": 87.591,
+   "highest": 99.423,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "switches_per_s",
+   "middle": 719.8,
+   "lowest": 703.8,
+   "highest": 735.8,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "faults_per_s",
+   "middle": 22.5,
+   "lowest": 18.0,
+   "highest": 27.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "gpu_percent",
+   "middle": 0.254,
+   "lowest": 0.223,
+   "highest": 0.284,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "gpu_percent_max",
+   "middle": 0.323,
+   "lowest": 0.274,
+   "highest": 0.371,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "gpu_dedicated",
+   "middle": 9.57,
+   "lowest": 9.56,
+   "highest": 9.58,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "gpu_shared",
+   "middle": 3.71,
+   "lowest": 3.71,
+   "highest": 3.71,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "read_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "read_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "threads",
+   "middle": 42.0,
+   "lowest": 42,
+   "highest": 42,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "handles",
+   "middle": 604.0,
+   "lowest": 603,
+   "highest": 605,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "user",
+   "middle": 28.0,
+   "lowest": 28,
+   "highest": 28,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "modules",
+   "middle": 90.0,
+   "lowest": 90,
+   "highest": 90,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "hover",
+   "measure": "core_percent",
+   "middle": 2.833,
+   "lowest": 2.654,
+   "highest": 3.013,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "seconds",
+   "middle": 10.05,
+   "lowest": 10.0,
+   "highest": 10.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "private_ws",
+   "middle": 2.27,
+   "lowest": 2.27,
+   "highest": 2.27,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "private_ws_max",
+   "middle": 3.02,
+   "lowest": 3.02,
+   "highest": 3.02,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "ws",
+   "middle": 4.41,
+   "lowest": 4.4,
+   "highest": 4.42,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "commit",
+   "middle": 17.595,
+   "lowest": 17.58,
+   "highest": 17.61,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "commit_peak",
+   "middle": 48.355,
+   "lowest": 48.23,
+   "highest": 48.48,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "cpu_ms_per_s",
+   "middle": 0.774,
+   "lowest": 0.0,
+   "highest": 1.549,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "cpu_percent_core",
+   "middle": 0.077,
+   "lowest": 0.0,
+   "highest": 0.1549,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "mcycles_per_s",
+   "middle": 17.727,
+   "lowest": 17.465,
+   "highest": 17.99,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "switches_per_s",
+   "middle": 334.6,
+   "lowest": 334.2,
+   "highest": 335.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "faults_per_s",
+   "middle": 138.85,
+   "lowest": 137.8,
+   "highest": 139.9,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "read_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "read_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "threads",
+   "middle": 26.0,
+   "lowest": 26,
+   "highest": 26,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "handles",
+   "middle": 517.5,
+   "lowest": 517,
+   "highest": 518,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "user",
+   "middle": 21.0,
+   "lowest": 21,
+   "highest": 21,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "modules",
+   "middle": 82.0,
+   "lowest": 82,
+   "highest": 82,
+   "runs": 2
+  },
+  {
+   "program": "gpui-6-windows",
+   "state": "trimmed",
+   "measure": "core_percent",
+   "middle": 0.537,
+   "lowest": 0.529,
+   "highest": 0.545,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.369,
+   "lowest": 188.369,
+   "highest": 188.369,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.1,
+   "lowest": 20.1,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 46.8,
+   "lowest": 46.01,
+   "highest": 47.59,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 47.16,
+   "lowest": 46.34,
+   "highest": 47.98,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 99.355,
+   "lowest": 98.55,
+   "highest": 100.16,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 84.375,
+   "lowest": 83.45,
+   "highest": 85.3,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 99.76,
+   "lowest": 97.33,
+   "highest": 102.19,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 3.111,
+   "lowest": 2.334,
+   "highest": 3.887,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.311,
+   "lowest": 0.2334,
+   "highest": 0.3887,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 101.801,
+   "lowest": 99.126,
+   "highest": 104.476,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 679.0,
+   "lowest": 678.5,
+   "highest": 679.5,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 30.05,
+   "lowest": 12.3,
+   "highest": 47.8,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.123,
+   "lowest": 0.117,
+   "highest": 0.129,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.163,
+   "lowest": 0.161,
+   "highest": 0.165,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 17.88,
+   "lowest": 17.88,
+   "highest": 17.88,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 5.6,
+   "lowest": 5.1,
+   "highest": 6.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 17.52,
+   "lowest": 15.935,
+   "highest": 19.104,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.275,
+   "lowest": 0.25,
+   "highest": 0.3,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 57.0,
+   "lowest": 57,
+   "highest": 57,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 695.0,
+   "lowest": 691,
+   "highest": 699,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "user",
+   "middle": 36.0,
+   "lowest": 35,
+   "highest": 37,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 107.0,
+   "lowest": 107,
+   "highest": 107,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now-used",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 3.085,
+   "lowest": 3.004,
+   "highest": 3.166,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 188.369,
+   "lowest": 188.369,
+   "highest": 188.369,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 316.0,
+   "lowest": 306,
+   "highest": 326,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.05,
+   "lowest": 20.0,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 25.895,
+   "lowest": 25.72,
+   "highest": 26.07,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 26.205,
+   "lowest": 26.1,
+   "highest": 26.31,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 69.63,
+   "lowest": 69.46,
+   "highest": 69.8,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 55.19,
+   "lowest": 55.05,
+   "highest": 55.33,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 75.085,
+   "lowest": 74.9,
+   "highest": 75.27,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 5.063,
+   "lowest": 4.665,
+   "highest": 5.462,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.506,
+   "lowest": 0.4665,
+   "highest": 0.5462,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 100.944,
+   "lowest": 99.017,
+   "highest": 102.871,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 681.1,
+   "lowest": 670.1,
+   "highest": 692.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 14.3,
+   "lowest": 12.0,
+   "highest": 16.6,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.119,
+   "lowest": 0.117,
+   "highest": 0.121,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.15,
+   "lowest": 0.15,
+   "highest": 0.151,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 7.4,
+   "lowest": 7.4,
+   "highest": 7.4,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 4.6,
+   "lowest": 4.6,
+   "highest": 4.6,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 15.951,
+   "lowest": 15.924,
+   "highest": 15.979,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.25,
+   "lowest": 0.25,
+   "highest": 0.25,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 50.5,
+   "lowest": 50,
+   "highest": 51,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 514.0,
+   "lowest": 514,
+   "highest": 514,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "user",
+   "middle": 28.5,
+   "lowest": 28,
+   "highest": 29,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 91.0,
+   "lowest": 91,
+   "highest": 91,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 3.059,
+   "lowest": 3.001,
+   "highest": 3.117,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "seconds",
+   "middle": 6.05,
+   "lowest": 6.0,
+   "highest": 6.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "pointer_over_percent",
+   "middle": 100.0,
+   "lowest": 100,
+   "highest": 100,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "private_ws",
+   "middle": 27.165,
+   "lowest": 27.15,
+   "highest": 27.18,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "private_ws_max",
+   "middle": 27.56,
+   "lowest": 27.51,
+   "highest": 27.61,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "ws",
+   "middle": 72.12,
+   "lowest": 72.11,
+   "highest": 72.13,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "commit",
+   "middle": 60.405,
+   "lowest": 60.39,
+   "highest": 60.42,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "commit_peak",
+   "middle": 75.085,
+   "lowest": 74.9,
+   "highest": 75.27,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "cpu_ms_per_s",
+   "middle": 16.852,
+   "lowest": 7.687,
+   "highest": 26.018,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "cpu_percent_core",
+   "middle": 1.685,
+   "lowest": 0.7687,
+   "highest": 2.6018,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "mcycles_per_s",
+   "middle": 121.116,
+   "lowest": 107.467,
+   "highest": 134.765,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "switches_per_s",
+   "middle": 661.6,
+   "lowest": 623.2,
+   "highest": 700.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "faults_per_s",
+   "middle": 39.25,
+   "lowest": 39.1,
+   "highest": 39.4,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "gpu_percent",
+   "middle": 0.271,
+   "lowest": 0.244,
+   "highest": 0.298,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "gpu_percent_max",
+   "middle": 0.321,
+   "lowest": 0.31,
+   "highest": 0.331,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "gpu_dedicated",
+   "middle": 11.42,
+   "lowest": 11.42,
+   "highest": 11.42,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "gpu_shared",
+   "middle": 4.725,
+   "lowest": 4.6,
+   "highest": 4.85,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "read_kb_per_s",
+   "middle": 21.153,
+   "lowest": 20.992,
+   "highest": 21.314,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "read_ops_per_s",
+   "middle": 0.33,
+   "lowest": 0.33,
+   "highest": 0.33,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "threads",
+   "middle": 50.5,
+   "lowest": 50,
+   "highest": 51,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "handles",
+   "middle": 514.0,
+   "lowest": 514,
+   "highest": 514,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "user",
+   "middle": 28.5,
+   "lowest": 28,
+   "highest": 29,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "modules",
+   "middle": 92.0,
+   "lowest": 92,
+   "highest": 92,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "hover",
+   "measure": "core_percent",
+   "middle": 3.67,
+   "lowest": 3.257,
+   "highest": 4.084,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "seconds",
+   "middle": 10.05,
+   "lowest": 10.0,
+   "highest": 10.1,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "width",
+   "middle": 223.0,
+   "lowest": 223,
+   "highest": 223,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "height",
+   "middle": 214.0,
+   "lowest": 214,
+   "highest": 214,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "private_ws",
+   "middle": 4.795,
+   "lowest": 4.67,
+   "highest": 4.92,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "private_ws_max",
+   "middle": 5.955,
+   "lowest": 5.85,
+   "highest": 6.06,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "ws",
+   "middle": 11.915,
+   "lowest": 11.64,
+   "highest": 12.19,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "commit",
+   "middle": 61.41,
+   "lowest": 61.41,
+   "highest": 61.41,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "commit_peak",
+   "middle": 75.085,
+   "lowest": 74.9,
+   "highest": 75.27,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "cpu_ms_per_s",
+   "middle": 2.325,
+   "lowest": 1.558,
+   "highest": 3.093,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "cpu_percent_core",
+   "middle": 0.233,
+   "lowest": 0.1558,
+   "highest": 0.3093,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "mcycles_per_s",
+   "middle": 100.516,
+   "lowest": 98.377,
+   "highest": 102.654,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "switches_per_s",
+   "middle": 679.9,
+   "lowest": 677.8,
+   "highest": 682.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "faults_per_s",
+   "middle": 134.85,
+   "lowest": 124.5,
+   "highest": 145.2,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "gpu_percent",
+   "middle": 0.124,
+   "lowest": 0.121,
+   "highest": 0.127,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "gpu_percent_max",
+   "middle": 0.154,
+   "lowest": 0.154,
+   "highest": 0.155,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "gpu_dedicated",
+   "middle": 11.42,
+   "lowest": 11.42,
+   "highest": 11.42,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "gpu_shared",
+   "middle": 4.85,
+   "lowest": 4.85,
+   "highest": 4.85,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "read_kb_per_s",
+   "middle": 12.713,
+   "lowest": 12.668,
+   "highest": 12.759,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "read_ops_per_s",
+   "middle": 0.2,
+   "lowest": 0.2,
+   "highest": 0.2,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "threads",
+   "middle": 47.5,
+   "lowest": 47,
+   "highest": 48,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "handles",
+   "middle": 507.0,
+   "lowest": 507,
+   "highest": 507,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "gdi",
+   "middle": 52.0,
+   "lowest": 52,
+   "highest": 52,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "user",
+   "middle": 28.5,
+   "lowest": 28,
+   "highest": 29,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "modules",
+   "middle": 92.0,
+   "lowest": 92,
+   "highest": 92,
+   "runs": 2
+  },
+  {
+   "program": "gpui-now",
+   "state": "trimmed",
+   "measure": "core_percent",
+   "middle": 3.046,
+   "lowest": 2.981,
+   "highest": 3.111,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "start",
+   "measure": "disk_mb",
+   "middle": 0.582,
+   "lowest": 0.582,
+   "highest": 0.582,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "start",
+   "measure": "window_ms",
+   "middle": 75.0,
+   "lowest": 75,
+   "highest": 75,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "seconds",
+   "middle": 20.05,
+   "lowest": 20.0,
+   "highest": 20.1,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "width",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "height",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "private_ws",
+   "middle": 7.215,
+   "lowest": 7.18,
+   "highest": 7.25,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "private_ws_max",
+   "middle": 7.745,
+   "lowest": 7.72,
+   "highest": 7.77,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "ws",
+   "middle": 29.3,
+   "lowest": 29.25,
+   "highest": 29.35,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "commit",
+   "middle": 9.16,
+   "lowest": 9.15,
+   "highest": 9.17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "commit_peak",
+   "middle": 9.835,
+   "lowest": 9.83,
+   "highest": 9.84,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "cpu_ms_per_s",
+   "middle": 0.78,
+   "lowest": 0.0,
+   "highest": 1.56,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "cpu_percent_core",
+   "middle": 0.078,
+   "lowest": 0.0,
+   "highest": 0.156,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "mcycles_per_s",
+   "middle": 16.329,
+   "lowest": 15.719,
+   "highest": 16.939,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "switches_per_s",
+   "middle": 307.9,
+   "lowest": 290.9,
+   "highest": 324.9,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "faults_per_s",
+   "middle": 10.25,
+   "lowest": 10.2,
+   "highest": 10.3,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "read_kb_per_s",
+   "middle": 25.514,
+   "lowest": 25.476,
+   "highest": 25.552,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "read_ops_per_s",
+   "middle": 0.1,
+   "lowest": 0.1,
+   "highest": 0.1,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "threads",
+   "middle": 16.5,
+   "lowest": 16,
+   "highest": 17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "handles",
+   "middle": 495.5,
+   "lowest": 493,
+   "highest": 498,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "gdi",
+   "middle": 17.0,
+   "lowest": 17,
+   "highest": 17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "user",
+   "middle": 15.0,
+   "lowest": 15,
+   "highest": 15,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "modules",
+   "middle": 63.0,
+   "lowest": 63,
+   "highest": 63,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "rest",
+   "measure": "core_percent",
+   "middle": 0.494,
+   "lowest": 0.476,
+   "highest": 0.513,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "seconds",
+   "middle": 6.1,
+   "lowest": 6.0,
+   "highest": 6.2,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "pointer_over_percent",
+   "middle": 95.5,
+   "lowest": 91,
+   "highest": 100,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "width",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "height",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "private_ws",
+   "middle": 7.495,
+   "lowest": 7.47,
+   "highest": 7.52,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "private_ws_max",
+   "middle": 7.635,
+   "lowest": 7.55,
+   "highest": 7.72,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "ws",
+   "middle": 29.775,
+   "lowest": 29.57,
+   "highest": 29.98,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "commit",
+   "middle": 9.38,
+   "lowest": 9.38,
+   "highest": 9.38,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "commit_peak",
+   "middle": 9.835,
+   "lowest": 9.83,
+   "highest": 9.84,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "cpu_ms_per_s",
+   "middle": 2.555,
+   "lowest": 2.51,
+   "highest": 2.601,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "cpu_percent_core",
+   "middle": 0.256,
+   "lowest": 0.251,
+   "highest": 0.2601,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "mcycles_per_s",
+   "middle": 26.017,
+   "lowest": 22.828,
+   "highest": 29.206,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "switches_per_s",
+   "middle": 372.1,
+   "lowest": 352.3,
+   "highest": 391.9,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "faults_per_s",
+   "middle": 7.9,
+   "lowest": 0.5,
+   "highest": 15.3,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "read_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "read_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "threads",
+   "middle": 16.0,
+   "lowest": 15,
+   "highest": 17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "handles",
+   "middle": 498.5,
+   "lowest": 498,
+   "highest": 499,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "gdi",
+   "middle": 17.0,
+   "lowest": 17,
+   "highest": 17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "user",
+   "middle": 16.0,
+   "lowest": 16,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "modules",
+   "middle": 63.5,
+   "lowest": 63,
+   "highest": 64,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "hover",
+   "measure": "core_percent",
+   "middle": 0.788,
+   "lowest": 0.692,
+   "highest": 0.885,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "seconds",
+   "middle": 10.1,
+   "lowest": 10.1,
+   "highest": 10.1,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "pointer_over_percent",
+   "middle": 0.0,
+   "lowest": 0,
+   "highest": 0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "width",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "height",
+   "middle": 205.0,
+   "lowest": 205,
+   "highest": 205,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "private_ws",
+   "middle": 2.37,
+   "lowest": 2.36,
+   "highest": 2.38,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "private_ws_max",
+   "middle": 2.64,
+   "lowest": 2.64,
+   "highest": 2.64,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "ws",
+   "middle": 4.735,
+   "lowest": 4.73,
+   "highest": 4.74,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "commit",
+   "middle": 9.135,
+   "lowest": 9.1,
+   "highest": 9.17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "commit_peak",
+   "middle": 9.835,
+   "lowest": 9.83,
+   "highest": 9.84,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "cpu_ms_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "cpu_percent_core",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "mcycles_per_s",
+   "middle": 14.627,
+   "lowest": 13.885,
+   "highest": 15.37,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "switches_per_s",
+   "middle": 295.9,
+   "lowest": 291.6,
+   "highest": 300.2,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "faults_per_s",
+   "middle": 23.2,
+   "lowest": 21.6,
+   "highest": 24.8,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "gpu_percent",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "gpu_percent_max",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "gpu_dedicated",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "gpu_shared",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "read_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "write_kb_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "read_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "write_ops_per_s",
+   "middle": 0.0,
+   "lowest": 0.0,
+   "highest": 0.0,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "threads",
+   "middle": 15.5,
+   "lowest": 15,
+   "highest": 16,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "handles",
+   "middle": 497.0,
+   "lowest": 496,
+   "highest": 498,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "gdi",
+   "middle": 17.0,
+   "lowest": 17,
+   "highest": 17,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "user",
+   "middle": 15.0,
+   "lowest": 15,
+   "highest": 15,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "modules",
+   "middle": 63.5,
+   "lowest": 63,
+   "highest": 64,
+   "runs": 2
+  },
+  {
+   "program": "rust",
+   "state": "trimmed",
+   "measure": "core_percent",
+   "middle": 0.444,
+   "lowest": 0.421,
+   "highest": 0.466,
+   "runs": 2
+  }
+ ],
+ "meta": [
+  {
+   "label": "collect.py",
+   "value": "\"\"\"Puts what was measured together in results/all.csv and all.json: a row for each program, state and measure,\nwith the middle of its runs, the lowest, and the highest.\n\n    python collect.py\n\"\"\"\n\nimport csv\nimport json\nimport statistics\nfrom pathlib import Path\n\nRESULTS = Path(__file__).resolve().parent.parent / \"results\"\nMPV = 117.6\n\"\"\"How large libmpv-2.dll is in MB, which comes with the app\"\"\"\nCORE = 3300\n\"\"\"How many million cycles one core of the machine has in a second, as Windows counts them\"\"\"\n\nruns: dict[tuple, list] = {}\nfor file in sorted(RESULTS.glob(\"*.[0-9].json\")):\n    told = json.loads(file.read_text())\n    name = file.stem.rsplit(\".\", 1)[0]\n    exe = told[\"exe_mb\"] + (MPV if name.startswith(\"gpui\") else 0)\n    starts = {\"disk_mb\": exe}\n    # The others were open for a while before the small window was.\n    if not name.endswith(\"-used\"):\n        starts[\"window_ms\"] = told[\"window_ms\"]\n    for measure, value in starts.items():\n        runs.setdefault((name, \"start\", measure), []).append(value)\n    for state in (\"rest\", \"hover\", \"trimmed\"):\n        found = told.get(state, {})\n        if found:\n            found[\"core_percent\"] = round(found[\"mcycles_per_s\"] / CORE * 100, 3)\n        for measure, value in found.items():\n            if not isinstance(value, bool):\n                runs.setdefault((name, state, measure), []).append(value)\n            elif not value:\n                print(\"didn't play:\", file.stem, state)\nnames = (\"program\", \"state\", \"measure\", \"middle\", \"lowest\", \"highest\", \"runs\")\nrows = [\n    (*key, round(statistics.median(values), 3), min(values), max(values), len(values)) for key, values in runs.items()\n]\nwith open(RESULTS / \"all.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as to:\n    csv.writer(to).writerows([names, *rows])\nabout = [\n    {\"label\": \"collect.py\", \"value\": Path(__file__).read_text(encoding=\"utf-8\"), \"type\": \"code\", \"lang\": \"python\"},\n    {\"label\": \"Input\", \"value\": \"results/*.json, as measure/all.py saves them\"},\n]\ntold = {\"rows\": [dict(zip(names, row)) for row in rows], \"meta\": about}\n(RESULTS / \"all.json\").write_text(json.dumps(told, indent=1), encoding=\"utf-8\")\nprint(len(rows), \"rows\")\n",
+   "type": "code",
+   "lang": "python"
+  },
+  {
+   "label": "Input",
+   "value": "results/*.json, as measure/all.py saves them"
+  }
+ ]
+}
