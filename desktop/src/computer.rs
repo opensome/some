@@ -141,6 +141,11 @@ pub unsafe fn taken(text: PWSTR) -> Option<String> {
     copy
 }
 
+/// Where recordings of the screen go: a folder beside the user's videos.
+pub fn recordings_folder() -> Option<PathBuf> {
+    Some(save_folder(Saving::Video)?.join("Screen recordings"))
+}
+
 /// Where songs or videos are saved to: the folder Windows puts what is saved to their library in.
 pub fn save_folder(saving: Saving) -> Option<PathBuf> {
     let (id, folder) = match saving {

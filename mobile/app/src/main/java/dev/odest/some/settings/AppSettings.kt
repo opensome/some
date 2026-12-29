@@ -75,6 +75,12 @@ class AppSettings(context: Context) {
     /** Whether the app looks for its new versions by itself, and tells of them. On unless turned off. */
     val announcesUpdates: Flow<Boolean> = store.data.map { it[ANNOUNCES_UPDATES] ?: true }
 
+    /** Whether recordings of the screen have what the device plays. On unless turned off. */
+    val recordsSound: Flow<Boolean> = store.data.map { it[RECORDS_SOUND] ?: true }
+
+    /** Whether recordings of the screen have what the microphone hears. Off unless turned on. */
+    val recordsMicrophone: Flow<Boolean> = store.data.map { it[RECORDS_MICROPHONE] ?: false }
+
     /**
      * The Gemini API key the assistant uses, or null while the assistant is off. It is kept only
      * once it has been checked, so the assistant is on exactly while there is one.
@@ -109,6 +115,14 @@ class AppSettings(context: Context) {
         store.edit { it[ANNOUNCES_UPDATES] = announce }
     }
 
+    suspend fun setRecordsSound(record: Boolean) {
+        store.edit { it[RECORDS_SOUND] = record }
+    }
+
+    suspend fun setRecordsMicrophone(record: Boolean) {
+        store.edit { it[RECORDS_MICROPHONE] = record }
+    }
+
     /** Keeps [key], turning the assistant on, or removes it with null, turning it off. */
     suspend fun setAssistantKey(key: String?) {
         store.edit { if (key == null) it.remove(ASSISTANT_KEY) else it[ASSISTANT_KEY] = key }
@@ -122,6 +136,8 @@ class AppSettings(context: Context) {
         val DOWNLOAD_QUALITY = intPreferencesKey("download_quality")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
         val ANNOUNCES_UPDATES = booleanPreferencesKey("announces_updates")
+        val RECORDS_SOUND = booleanPreferencesKey("records_sound")
+        val RECORDS_MICROPHONE = booleanPreferencesKey("records_microphone")
         val ASSISTANT_KEY = stringPreferencesKey("assistant_key")
     }
 }

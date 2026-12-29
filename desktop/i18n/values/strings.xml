@@ -159,6 +159,20 @@
     <string name="shortcuts_to_start">Go to the start of the part</string>
     <string name="shortcuts_to_end">Go to the end of the part</string>
 
+    <!-- Screen recorder -->
+    <!-- The tool that records the screen. Its card says it in one line. -->
+    <string name="recorder_summary">Record your screen or a window with its sound.</string>
+    <string name="recorder_screen">Screen</string>
+    <string name="recorder_window">Window</string>
+    <!-- One of several screens, such as “Screen 2” -->
+    <string name="recorder_screen_number">Screen %1$d</string>
+    <!-- What the computer plays, as part of a recording -->
+    <string name="recorder_sound">Computer sound</string>
+    <string name="recorder_no_windows">No open windows</string>
+    <string name="recorder_no_screens">Couldn\'t see the screen</string>
+    <string name="recorder_gone">The window was closed</string>
+    <string name="recorder_stopped_full">Recording stopped: the drive is almost full</string>
+
     <!-- Settings -->
     <string name="settings_video_quality_summary">Auto adapts to your connection</string>
     <string name="about_report_message">This opens a new report on GitHub. The log file isn\'t sent by itself: add it to the report if it helps.</string>

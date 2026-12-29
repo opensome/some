@@ -81,8 +81,8 @@ object LocalMedia {
         return path.trimEnd('/').takeIf { it.isNotEmpty() }?.let { "$it/" }
     }
 
-    /** All videos, newest first. */
-    suspend fun videos(resolver: ContentResolver): List<LocalVideo> = withContext(Dispatchers.IO) {
+    /** All videos, or those in [folder], such as "Movies/Some/", newest first. */
+    suspend fun videos(resolver: ContentResolver, folder: String? = null): List<LocalVideo> = withContext(Dispatchers.IO) {
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
             MediaStore.Video.Media.DISPLAY_NAME,
@@ -91,10 +91,12 @@ object LocalMedia {
             MediaStore.Video.Media.DATE_ADDED,
         )
         val sortOrder = "${MediaStore.Video.Media.DATE_ADDED} DESC"
-        val selection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            "${MediaStore.MediaColumns.IS_PENDING} = 0"
-        } else null
-        resolver.query(videoCollection, projection, selection, null, sortOrder)?.use { cursor ->
+        val selection = listOfNotNull(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "${MediaStore.MediaColumns.IS_PENDING} = 0" else null,
+            // Before Android 10 it is the whole path, which has the file's name after the folder.
+            folder?.let { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "$FolderColumn = ?" else "$FolderColumn LIKE '%/' || ? || '%'" },
+        ).joinToString(" AND ").ifEmpty { null }
+        resolver.query(videoCollection, projection, selection, folder?.let { arrayOf(it) }, sortOrder)?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
             val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns.DURATION)

@@ -12,6 +12,7 @@ built, what was decided on the way, and how far the work is.
 | Music recognition | `ui/tools/RecognitionSheet.kt`, `recognition/` | `src/screens/dialogs.rs`, `src/recognition.rs` |
 | File transfer | `ui/tools/`, `transfer/` | `src/screens/transfer.rs`, `src/transfers.rs` |
 | Downloader | `ui/tools/DownloaderScreen.kt`, `ui/tools/DownloadChoiceSheet.kt`, `download/LinkDownloads.kt` | `src/screens/downloader.rs`, `src/downloader.rs` |
+| Screen recorder | `ui/tools/RecorderScreen.kt`, `recorder/` | `src/screens/recorder.rs`, `src/recorder.rs`, `src/recorder/` |
 | Media tools | `ui/tools/MediaToolScreen.kt`, `ui/tools/SongDetailsScreen.kt`, `media/` | `src/screens/bench.rs`, `src/screens/details.rs` |
 
 The media tools cut songs and videos, take the sound out of a video or remove it, and correct what a song says
@@ -19,6 +20,9 @@ about itself. [Media tools](media-tools.md) is about them.
 
 The downloader fetches large files and videos from links, on the desktop also from the browser.
 [Downloader](downloader.md) is about it.
+
+The screen recorder makes videos of the screen with its sound. [What was decided for Android](#screen-recorder) is
+below, and for Windows with the desktop app's [decisions](../desktop/docs/decisions.md#screen-recorder).
 
 What happens on the network is in the core for both: `core/src/nearby.rs` and its folder, over the copy of
 LocalSend's core in `core/localsend/`.
@@ -29,11 +33,13 @@ LocalSend's core in `core/localsend/`.
 
 - **Tools is the fourth of five tabs**: Home, Search, Library, Tools, Settings. Its icon is a toolbox. A
   wrench beside Settings' gear would look like more settings.
-- **Music recognition, file transfer, and the downloader have large cards, the other tools small ones under
-  them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
+- **Music recognition, file transfer, the downloader, and the screen recorder have large cards, the other tools
+  small ones under them.** These are used for their own sake and in a hurry, the others once there is a file to change. All
   have the icon on a Material shape of its own, the name, and what the tool does.
-- **The page's width decides, on both apps.** The three large cards are side by side from 200 dp each on, so also
-  on a phone that is held sideways, and one below the other in less, never two and one. The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
+- **The page's width decides, on both apps.** The four large cards are two by two, and in one column in a narrow
+  window; never three and one. On Android all of them are side by side where there is room, as a phone that is held
+  sideways is low.
+  The small ones are a list, and from 320 dp each on cards in two columns or in four, never three: none is alone
   in a row, and their edges are those of the large ones.
 - **A tool opens over the page, not in the card.** Going back from it returns to the cards, however it was
   opened.
@@ -42,8 +48,8 @@ LocalSend's core in `core/localsend/`.
 
 ### On Android
 
-- The large cards are one below the other on a phone, and only so high that the list begins under them. On a
-  small phone it takes a scroll.
+- The large cards are two by two on a phone, and only so high that the list begins under them. On a small phone
+  it takes a scroll. Without a microphone there are three, one below the other.
 - The app shortcut, the Search widget's button, and the Quick Settings tile open the Tools tab listening.
   Going back closes the panel, then goes to Home as from any tab, then leaves the app.
 - "Search for it" closes the panel before it goes to the Search tab, which searches right away without
@@ -116,6 +122,30 @@ LocalSend's flow, in the apps' own look.
   opens the system's file manager there, and the list of downloads where it can't.
 - **It isn't in the share menu, nor in the menus of songs and videos.** It starts in Tools alone.
 
+### Screen recorder
+
+On Android; the recorder Android itself has, scrcpy, and Google's guides were read for it.
+
+- **Android asks what is recorded.** Its own dialog, which every recording has to begin with, offers the whole screen
+  or a single app from Android 14 on. The page only has the sounds.
+- **There are no settings for quality.** The first encoder that starts is taken: one in hardware before one on the
+  processor, and with as many pixels and pictures as it can, at most 60 a second. What an encoder says of itself
+  isn't always so, so it is only believed for the order.
+- **The size stays that of the start.** What is turned or resized later is fitted in, as in Android's own recorder.
+  How large a single app is, Android only says once it is shown, so that is waited for.
+- **What apps play can be recorded from Android 10 on**, and only of those that allow it. The others are silent.
+  Android wants the permission for the microphone for it, so the page says that when it is refused.
+- **Everything is counted in samples of sound since the start**, as on the desktop. Both leave out the same pauses
+  and can't drift apart. While nothing plays there is silence.
+- **Media3 writes the file (`Mp4Muxer`)**, as it can be played at any time. If the app is ended in between,
+  the recording shows up in the list when the page is opened next. Android's own `MediaMuxer` would leave a file that
+  can't be opened.
+- **After a countdown the app goes away by itself**, as nobody wants to record it. Leaving it sooner begins sooner.
+- **The notification has the buttons for the rest.** It is a foreground service of the type `mediaProjection`, and
+  `microphone` as well if that is recorded; otherwise the microphone is silent once the app is away.
+- **It ends by itself** when Android says so, and before the storage is full.
+- **The list is what is in the folder**, `Movies/Screen recordings`. Nothing else is kept of them.
+
 ## Done
 
 - The Tools tab on Android, with music recognition moved there from Search. Tried on the emulator: the
@@ -153,6 +183,13 @@ LocalSend's flow, in the apps' own look.
 - LocalSend 1.19.1 for Windows, both ways, with the core on the same computer and with the app on the
   emulator. The files came out the same, and refusing and stopping are said rightly on both sides. That was
   before folders and texts could be exchanged, which was only tried between two copies of the core.
+
+- The screen recorder on Android. Tried on the emulator with Android 15: the whole screen and a single app; what
+  Some plays, whose sound was less than two pictures from what was seen all the way; pausing, going on, muting,
+  and ending from the page and the notification; Android ending it; calling it off; turning the screen; ending the
+  app in between; a storage that fills up; refusing the microphone; playing, cutting, sharing, and deleting. The page was looked at on a
+  small phone, sideways, and unfolded, in both themes and both languages. The emulator only has an encoder on
+  the processor, so those in hardware weren't tried, nor were older versions of Android and a real voice.
 
 ## Next
 

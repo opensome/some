@@ -30,8 +30,10 @@ use crate::{
     media::{Items, Media},
     microphone::Failure,
     recognition::{Match, Recognition, Recognizing},
+    recorder::{self, Kind, Running},
     sample,
     settings::Settings,
+    small::Small,
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
@@ -260,6 +262,13 @@ fn rest(app: &mut SomeApp, state: Recognition) {
     app.recognizing = Some(Recognizing::resting(state));
 }
 
+/// Shows the bar of a recording that is this far.
+fn record(app: &mut SomeApp, phase: recorder::Phase, seconds: u64) {
+    let hears = phase != recorder::Phase::Paused;
+    app.recorder.running = Some(Running::shown(phase, seconds, hears));
+    app.small = Some(Small::Recording);
+}
+
 /// Opens a transfer of made-up files in `stage`, from here if it is `sending`.
 fn show_transfer(app: &mut SomeApp, sending: bool, stage: Stage) {
     let transfer = sample::a_transfer(0, sending, stage);
@@ -437,6 +446,16 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.tab = Tab::Tools;
             app.open(Page::Downloader);
         }
+        "recorder" => {
+            app.tab = Tab::Tools;
+            app.open(Page::Recorder);
+            app.recorder = sample::recorder();
+        }
+        "windows" => app.recorder.kind = Kind::Window,
+        "counting" => record(app, recorder::Phase::Counting(3), 0),
+        "recording" => record(app, recorder::Phase::Running, 75),
+        "paused-recording" => record(app, recorder::Phase::Paused, 75),
+        "saving-recording" => record(app, recorder::Phase::Saving, 75),
         "linked" => app.downloader.state = sample::downloads(),
         "type-link" => app.link_input.update(cx, |input, cx| {
             input.set_value("https://example.com/files/example.zip", window, cx)

@@ -653,6 +653,7 @@ impl SomeApp {
                     }
                 }
                 app.look_through_device(cx);
+                app.list_recordings(cx);
                 cx.notify();
             });
         })

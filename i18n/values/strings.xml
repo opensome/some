@@ -329,6 +329,23 @@
     <string name="downloader_error_unreadable">What came is damaged</string>
     <string name="downloader_error_unwritable">It can\'t be saved in its folder</string>
 
+    <!-- The tool that records the screen -->
+    <string name="recorder_title">Screen recorder</string>
+    <string name="recorder_microphone">Microphone</string>
+    <string name="recorder_start">Start recording</string>
+    <string name="recorder_stop">Stop recording</string>
+    <string name="recorder_pause">Pause recording</string>
+    <string name="recorder_resume">Resume recording</string>
+    <string name="recorder_microphone_on">Turn on microphone</string>
+    <string name="recorder_microphone_off">Turn off microphone</string>
+    <!-- Over the list of the recordings that are there -->
+    <string name="recorder_recordings">Recordings</string>
+    <!-- The name of a recording's file, with the date and the time -->
+    <string name="recorder_file_name">Screen recording %1$s</string>
+    <!-- While the end of a recording is being written -->
+    <string name="recorder_saving">Saving</string>
+    <string name="recorder_failed">Couldn\'t record</string>
+
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <!-- Verbs: keeps a part of a song or a video -->
     <string name="media_cut">Cut</string>

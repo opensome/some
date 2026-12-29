@@ -11,6 +11,7 @@ pub mod home;
 pub mod kept;
 pub mod library;
 pub mod music_player;
+pub mod recorder;
 pub mod search;
 pub mod settings;
 pub mod small_window;

@@ -2,6 +2,7 @@ package dev.odest.some.share
 
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -80,7 +81,13 @@ class ShareActivity : ComponentActivity() {
             Toast.makeText(this, R.string.share_unsupported, Toast.LENGTH_SHORT).show()
             return
         }
-        startActivity(media.playIntent(this))
+        try {
+            startActivity(media.playIntent(this))
+        } catch (e: SecurityException) {
+            // The other app named a file without letting this one read it.
+            Log.w("Share", "A shared file can't be read", e)
+            Toast.makeText(this, R.string.media_closed, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**

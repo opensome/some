@@ -415,6 +415,39 @@ what only concerns Windows.
   is sorted, and its permissions. mpv reads on from the old one, which Windows deletes once it is let go of.
 - **Save is always there, and only pressed once something was changed**, so the page never jumps.
 
+## Screen recorder
+
+- **Windows does all of it**: `Windows.Graphics.Capture` gives the pictures, WASAPI the sound, and Media
+  Foundation makes the video. mpv's library has encoders too, but can't hear what the computer plays, nor leave
+  out a pause, and the pictures would have to leave the graphics card for it.
+- **The first encoder that works is taken**, without a question: that of the card that shows the screen, which
+  the pictures don't leave; that of any other card; and Windows' own, on the processor, with 30 pictures a second
+  instead of 60 and at most 1920 pixels a side. A card can have a decoder and no encoder, and one that is
+  listed can still fail. So each has to make a few pictures into a file first, while the user gets ready.
+- **It aims at a quality rather than a size.** A screen that stands still takes next to nothing, and a film as much
+  as it needs. Encoders that only know a bit rate get one.
+- **There are no settings for any of that.** The user chooses what is recorded and what is heard.
+- **What the apps play is recorded, not what the speakers get.** On many computers that has the volume in it,
+  and a recording with the volume at 2% was as good as silent. Windows gives all but the sound of one process,
+  so it is asked for all but one that doesn't exist. Where that isn't there, it is what the speakers get.
+- **With a window, all of the computer's sound is recorded, too.**
+- **Everything is counted in samples of sound since the start**, pictures as well. So both leave out the same
+  pauses and can't drift apart. Windows gives no sound while nothing plays, and no picture while nothing changes:
+  the first is silence, and the last picture is repeated.
+- **The size stays that of the start.** A window that gets another one is put in the middle, as large as it fits.
+- **It is written in parts that play by themselves**, right where it will be, so what there is stays when the
+  app or the computer fails. In the end it is made an ordinary MP4 without being encoded again, unless the app
+  is being closed or there is no room.
+- **It ends by itself** when the window is closed, and before the drive is full.
+- **While it records, the app is a small bar**, the [small window](#small-window) with another shape. Windows
+  keeps it out of what is recorded (`WDA_EXCLUDEFROMCAPTURE`), and the app also out of the picture of the screen
+  on the page. It doesn't grow before the recording is over, whatever is played or asked.
+- **The list is what is in the folder**, `Screen recordings` among the user's videos. Nothing else is kept of
+  them.
+- **The yellow line that Windows draws around what is recorded is gone where it can be.** It is never in the
+  video. Windows 10 always has it, and Windows 11 where "Screenshot borders" is off for apps in its privacy
+  settings.
+
 ## Microphone
 
 - **It is heard as it is (`AUDCLNT_STREAMOPTIONS_RAW`).** The noise suppression many drivers have takes

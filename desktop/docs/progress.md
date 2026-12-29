@@ -87,6 +87,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
   details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
   page was only tried in tests.
+- The screen recorder, from its card in Tools. Tried in the app's window with the pointer, on a computer with two
+  graphics cards of which one has no encoder: the screen and a window, pausing, calling it off, playing one,
+  opening one in the Cut tool, deleting one, closing the window that is recorded, closing the app, and ending
+  its process while it records. Tried without the app's window: a window that gets another size, and each of the
+  three ways to encode. The sound came at most 40 ms from its picture in a film that flashes and beeps. What wasn't
+  tried is a voice, as the microphone there only gives silence, several screens, HDR, a full drive, Windows
+  10, and cards of NVIDIA and Intel.
 - Keyboard shortcuts for what plays, the pages, and the tools, which `?` lists. Tried in the app's window with a silent
   video with two subtitles and silent songs, as a Turkish keyboard sends the keys: each one, held down, after
   a click, after Tab, while typing, with the list open, and in the small window. The chapters were tried with a
@@ -122,6 +129,7 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   written until then is deleted when the app is opened again. Those of the downloader go on without a window.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
+- A recording can't have only the sound of the window that is recorded.
 - Windows' firewall asks about the command line, too, the first time it goes on the network. Sending works
   whatever the answer is, but finds devices sooner if it is allowed. Nothing can be received without that.
 - The pointer only goes away over a video on the full screen, not over one on its page.

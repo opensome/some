@@ -9,6 +9,18 @@
     <string name="recognition_listening_message">Telefonu müziğe yaklaştır.</string>
     <string name="recognition_permission_title">Çevrendeki müzik</string>
     <string name="recognition_permission_message">Çevrende çalan müziği tanımak için mikrofona erişim izni ver.</string>
+
+    <string name="recorder_summary">Ekranını ya da bir uygulamayı sesiyle kaydet.</string>
+    <string name="recorder_sound">Cihaz sesi</string>
+    <string name="recorder_empty">Henüz kayıt yok</string>
+    <string name="recorder_is_recording">Ekran kaydediliyor</string>
+    <string name="recorder_is_paused">Kayıt duraklatıldı</string>
+    <string name="recorder_saved">Kayıt tamamlandı</string>
+    <string name="recorder_stopped_full">Kayıt durdu: neredeyse hiç yer kalmadı</string>
+    <string name="recorder_stopped_broken">Bir hata yüzünden kayıt durdu. O ana kadar kaydedilenler duruyor.</string>
+    <string name="recorder_permission_title">Sesli kayıt</string>
+    <string name="recorder_permission_message">Mikrofona erişim izni ver. Android bu izni cihazın sesi için de istiyor.</string>
+
     <string name="search_verified">Doğrulanmış</string>
 
     <string name="assistant">Asistan</string>

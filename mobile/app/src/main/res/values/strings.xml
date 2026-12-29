@@ -11,6 +11,21 @@
     <string name="recognition_listening_message">Hold your phone near the music.</string>
     <string name="recognition_permission_title">Music around you</string>
     <string name="recognition_permission_message">Allow access to the microphone to identify the music playing around you.</string>
+
+    <!-- The tool that records the screen. Its card says it in one line. -->
+    <string name="recorder_summary">Record your screen or an app with its sound.</string>
+    <!-- What the apps play, as part of a recording -->
+    <string name="recorder_sound">Device sound</string>
+    <string name="recorder_empty">No recordings yet</string>
+    <!-- On the notification while it records, and while that is paused -->
+    <string name="recorder_is_recording">Recording the screen</string>
+    <string name="recorder_is_paused">Recording paused</string>
+    <string name="recorder_saved">Recording saved</string>
+    <string name="recorder_stopped_full">Recording stopped: there is almost no space left</string>
+    <string name="recorder_stopped_broken">Recording stopped because of an error. What was recorded is saved.</string>
+    <string name="recorder_permission_title">Record with sound</string>
+    <string name="recorder_permission_message">Allow access to the microphone. Android asks for it for the sound of the device, too.</string>
+
     <string name="search_verified">Verified</string>
 
     <string name="assistant">Assistant</string>

@@ -290,20 +290,29 @@ impl Scroller {
     /// Takes the mouse for the relative element it is put in last, over everything in it.
     /// Pressing what lies under it still works.
     pub fn wheel(&self) -> impl IntoElement + use<> {
-        self.input(None)
+        self.input(None, false)
+    }
+
+    /// [`Self::wheel`] for a list that can be in a page that scrolls. It goes before the page until it is at its
+    /// end, then the page goes on.
+    pub fn wheel_first(&self) -> impl IntoElement + use<> {
+        self.input(None, true)
     }
 
     /// [`Self::wheel`], and dragging. Let go, it stops at an item, where they come every
     /// `stride`.
     pub fn drag(&self, stride: f32) -> impl IntoElement + use<> {
-        self.input(Some(stride))
+        self.input(Some(stride), false)
     }
 
-    fn input(&self, stride: Option<f32>) -> impl IntoElement + use<> {
+    fn input(&self, stride: Option<f32>, first: bool) -> impl IntoElement + use<> {
         let scroller = self.clone();
         canvas(
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
             move |_, hitbox, window, _| {
+                if first {
+                    scroller.listen_before_page(hitbox.clone(), window);
+                }
                 scroller.listen_to_wheel(hitbox.clone(), window);
                 if let Some(stride) = stride {
                     scroller.listen_to_drag(hitbox, stride, window);
@@ -312,6 +321,36 @@ impl Scroller {
         )
         .absolute()
         .inset_0()
+    }
+
+    /// What is drawn last hears of the wheel first, which is the page around this. Only before that, in the capture phase,
+    /// it is the other way round.
+    fn listen_before_page(&self, hitbox: Hitbox, window: &mut Window) {
+        let scroller = self.clone();
+        let view = window.current_view();
+        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+            if phase != DispatchPhase::Capture || !hitbox.should_handle_scroll(window) {
+                return;
+            }
+            let axis = scroller.axis;
+            let (along, across) = match event.delta {
+                ScrollDelta::Lines(lines) => (lines.along(axis), lines.along(axis.invert())),
+                ScrollDelta::Pixels(by) => (by.along(axis).into(), by.along(axis.invert()).into()),
+            };
+            let from = scroller.goal();
+            if along.abs() <= f32::abs(across) || scroller.limit(from + along) == from {
+                return;
+            }
+            cx.stop_propagation();
+            if matches!(event.delta, ScrollDelta::Lines(_)) {
+                scroller.glide(scroller.wheel_target(along), view, window, cx);
+            } else {
+                // A touchpad is smooth by itself.
+                scroller.stop();
+                scroller.put(scroller.limit(scroller.offset() + along));
+                cx.notify(view);
+            }
+        });
     }
 
     fn listen_to_wheel(&self, hitbox: Hitbox, window: &mut Window) {

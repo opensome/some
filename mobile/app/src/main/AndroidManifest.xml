@@ -31,7 +31,9 @@
 
     <!--
         Identifying a song listens to it through the microphone, only while the panel that does it
-        is open. The audio isn't kept or sent; only its fingerprint is.
+        is open. The audio isn't kept or sent; only its fingerprint is. Recordings of the screen have
+        what it hears if the user turns that on, and Android asks for it before what the apps play
+        can be recorded, too.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The rest of the app works without one; the tool is left out on devices that have none. -->
@@ -49,6 +51,10 @@
     <!-- Files on their way keep moving while the app is away and the screen is off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- The screen is recorded, on the user's word each time, also with the microphone, while other apps are open. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Music and videos keep playing in the background, with their media notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -273,6 +279,12 @@
             android:name=".download.LinkDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Records the screen, and has the buttons for that in its notification. -->
+        <service
+            android:name=".recorder.RecorderService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
 
         <!-- Runs downloads, which WorkManager moves into the foreground while they last. -->
         <service

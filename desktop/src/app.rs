@@ -38,9 +38,10 @@ use crate::{
     media::{Items, Media},
     pictures::{self, logo},
     recognition::Recognizing,
+    recorder::Recorder,
     screens,
     settings::Settings,
-    small::{self, Spots},
+    small::{self, Small, Spots},
     source::Services,
     subscriptions::Subscriptions,
     sync::Syncing,
@@ -117,6 +118,8 @@ pub enum Page {
     Moving(u64),
     /// Downloading what links lead to.
     Downloader,
+    /// Recording the screen or a window.
+    Recorder,
     /// Making a new file of a song or a video.
     Bench(Tool),
 }
@@ -138,6 +141,7 @@ impl Page {
             Self::PickedFiles => texts::transfer_picked(),
             Self::Moving(_) => texts::transfer_title(),
             Self::Downloader => texts::downloader_title(),
+            Self::Recorder => texts::recorder_title(),
             Self::Bench(tool) => tool.name(),
         }
     }
@@ -365,6 +369,7 @@ pub struct SomeApp {
     pub transfers: Transfers,
     pub downloader: LinkDownloads,
     pub bench: Bench,
+    pub recorder: Recorder,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -426,7 +431,7 @@ pub struct SomeApp {
     /// Whether the window was last told to. It only does it a moment later.
     pub full_screen: bool,
     /// What the window is small for, while it is.
-    pub small: Option<Player>,
+    pub small: Option<Small>,
     /// Where it was then.
     pub spots: Spots,
     /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
@@ -561,6 +566,8 @@ impl SomeApp {
         cx.on_release(|app, _| {
             app.keep_position();
             app.keep_spots();
+            // It is only gone once its file is whole.
+            app.recorder.running = None;
         })
         .detach();
         cx.observe_window_bounds(window, |app, window, _| app.note_spot(window))
@@ -590,6 +597,7 @@ impl SomeApp {
             transfers: Transfers::default(),
             downloader: LinkDownloads::default(),
             bench: Bench::new(window, cx),
+            recorder: Recorder::default(),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -798,7 +806,9 @@ impl SomeApp {
     /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
     /// themselves.
     pub fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.small.is_some() {
+        if self.small == Some(Small::Recording) {
+            self.call_off_recording();
+        } else if self.small.is_some() {
             self.grow(cx);
         } else if self.is_addressed() {
             // It wants an answer rather than to be left.
@@ -1132,6 +1142,10 @@ impl SomeApp {
         // The right Alt of many keyboards arrives with Ctrl, and types.
         let ctrl = held.secondary(cx) && !held.alt;
         let small = self.small.is_some();
+        if self.small == Some(Small::Recording) && stroke.key != "escape" {
+            // What plays would be heard in it.
+            return;
+        }
         if small
             && !matches!(
                 stroke.key.as_str(),
@@ -1450,7 +1464,8 @@ impl SomeApp {
 
     /// Whether a video or a Short is the page, or what the small window shows.
     fn shows_video(&self) -> bool {
-        (self.player_open || self.small.is_some()) && self.has_film()
+        let is_small = self.small.is_some_and(|small| small != Small::Recording);
+        (self.player_open || is_small) && self.has_film()
     }
 
     /// The rail of a wide window, beside the page.
@@ -1485,6 +1500,7 @@ impl SomeApp {
             Some(Page::PickedFiles) => screens::transfer::picked(self, ui),
             Some(Page::Moving(id)) => screens::transfer::moving(self, ui, *id),
             Some(Page::Downloader) => screens::downloader::page(self, ui, cx),
+            Some(Page::Recorder) => screens::recorder::page(self, ui),
             Some(Page::Bench(_)) => screens::bench::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
@@ -1762,6 +1778,7 @@ impl Render for SomeApp {
         theme::apply(self.settings.theme, window, cx);
         self.follow_device(window, cx);
         self.follow_bench(window, cx);
+        self.follow_recorder(window, cx);
 
         let width = design_width(window);
         // In dp too, which are larger where Windows makes text larger.
@@ -1770,7 +1787,10 @@ impl Render for SomeApp {
             // The pages stay laid out for the window that comes back.
             let mut ui = self.ui.sized(width, height);
             ui.wide = self.is_wide();
-            let small = screens::small_window::small_window(self, &ui, window, cx);
+            let small = match self.small {
+                Some(Small::Recording) => screens::recorder::bar(self, &ui),
+                _ => screens::small_window::small_window(self, &ui, window, cx),
+            };
             return self.root(cx).child(small);
         }
         self.width = width;
@@ -2153,7 +2173,7 @@ mod tests {
         assert!(!hear(false, cx));
         app.update(cx, |app, _| {
             app.player_open = false;
-            app.small = Some(Player::Music);
+            app.small = Some(Small::Music);
         });
         assert!(!hear(false, cx), "it has no room for it");
         app.update(cx, |app, _| app.small = None);
@@ -2729,6 +2749,37 @@ mod tests {
             assert_eq!(middle(cx, "music_note"), before);
         }
         assert!(app.read_with(cx, |app, _| offset(app, "video-results")) < 0.);
+    }
+
+    #[gpui_kit::test]
+    fn a_list_in_a_page_scrolls_before_the_page(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(1280.), px(600.)));
+        app.update(cx, |app, cx| {
+            app.recorder = sample::recorder();
+            app.recorder.kind = crate::recorder::Kind::Window;
+            app.open(Page::Recorder);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let over = middle(cx, "to-record");
+        let offsets = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                (offset(app, "to-record"), offset(app, "recorder"))
+            })
+        };
+        let wheel = ScrollDelta::Lines(point(0., -3.));
+        let touchpad = ScrollDelta::Pixels(point(px(0.), px(-20.)));
+        scroll(cx, over, touchpad);
+        assert_eq!(offsets(cx), (-20., 0.));
+        scroll(cx, over, wheel);
+        let (list, page) = offsets(cx);
+        assert!(list < -20. && page == 0., "{list} {page}");
+        for _ in 0..20 {
+            scroll(cx, over, wheel);
+        }
+        let (end, page) = offsets(cx);
+        assert!(end <= list && page < 0., "the page goes on: {end} {page}");
     }
 
     /// How far the list `key` of the page that is shown is scrolled.
@@ -3859,6 +3910,7 @@ mod tests {
     #[gpui_kit::test]
     fn every_page_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
+        app.update(cx, |app, _| app.recorder = sample::recorder());
         let (folder, songs, videos) = app.read_with(cx, |app, _| {
             let folder = app.device.groups(2)[0].page();
             let own = |videos, index| sample::playlist(app, videos, index);
@@ -3887,6 +3939,7 @@ mod tests {
                     Some(Page::Kept(Kept::WatchLater)),
                     Some(Page::Kept(songs)),
                     Some(Page::Kept(videos)),
+                    Some(Page::Recorder),
                     folder.clone(),
                 ] {
                     app.update(cx, |app, cx| {

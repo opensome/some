@@ -10,8 +10,9 @@ use windows::{
     Win32::{
         Foundation::{HANDLE, HGLOBAL, HWND},
         Globalization::{
-            CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserPreferredUILanguages,
-            LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME, NORM_LINGUISTIC_CASING,
+            CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_SHORTDATE, GetDateFormatEx,
+            GetTimeFormatEx, GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
+            NORM_LINGUISTIC_CASING, TIME_FORMAT_FLAGS,
         },
         System::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
@@ -22,11 +23,12 @@ use windows::{
         UI::{
             Shell::DROPFILES,
             WindowsAndMessaging::{
-                FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx, ShowCursor,
+                FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx, SetWindowDisplayAffinity,
+                ShowCursor, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
             },
         },
     },
-    core::{Error, HSTRING, Owned, PCWSTR, PWSTR, Result},
+    core::{Error, HSTRING, Owned, PCWSTR, PWSTR, Result, w},
 };
 
 use crate::computer::text;
@@ -45,6 +47,43 @@ pub fn handle(window: &Window) -> Option<HWND> {
         Ok(RawWindowHandle::Win32(handle)) => Some(HWND(handle.hwnd.get() as _)),
         _ => None,
     }
+}
+
+/// Keeps `window` out of what is recorded of the screen, although the user sees it, or lets it be in there
+/// again.
+pub fn hide_from_recordings(window: HWND, hidden: bool) {
+    let what = match hidden {
+        true => WDA_EXCLUDEFROMCAPTURE,
+        false => WDA_NONE,
+    };
+    // SAFETY: the window is one of the app.
+    if let Err(error) = unsafe { SetWindowDisplayAffinity(window, what) } {
+        log::warn!("the window is in what is recorded: {error}");
+    }
+}
+
+/// The date and the time as the user writes them, for the name of a file.
+pub fn date_and_time() -> String {
+    let (mut date, mut time) = ([0; 64], [0; 16]);
+    // SAFETY: the bindings pass the length of the buffers along.
+    unsafe {
+        GetDateFormatEx(
+            PCWSTR::null(),
+            DATE_SHORTDATE,
+            None,
+            None,
+            Some(&mut date),
+            None,
+        );
+        GetTimeFormatEx(
+            PCWSTR::null(),
+            TIME_FORMAT_FLAGS(0),
+            None,
+            w!("HH.mm"),
+            Some(&mut time),
+        );
+    }
+    format!("{} {}", text(&date).replace(['/', ':'], "."), text(&time))
 }
 
 /// Has the button of `window` in the taskbar flash until the user comes to it.

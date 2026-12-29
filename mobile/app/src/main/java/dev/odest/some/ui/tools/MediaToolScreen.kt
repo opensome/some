@@ -1,5 +1,6 @@
 package dev.odest.some.ui.tools
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -172,12 +173,14 @@ internal val MediaTool.shape: RoundedPolygon
  * A [tool] that makes a new file of one of the user's songs or videos. First the file is chosen, then
  * it shows with what can be chosen of it. It opens over the Tools tab.
  *
+ * @param file A video that is already chosen, such as on the page it was made on. Going back from it leads there.
  * @param onPlay Called to play the new file.
  * @param onOpenLibrary Called to show the side of the library that the new file is on.
  */
 @Composable
 internal fun MediaToolScreen(
     tool: MediaTool,
+    file: Uri?,
     bottomPadding: Dp,
     onBack: () -> Unit,
     onPlay: (NewMedia) -> Unit,
@@ -194,12 +197,13 @@ internal fun MediaToolScreen(
         viewModel.show(tool)
         onDispose { viewModel.hide(comesBack = activity?.isChangingConfigurations == true) }
     }
+    LaunchedEffect(viewModel, file) { if (file != null && viewModel.job.value?.media?.uri != file) viewModel.open(tool, file) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.pausePreview() }
     LaunchedEffect(viewModel) {
         viewModel.troubles.collect { Toast.makeText(context, it.text, Toast.LENGTH_SHORT).show() }
     }
     // From a file back to where it was chosen, but a file that is being written is left to that.
-    val back = { if (job == null || job.progress != null) onBack() else viewModel.close() }
+    val back = { if (job == null || job.progress != null || file != null) onBack() else viewModel.close() }
     BackHandler(onBack = back)
     val places = rememberSaveableStateHolder()
 

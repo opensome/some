@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, atomic::AtomicBool},
 };
 
-use image::RgbaImage;
+use image::{Rgba, RgbaImage};
 use some_core::{
     File, Origin, Page, Saving, Store, Subscription, downloader,
     hls::{Subtitles, Tracks},
@@ -31,6 +31,8 @@ use crate::{
     library::Keeper,
     local::{self, Found},
     media::{Items, Media},
+    pictures::to_image,
+    recorder::{Choice, Recorder, Target},
     source::{About, Between, Of, Part, Query, Services, Shelf, Source},
     words,
 };
@@ -50,11 +52,65 @@ pub fn services() -> Services {
         plays: false,
         folders: None,
         saved: None,
+        recordings: None,
         nearby: None,
         downloader: None,
         sync: None,
         microphone: |_| Ok(()),
     }
+}
+
+/// A screen and windows with nothing real on them, and what was recorded of them.
+pub fn recorder() -> Recorder {
+    let picture = |hue: u32| {
+        let mut picture = RgbaImage::from_pixel(640, 360, Rgba([32, 34, 44, 255]));
+        for (x, y, pixel) in picture.enumerate_pixels_mut() {
+            if (40..600).contains(&x) && (40..300).contains(&y) {
+                let part = (x / 4 + y / 3 + hue * 60) as u8;
+                *pixel = Rgba([60 + part / 3, 80 + part / 4, 150 - part / 5, 255]);
+            }
+        }
+        Some(Arc::new(to_image(picture)))
+    };
+    let choice = |target, name: &str, hue| Choice {
+        target,
+        name: name.to_owned().into(),
+        picture: picture(hue),
+    };
+    let names = [
+        "Example browser",
+        "Example game",
+        "Notes",
+        "Example editor",
+        "Files",
+    ];
+    let windows = names.iter().enumerate();
+    let made = videos(3)
+        .to_vec()
+        .into_iter()
+        .enumerate()
+        .map(|(index, media)| {
+            let Media::Video(video) = media else {
+                return media;
+            };
+            Media::Video(Video {
+                title: format!("Screen recording 12.28.2026 12.{}", 40 - index),
+                file: Some(File {
+                    path: format!("C:/Example/{index}.mp4").into(),
+                    size: 48_000_000,
+                    added: 0,
+                }),
+                ..video
+            })
+        });
+    let mut recorder = Recorder::default();
+    recorder.screens = vec![choice(Target::Screen(1), "Screen 1", 0)];
+    recorder.windows = windows
+        .map(|(index, name)| choice(Target::Window(index as isize), name, index as u32))
+        .collect();
+    recorder.looked = true;
+    recorder.made = made.collect();
+    recorder
 }
 
 /// Downloads in each state one can be in, of files that nobody has.

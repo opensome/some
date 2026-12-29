@@ -3,9 +3,9 @@ use gpui_kit_material::prelude::*;
 
 use crate::{app::SomeApp, bench::Tool, dimens::*, ui::*};
 
-/// What the app can do besides playing. Song recognition, file transfer, and the downloader have large
-/// cards, side by side where there is room, over smaller ones for what is done to a file, which are a list
-/// in a narrow window. A tool opens over the page: in a dialog if it is done in a moment, or as a page of its own.
+/// What the app can do besides playing. Song recognition, file transfer, the downloader, and the
+/// screen recorder have large cards, two by two where there is room, over smaller ones for what is done
+/// to a file, which are a list in a narrow window. A tool opens over the page: in a dialog if it is done in a moment, or as a page of its own.
 pub fn page(ui: &Ui) -> Div {
     /// The least a large card needs, and a small one, whose words are beside its shape.
     const LARGE_MIN: f32 = 200.;
@@ -34,12 +34,16 @@ pub fn page(ui: &Ui) -> Div {
         texts::downloader_summary(),
         ui.act(|app: &mut SomeApp, _, cx| app.open_downloads(cx)),
     );
-    // One alone in a row would look as if it was more than the others.
-    let abreast = match card_columns(ui.content(), LARGE_MIN) {
-        1 | 2 => 1,
-        _ => 3,
-    };
-    // Of these there are four, for which it is the same.
+    let recorder = large_card(
+        ui,
+        "recorder",
+        (ShapeKind::Cookie7Sided, "screen_record"),
+        texts::recorder_title(),
+        texts::recorder_summary(),
+        ui.act(|app: &mut SomeApp, _, _| app.open_recorder()),
+    );
+    // There are four of both. One alone in a row would look as if it was more than the others.
+    let abreast = card_columns(ui.content(), LARGE_MIN).min(2) as u16;
     let columns = match card_columns(ui.content(), CARD_MIN) {
         1 => 1,
         2 | 3 => 2,
@@ -50,7 +54,8 @@ pub fn page(ui: &Ui) -> Div {
     let large = grid(abreast)
         .child(recognition)
         .child(transfer)
-        .child(downloader);
+        .child(downloader)
+        .child(recorder);
     let others = if columns == 1 {
         segments(Tool::ALL.len(), |index, corners| {
             tool_row(ui, Tool::ALL[index], corners)

@@ -113,7 +113,7 @@ pub fn free_space(folder: &Path) -> Option<u64> {
 
 /// Puts the file `new` in the place of the one at `path`, whose name, permissions, and age it takes
 /// over. Both have to be on the same drive. Whatever goes wrong, there is a whole file at `path`.
-fn replace(path: &Path, new: &Path) -> Result<()> {
+pub fn replace(path: &Path, new: &Path) -> Result<()> {
     // Without a place for the old one, Windows can lose it halfway.
     let old = new.with_extension("old");
     let [at, by, aside] = [path, new, &old].map(|path| HSTRING::from(path.as_os_str()));

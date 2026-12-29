@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -29,6 +30,7 @@ import dev.odest.some.widget.SearchWidget
 import dev.odest.some.widget.publishWidgetPreviews
 import dev.odest.some.media.SongCorrections
 import dev.odest.some.recognition.RecognitionTileService
+import dev.odest.some.recorder.Recorder
 import dev.odest.some.transfer.Transfers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,6 +53,11 @@ class MainActivity : ComponentActivity() {
             intent.transfer()?.let { Transfers.opened.value = it }
         }
         lifecycleScope.launch { SongCorrections.finish(applicationContext) }
+        lifecycleScope.launch { Recorder.leaving.collect { moveTaskToBack(true) } }
+        lifecycleScope.launch {
+            // While the app is away, a notification says it.
+            Recorder.news.collect { if (Recorder.isAppShown) Toast.makeText(this@MainActivity, it.text, Toast.LENGTH_LONG).show() }
+        }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
         // Nothing else redraws Search: if the app was stopped while drawing it, as after an update,
         // it would be left loading. Now playing is redrawn by the player's state, which doesn't
@@ -88,6 +95,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Recorder.isAppShown = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) Recorder.isAppShown = false
     }
 
     /**
