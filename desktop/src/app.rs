@@ -2751,6 +2751,37 @@ mod tests {
         assert!(app.read_with(cx, |app, _| offset(app, "video-results")) < 0.);
     }
 
+    #[gpui_kit::test]
+    fn a_list_in_a_page_scrolls_before_the_page(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(1280.), px(600.)));
+        app.update(cx, |app, cx| {
+            app.recorder = sample::recorder();
+            app.recorder.kind = crate::recorder::Kind::Window;
+            app.open(Page::Recorder);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let over = middle(cx, "to-record");
+        let offsets = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                (offset(app, "to-record"), offset(app, "recorder"))
+            })
+        };
+        let wheel = ScrollDelta::Lines(point(0., -3.));
+        let touchpad = ScrollDelta::Pixels(point(px(0.), px(-20.)));
+        scroll(cx, over, touchpad);
+        assert_eq!(offsets(cx), (-20., 0.));
+        scroll(cx, over, wheel);
+        let (list, page) = offsets(cx);
+        assert!(list < -20. && page == 0., "{list} {page}");
+        for _ in 0..20 {
+            scroll(cx, over, wheel);
+        }
+        let (end, page) = offsets(cx);
+        assert!(end <= list && page < 0., "the page goes on: {end} {page}");
+    }
+
     /// How far the list `key` of the page that is shown is scrolled.
     fn offset(app: &SomeApp, key: &'static str) -> f32 {
         let mut ui = app.ui.clone();

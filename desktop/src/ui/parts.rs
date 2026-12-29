@@ -315,7 +315,7 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div
         )
 }
 
-/// A list that scrolls on its own beside or over a page, in the room its parent gives it.
+/// A list that scrolls on its own beside, over, or in a page, in the room its parent gives it.
 pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
     let scroller = ui.scroll(key);
     div()
@@ -332,7 +332,7 @@ pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
                 .track_scroll(&scroller.handle)
                 .child(content),
         )
-        .child(scroller.wheel())
+        .child(scroller.wheel_first())
 }
 
 /// What a page is about, such as an album: its cover, name, and buttons.
