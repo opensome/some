@@ -2871,7 +2871,6 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "accesskit 0.24.1",
  "anyhow",
@@ -2886,13 +2885,13 @@ dependencies = [
  "futures-concurrency",
  "getrandom 0.3.4",
  "gpui-macros",
- "gpui_bench_metrics 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
- "gpui_http_client 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
- "gpui_refineable 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_bench_metrics 0.3.0",
+ "gpui_http_client 0.3.0",
+ "gpui_refineable 0.3.0",
  "gpui_scheduler",
- "gpui_shared_string 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_shared_string 0.3.0",
  "gpui_sum_tree",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "heapless",
  "icu_segmenter",
  "image",
@@ -3472,7 +3471,6 @@ checksum = "94c4246166376753d28ba209629c4176839820bb8ca4c946dd9c0c2eee565cfc"
 [[package]]
 name = "gpui-macros"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -3514,8 +3512,6 @@ dependencies = [
 [[package]]
 name = "gpui_bench_metrics"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89df62468082126ca5285a4dfe8c4ede72be81cb344f64c78b2a8827d7273123"
 dependencies = [
  "anyhow",
  "criterion",
@@ -3526,12 +3522,22 @@ dependencies = [
 [[package]]
 name = "gpui_bench_metrics"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89df62468082126ca5285a4dfe8c4ede72be81cb344f64c78b2a8827d7273123"
 dependencies = [
  "anyhow",
  "criterion",
  "libc",
  "perf-event2",
+]
+
+[[package]]
+name = "gpui_derive_refineable"
+version = "0.3.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3546,13 +3552,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_derive_refineable"
+name = "gpui_http_client"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
+ "anyhow",
+ "bytes",
+ "futures",
+ "http",
+ "http-body",
+ "log",
+ "parking_lot 0.12.5",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "url",
 ]
 
 [[package]]
@@ -3575,27 +3588,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_http_client"
-version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
-dependencies = [
- "anyhow",
- "bytes",
- "futures",
- "http",
- "http-body",
- "log",
- "parking_lot 0.12.5",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "url",
-]
-
-[[package]]
 name = "gpui_platform"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -3611,7 +3605,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_apple"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "anyhow",
  "async-task",
@@ -3625,7 +3618,7 @@ dependencies = [
  "etagere 0.2.15",
  "futures",
  "gpui",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "image",
  "libc",
  "log",
@@ -3650,7 +3643,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_ios"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -3671,7 +3663,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_linux"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "accesskit 0.24.1",
  "accesskit_unix 0.22.1",
@@ -3684,9 +3675,9 @@ dependencies = [
  "filedescriptor",
  "futures",
  "gpui",
- "gpui_http_client 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_http_client 0.3.0",
  "gpui_renderer_wgpu",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "libc",
  "log",
  "notify-rust",
@@ -3714,7 +3705,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_macos"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "accesskit 0.24.1",
  "accesskit_macos 0.26.3",
@@ -3730,7 +3720,7 @@ dependencies = [
  "gpui",
  "gpui_platform_apple",
  "gpui_scheduler",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "image",
  "itertools 0.14.0",
  "log",
@@ -3753,17 +3743,16 @@ dependencies = [
 [[package]]
 name = "gpui_platform_web"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "anyhow",
  "async-channel",
  "console_error_panic_hook",
  "futures",
  "gpui",
- "gpui_http_client 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_http_client 0.3.0",
  "gpui_renderer_wgpu",
  "gpui_scheduler",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "js-sys",
  "log",
  "parking_lot 0.12.5",
@@ -3783,7 +3772,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "accesskit 0.24.1",
  "accesskit_windows 0.34.0",
@@ -3793,7 +3781,7 @@ dependencies = [
  "gpui",
  "gpui_renderer_d3d11",
  "gpui_scheduler",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "image",
  "itertools 0.14.0",
  "log",
@@ -3811,6 +3799,13 @@ dependencies = [
 [[package]]
 name = "gpui_refineable"
 version = "0.3.0"
+dependencies = [
+ "gpui_derive_refineable 0.3.0",
+]
+
+[[package]]
+name = "gpui_refineable"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "924741e3deba138f55e8801224f068d6a9c9c5241f05b641d29e1a5589f9c40f"
 dependencies = [
@@ -3818,23 +3813,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_refineable"
-version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
-dependencies = [
- "gpui_derive_refineable 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
-]
-
-[[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "anyhow",
  "etagere 0.2.15",
  "find-msvc-tools",
  "gpui",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "image",
  "itertools 0.14.0",
  "log",
@@ -3845,14 +3831,13 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_wgpu"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "anyhow",
  "bytemuck",
  "cosmic-text",
  "etagere 0.2.15",
  "gpui",
- "gpui_util 0.3.0 (git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f)",
+ "gpui_util 0.3.0",
  "image",
  "itertools 0.14.0",
  "js-sys",
@@ -3873,7 +3858,6 @@ dependencies = [
 [[package]]
 name = "gpui_scheduler"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "async-task",
  "backtrace",
@@ -3888,8 +3872,6 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c978d41b4790e369ce7b8162a99d4a37eca58e289058caeef73f3d5fe1a2d4c"
 dependencies = [
  "schemars",
  "serde",
@@ -3899,7 +3881,8 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c978d41b4790e369ce7b8162a99d4a37eca58e289058caeef73f3d5fe1a2d4c"
 dependencies = [
  "schemars",
  "serde",
@@ -3909,7 +3892,6 @@ dependencies = [
 [[package]]
 name = "gpui_sum_tree"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
 dependencies = [
  "heapless",
  "rayon",
@@ -3918,8 +3900,6 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a095d367b36e56d5923ca5fbae008dc35a9b59d18469e00b5847a1a1ca5d90aa"
 dependencies = [
  "anyhow",
  "log",
@@ -3930,7 +3910,8 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.3.0"
-source = "git+https://github.com/opensome/gpui?rev=e31d357f39a04684bd5966c95b87f480a602ea6f#e31d357f39a04684bd5966c95b87f480a602ea6f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a095d367b36e56d5923ca5fbae008dc35a9b59d18469e00b5847a1a1ca5d90aa"
 dependencies = [
  "anyhow",
  "log",

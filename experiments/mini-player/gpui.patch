@@ -1,0 +1,1083 @@
+diff --git a/crates/gpui/src/app.rs b/crates/gpui/src/app.rs
+index f1a55cb5..0764c68e 100644
+--- a/crates/gpui/src/app.rs
++++ b/crates/gpui/src/app.rs
+@@ -1936,6 +1936,14 @@ impl App {
+         })
+     }
+ 
++    /// Gives up the graphics device, with all the memory it takes in this
++    /// process, until a window has something to draw. The windows show their
++    /// last frame meanwhile. Returns whether it was given up: not every platform
++    /// can, and it must not be asked for while a window is drawn.
++    pub fn rest(&self) -> bool {
++        self.platform.rest()
++    }
++
+     /// Returns the current thermal state of the system.
+     pub fn thermal_state(&self) -> ThermalState {
+         self.platform.thermal_state()
+diff --git a/crates/gpui/src/platform.rs b/crates/gpui/src/platform.rs
+index 86cb3228..2b7fe7a0 100644
+--- a/crates/gpui/src/platform.rs
++++ b/crates/gpui/src/platform.rs
+@@ -415,6 +415,10 @@ pub trait Platform: 'static {
+             "this platform cannot switch between headless and windowed modes"
+         )))
+     }
++    /// See [`App::rest`](crate::App::rest).
++    fn rest(&self) -> bool {
++        false
++    }
+     fn restart(&self, binary_path: Option<PathBuf>, arguments: Vec<OsString>);
+     fn activate(&self, ignoring_other_apps: bool);
+     /// Sets the initial or current activation policy. Has no effect outside macOS.
+diff --git a/crates/gpui_platform_windows/src/gpui_platform_windows.rs b/crates/gpui_platform_windows/src/gpui_platform_windows.rs
+index 95dc1fbf..b7483042 100644
+--- a/crates/gpui_platform_windows/src/gpui_platform_windows.rs
++++ b/crates/gpui_platform_windows/src/gpui_platform_windows.rs
+@@ -11,6 +11,8 @@ mod events;
+ mod graphics;
+ mod keyboard;
+ mod platform;
++#[cfg(feature = "d3d11")]
++mod still;
+ mod system_notifications;
+ mod system_settings;
+ mod util;
+diff --git a/crates/gpui_platform_windows/src/platform.rs b/crates/gpui_platform_windows/src/platform.rs
+index e8cd2a7f..49e78804 100644
+--- a/crates/gpui_platform_windows/src/platform.rs
++++ b/crates/gpui_platform_windows/src/platform.rs
+@@ -58,8 +58,6 @@ pub struct WindowsPlatform {
+     raw_window_handles: Arc<RwLock<SmallVec<[TrackedWindow; 4]>>>,
+     /// The windowing mode to start in, applied when `run` starts. Windowed when unset.
+     initial_windowing: RefCell<Option<WindowingRequest>>,
+-    /// Set to stop the current `VSyncProvider` thread, which runs while windowed.
+-    vsync_stop: RefCell<Option<Arc<AtomicBool>>>,
+     // The below members will never change throughout the entire lifecycle of the app.
+     /// Created with `headless()`: never windowed, and without a real text system.
+     headless: bool,
+@@ -99,6 +97,15 @@ pub(crate) struct WindowsPlatformState {
+     /// thread; see [`DrawCoordinator`].
+     pub(crate) draw_coordinator: Rc<DrawCoordinator>,
+     graphics: RefCell<Option<GraphicsSession>>,
++    /// Set to stop the current `VSyncProvider` thread, which runs while windowed.
++    vsync_stop: RefCell<Option<Arc<AtomicBool>>>,
++    frame_demand: Arc<FrameDemand>,
++    /// Whether the graphics session was given up until a window has something to draw.
++    resting: Cell<bool>,
++    /// The platform's window and whether there is no DirectComposition, for when
++    /// the session is taken back.
++    #[cfg_attr(not(feature = "d3d11"), allow(dead_code))]
++    attached: Cell<(HWND, bool)>,
+     low_power_mode_enabled: Cell<bool>,
+ }
+ 
+@@ -130,6 +137,10 @@ impl WindowsPlatformState {
+             cursor_visible: Arc::new(AtomicBool::new(true)),
+             draw_coordinator: Rc::new(DrawCoordinator::new()),
+             graphics: RefCell::new(None),
++            vsync_stop: RefCell::new(None),
++            frame_demand: Arc::default(),
++            resting: Cell::new(false),
++            attached: Cell::default(),
+             low_power_mode_enabled: Cell::new(false),
+             menus: RefCell::new(Vec::new()),
+         }
+@@ -277,7 +288,6 @@ impl WindowsPlatform {
+             handle,
+             raw_window_handles,
+             initial_windowing: RefCell::new(None),
+-            vsync_stop: RefCell::new(None),
+             headless,
+             icon,
+             background_executor,
+@@ -309,6 +319,8 @@ impl WindowsPlatform {
+     }
+ 
+     fn generate_creation_info(&self) -> Result<WindowCreationInfo> {
++        #[cfg(feature = "d3d11")]
++        self.inner.wake();
+         let graphics = self
+             .inner
+             .state
+@@ -397,7 +409,7 @@ impl WindowsPlatform {
+     }
+ 
+     fn is_windowed(&self) -> bool {
+-        self.inner.state.graphics.borrow().is_some()
++        self.inner.state.graphics.borrow().is_some() || self.inner.state.resting.get()
+     }
+ 
+     /// Connects in the initial windowing mode, before the app finishes launching.
+@@ -419,104 +431,11 @@ impl WindowsPlatform {
+             log::info!("starting headless: {error:#}");
+             return;
+         }
+-        self.attach_gpu()
++        self.inner
++            .attach_gpu(self.handle, self.disable_direct_composition)
+             .unwrap_or_else(|error| panic!("failed to initialize graphics: {error:#}"));
+     }
+ 
+-    fn attach_gpu(&self) -> Result<()> {
+-        let graphics = GraphicsSession::new(self.disable_direct_composition)?;
+-        let platform_window: SafeHwnd = self.handle.into();
+-        let validation_number = WPARAM(self.inner.validation_number);
+-        let device_monitor = graphics.device_monitor(move |recovered| {
+-            // The UI thread must finish installing this borrowed snapshot before the
+-            // monitor resumes. Posting the pointer instead would outlive the borrow.
+-            unsafe {
+-                SendMessageW(
+-                    platform_window.as_raw(),
+-                    WM_GPUI_GPU_DEVICE_LOST,
+-                    Some(validation_number),
+-                    Some(LPARAM(std::ptr::from_ref(recovered) as isize)),
+-                );
+-            }
+-            std::thread::sleep(std::time::Duration::from_millis(200));
+-            unsafe {
+-                SendMessageW(
+-                    platform_window.as_raw(),
+-                    WM_GPUI_FORCE_UPDATE_WINDOW,
+-                    Some(validation_number),
+-                    None,
+-                );
+-            }
+-        });
+-        *self.inner.state.graphics.borrow_mut() = Some(graphics);
+-        self.begin_vsync_thread(device_monitor);
+-        Ok(())
+-    }
+-
+-    /// Stops vsync and releases the graphics session. No window may be open.
+-    fn detach_gpu(&self) {
+-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
+-            // Not joined: the thread can be sending this thread a message. It exits after its
+-            // next vsync, and drops its reference to the devices then.
+-            stop.store(true, Ordering::Release);
+-        }
+-        self.inner.state.graphics.borrow_mut().take();
+-    }
+-
+-    fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
+-        let stop = Arc::new(AtomicBool::new(false));
+-        *self.vsync_stop.borrow_mut() = Some(stop.clone());
+-        let validation_number = self.inner.validation_number;
+-        let all_windows = Arc::downgrade(&self.raw_window_handles);
+-
+-        std::thread::Builder::new()
+-            .name("VSyncProvider".to_owned())
+-            .spawn(move || {
+-                let vsync_provider = VSyncProvider::new();
+-                loop {
+-                    let signal_source = vsync_provider.wait_for_vsync();
+-                    let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
+-                    if stop.load(Ordering::Acquire) {
+-                        break;
+-                    }
+-                    if let Err(err) = device_monitor() {
+-                        panic!("Device lost: {err}");
+-                    }
+-                    let Some(all_windows) = all_windows.upgrade() else {
+-                        break;
+-                    };
+-                    for hwnd in all_windows.read().iter() {
+-                        let presentable = is_window_presentable(hwnd.as_raw());
+-                        if hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable {
+-                            unsafe {
+-                                PostMessageW(
+-                                    Some(hwnd.as_raw()),
+-                                    WM_GPUI_PRESENTABILITY_CHANGED,
+-                                    WPARAM(validation_number),
+-                                    LPARAM(0),
+-                                )
+-                            }
+-                            .log_err();
+-                        }
+-                        if let Some(signal_at) = signal_at {
+-                            if presentable {
+-                                hwnd.frame_signal.record(signal_at, signal_source);
+-                            } else {
+-                                // Hidden, minimized or cloaked windows may not
+-                                // paint until shown, so don't latch a signal.
+-                                hwnd.frame_signal.take();
+-                            }
+-                        }
+-                        unsafe {
+-                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
+-                                .ok()
+-                                .log_err();
+-                        }
+-                    }
+-                }
+-            })
+-            .unwrap();
+-    }
+ }
+ 
+ fn encode_restart_arguments(arguments: &[OsString]) -> OsString {
+@@ -649,16 +568,24 @@ impl Platform for WindowsPlatform {
+         Task::ready(match request {
+             WindowingRequest::Headless if !windowed => Err(anyhow!("already headless")),
+             WindowingRequest::Headless => {
+-                self.detach_gpu();
++                self.inner.detach_gpu();
+                 Ok(())
+             }
+             WindowingRequest::Windowed(_) if windowed => Err(anyhow!("already windowed")),
+             WindowingRequest::Windowed(environment) => {
+-                check_can_show_windows(&environment).and_then(|()| self.attach_gpu())
++                check_can_show_windows(&environment).and_then(|()| {
++                    self.inner
++                        .attach_gpu(self.handle, self.disable_direct_composition)
++                })
+             }
+         })
+     }
+ 
++    #[cfg(feature = "d3d11")]
++    fn rest(&self) -> bool {
++        self.inner.rest()
++    }
++
+     fn graphical_environment(&self) -> Option<GraphicalEnvironment> {
+         self.is_windowed().then(GraphicalEnvironment::detect)
+     }
+@@ -1199,6 +1126,184 @@ impl WindowsPlatformInner {
+         }))
+     }
+ 
++    fn attach_gpu(&self, handle: HWND, disable_direct_composition: bool) -> Result<()> {
++        let graphics = GraphicsSession::new(disable_direct_composition)?;
++        let platform_window: SafeHwnd = handle.into();
++        let validation_number = WPARAM(self.validation_number);
++        let device_monitor = graphics.device_monitor(move |recovered| {
++            // The UI thread must finish installing this borrowed snapshot before the
++            // monitor resumes. Posting the pointer instead would outlive the borrow.
++            unsafe {
++                SendMessageW(
++                    platform_window.as_raw(),
++                    WM_GPUI_GPU_DEVICE_LOST,
++                    Some(validation_number),
++                    Some(LPARAM(std::ptr::from_ref(recovered) as isize)),
++                );
++            }
++            std::thread::sleep(std::time::Duration::from_millis(200));
++            unsafe {
++                SendMessageW(
++                    platform_window.as_raw(),
++                    WM_GPUI_FORCE_UPDATE_WINDOW,
++                    Some(validation_number),
++                    None,
++                );
++            }
++        });
++        *self.state.graphics.borrow_mut() = Some(graphics);
++        self.state
++            .attached
++            .set((handle, disable_direct_composition));
++        self.begin_vsync_thread(device_monitor);
++        Ok(())
++    }
++
++    /// Stops vsync and releases the graphics session. No window may be open.
++    fn detach_gpu(&self) {
++        if let Some(stop) = self.state.vsync_stop.borrow_mut().take() {
++            // Not joined: the thread can be sending this thread a message. It exits after its
++            // next vsync, and drops its reference to the devices then.
++            stop.store(true, Ordering::Release);
++            self.state.frame_demand.want();
++        }
++        self.state.graphics.borrow_mut().take();
++    }
++
++    fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
++        let stop = Arc::new(AtomicBool::new(false));
++        *self.state.vsync_stop.borrow_mut() = Some(stop.clone());
++        let validation_number = self.validation_number;
++        let all_windows = self.raw_window_handles.clone();
++        let demand = self.state.frame_demand.clone();
++        let on_demand = std::env::var_os("GPUI_FRAMES_ON_DEMAND").is_some();
++
++        std::thread::Builder::new()
++            .name("VSyncProvider".to_owned())
++            .spawn(move || {
++                let vsync_provider = VSyncProvider::new();
++                let mut idle = 0;
++                loop {
++                    if on_demand {
++                        demand.wait(&mut idle);
++                    }
++                    let signal_source = vsync_provider.wait_for_vsync();
++                    let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
++                    if stop.load(Ordering::Acquire) {
++                        break;
++                    }
++                    if let Err(err) = device_monitor() {
++                        panic!("Device lost: {err}");
++                    }
++                    let Some(all_windows) = all_windows.upgrade() else {
++                        break;
++                    };
++                    for hwnd in all_windows.read().iter() {
++                        let presentable = is_window_presentable(hwnd.as_raw());
++                        if hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable {
++                            unsafe {
++                                PostMessageW(
++                                    Some(hwnd.as_raw()),
++                                    WM_GPUI_PRESENTABILITY_CHANGED,
++                                    WPARAM(validation_number),
++                                    LPARAM(0),
++                                )
++                            }
++                            .log_err();
++                        }
++                        if let Some(signal_at) = signal_at {
++                            if presentable {
++                                hwnd.frame_signal.record(signal_at, signal_source);
++                            } else {
++                                // Hidden, minimized or cloaked windows may not
++                                // paint until shown, so don't latch a signal.
++                                hwnd.frame_signal.take();
++                            }
++                        }
++                        unsafe {
++                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
++                                .ok()
++                                .log_err();
++                        }
++                    }
++                }
++            })
++            .unwrap();
++    }
++
++    /// Gives up the graphics session and what the windows have of it. Each of
++    /// them shows its last frame until one has something to draw.
++    #[cfg(feature = "d3d11")]
++    fn rest(&self) -> bool {
++        if self.state.resting.get() || self.state.graphics.borrow().is_none() {
++            return false;
++        }
++        let windows = self.windows();
++        let stills: Result<Vec<_>> = windows
++            .iter()
++            .map(|(hwnd, window)| {
++                let (width, height, pixels) = window.state.renderer.borrow().last_frame()?;
++                crate::still::Still::new(*hwnd, width, height, &pixels)
++            })
++            .collect();
++        let stills = match stills {
++            Ok(stills) => stills,
++            Err(error) => {
++                log::warn!("the graphics device stays: {error:#}");
++                return false;
++            }
++        };
++        for ((_, window), still) in windows.iter().zip(stills) {
++            window.state.still.replace(Some(still));
++            window.state.renderer.borrow_mut().release();
++        }
++        self.detach_gpu();
++        self.state.resting.set(true);
++        true
++    }
++
++    /// Takes the graphics session back, if it was given up.
++    #[cfg(feature = "d3d11")]
++    pub(crate) fn wake(&self) {
++        if !self.state.resting.replace(false) {
++            return;
++        }
++        let (handle, disable_direct_composition) = self.state.attached.get();
++        let begun = std::time::Instant::now();
++        self.attach_gpu(handle, disable_direct_composition)
++            .unwrap_or_else(|error| panic!("failed to initialize graphics again: {error:#}"));
++        let graphics = self.state.graphics.borrow();
++        let graphics = graphics.as_ref().expect("it was just attached");
++        for (_, window) in self.windows() {
++            graphics
++                .recover_renderer(&mut window.state.renderer.borrow_mut())
++                .unwrap_or_else(|error| panic!("failed to draw a window again: {error:#}"));
++            window.state.force_render_pending.set(true);
++        }
++        log::info!(target: "some::gpui", "the graphics device is back after {:?}", begun.elapsed());
++    }
++
++    /// Notes that a window has something to draw.
++    pub(crate) fn want_frame(&self) {
++        self.state.frame_demand.want();
++    }
++
++    #[cfg(feature = "d3d11")]
++    fn windows(&self) -> SmallVec<[(HWND, Rc<WindowsWindowInner>); 4]> {
++        let Some(windows) = self.raw_window_handles.upgrade() else {
++            return SmallVec::new();
++        };
++        windows
++            .read()
++            .iter()
++            .filter_map(|window| {
++                let hwnd = window.as_raw();
++                Some((hwnd, window_from_hwnd(hwnd)?))
++            })
++            .filter(|(_, window)| !window.destroyed.get())
++            .collect()
++    }
++
+     fn window_from_hwnd(&self, hwnd: HWND) -> Option<Rc<WindowsWindowInner>> {
+         self.raw_window_handles
+             .upgrade()?
+@@ -1511,7 +1616,7 @@ unsafe fn power_saving_status(lparam: LPARAM) -> Option<bool> {
+ 
+ impl Drop for WindowsPlatform {
+     fn drop(&mut self) {
+-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
++        if let Some(stop) = self.inner.state.vsync_stop.borrow_mut().take() {
+             stop.store(true, Ordering::Release);
+         }
+         unsafe {
+diff --git a/crates/gpui_platform_windows/src/still.rs b/crates/gpui_platform_windows/src/still.rs
+new file mode 100644
+index 00000000..d90a2935
+--- /dev/null
++++ b/crates/gpui_platform_windows/src/still.rs
+@@ -0,0 +1,102 @@
++use std::ffi::c_void;
++
++use anyhow::{Context, Result};
++use gpui_util::ResultExt;
++use windows::{
++    Win32::{
++        Foundation::*,
++        Graphics::{Dwm::DwmFlush, Gdi::*},
++        UI::WindowsAndMessaging::*,
++    },
++    core::w,
++};
++
++/// The last frame of a window, shown in its place while there is no graphics
++/// device to draw with. It is a child of the window with a surface of its own,
++/// which Windows keeps: this process has nothing of it. The window's visuals
++/// lie behind its children, so both can be there while one gives way to the
++/// other.
++pub(crate) struct Still(HWND);
++
++impl Still {
++    /// Covers `window` with `pixels`, which are 0xAARRGGBB from the top left.
++    pub(crate) fn new(window: HWND, width: u32, height: u32, pixels: &[u32]) -> Result<Self> {
++        let (width, height) = (width as i32, height as i32);
++        anyhow::ensure!(pixels.len() == (width * height) as usize, "wrong size");
++        // A static control lets the pointer through to its parent.
++        let still = unsafe {
++            CreateWindowExW(
++                WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY,
++                w!("STATIC"),
++                None,
++                WS_CHILD | WS_VISIBLE,
++                0,
++                0,
++                width,
++                height,
++                Some(window),
++                None,
++                None,
++                None,
++            )
++        }
++        .context("creating the still")?;
++        let still = Self(still);
++        let about = BITMAPINFO {
++            bmiHeader: BITMAPINFOHEADER {
++                biSize: size_of::<BITMAPINFOHEADER>() as u32,
++                biWidth: width,
++                biHeight: -height,
++                biPlanes: 1,
++                biBitCount: 32,
++                biCompression: BI_RGB.0,
++                ..Default::default()
++            },
++            ..Default::default()
++        };
++        // SAFETY: the bitmap has as many pixels, and everything is given back.
++        unsafe {
++            let mut room: *mut c_void = std::ptr::null_mut();
++            let bitmap = CreateDIBSection(None, &about, DIB_RGB_COLORS, &mut room, None, 0)?;
++            std::ptr::copy_nonoverlapping(pixels.as_ptr(), room.cast(), pixels.len());
++            let dc = CreateCompatibleDC(None);
++            let before = SelectObject(dc, bitmap.into());
++            let size = SIZE {
++                cx: width,
++                cy: height,
++            };
++            let start = POINT::default();
++            let shown = UpdateLayeredWindow(
++                still.0,
++                None,
++                Some(&start),
++                Some(&size),
++                Some(dc),
++                Some(&start),
++                COLORREF(0),
++                None,
++                ULW_OPAQUE,
++            );
++            SelectObject(dc, before);
++            _ = DeleteDC(dc);
++            _ = DeleteObject(bitmap.into());
++            shown.context("showing the still")?;
++            // It is on the screen before what is behind it goes.
++            DwmFlush().log_err();
++        }
++        Ok(still)
++    }
++}
++
++impl Drop for Still {
++    fn drop(&mut self) {
++        // What is behind it is on the screen by then.
++        unsafe {
++            // It may have gone with its parent.
++            if IsWindow(Some(self.0)).as_bool() {
++                DwmFlush().log_err();
++                DestroyWindow(self.0).log_err();
++            }
++        }
++    }
++}
+diff --git a/crates/gpui_platform_windows/src/vsync.rs b/crates/gpui_platform_windows/src/vsync.rs
+index 5121c41b..121dd030 100644
+--- a/crates/gpui_platform_windows/src/vsync.rs
++++ b/crates/gpui_platform_windows/src/vsync.rs
+@@ -6,6 +6,7 @@ use std::{
+ use anyhow::{Context, Result};
+ use gpui::FrameRequestSource;
+ use gpui_util::ResultExt;
++use parking_lot::{Condvar, Mutex};
+ use windows::Win32::{
+     Foundation::HWND,
+     Graphics::Dwm::{DWM_TIMING_INFO, DwmFlush, DwmGetCompositionTimingInfo},
+@@ -20,6 +21,43 @@ static QPC_TICKS_PER_SECOND: LazyLock<u64> = LazyLock::new(|| {
+     frequency as u64
+ });
+ 
++/// How many frames go by without anything to draw before the thread waits.
++const LINGER: u32 = 30;
++/// How often it looks after the devices and the windows meanwhile.
++const LOOKS: Duration = Duration::from_secs(1);
++
++/// Whether a window has something to draw. Without that no one has to be woken
++/// up for each frame of the screen.
++#[derive(Default)]
++pub(crate) struct FrameDemand {
++    wanted: Mutex<bool>,
++    came: Condvar,
++}
++
++impl FrameDemand {
++    pub(crate) fn want(&self) {
++        let mut wanted = self.wanted.lock();
++        if !*wanted {
++            *wanted = true;
++            self.came.notify_one();
++        }
++    }
++
++    /// Takes the demand. Once there was none for a while, given by `idle`, it
++    /// waits for one, but not for long.
++    pub(crate) fn wait(&self, idle: &mut u32) {
++        let mut wanted = self.wanted.lock();
++        if !*wanted && *idle >= LINGER {
++            self.came.wait_for(&mut wanted, LOOKS);
++        }
++        *idle = if std::mem::take(&mut *wanted) {
++            0
++        } else {
++            idle.saturating_add(1)
++        };
++    }
++}
++
+ const VSYNC_INTERVAL_THRESHOLD: Duration = Duration::from_millis(1);
+ const DEFAULT_VSYNC_INTERVAL: Duration = Duration::from_micros(16_666); // ~60Hz
+ 
+diff --git a/crates/gpui_platform_windows/src/window.rs b/crates/gpui_platform_windows/src/window.rs
+index 24677fa7..66dfd052 100644
+--- a/crates/gpui_platform_windows/src/window.rs
++++ b/crates/gpui_platform_windows/src/window.rs
+@@ -68,6 +68,9 @@ pub struct WindowsWindowState {
+     pub direct_manipulation: DirectManipulationHandler,
+ 
+     pub(crate) renderer: RefCell<GraphicsRenderer>,
++    /// Its last frame, while the renderer has no device.
++    #[cfg(feature = "d3d11")]
++    pub(crate) still: RefCell<Option<crate::still::Still>>,
+     /// Set when the next `draw_window` call must be treated as a forced
+     /// render. Used after a GPU device-lost recovery, where the next frame
+     /// must both re-enable drawing (via `mark_drawable`) and bypass the GPUI
+@@ -182,6 +185,8 @@ impl WindowsWindowState {
+             hovered: Cell::new(hovered),
+             last_visibility: Cell::new(None),
+             renderer: RefCell::new(renderer),
++            #[cfg(feature = "d3d11")]
++            still: RefCell::new(None),
+             force_render_pending: Cell::new(false),
+             click_state,
+             current_cursor: Cell::new(current_cursor),
+@@ -1062,11 +1067,27 @@ impl PlatformWindow for WindowsWindow {
+     }
+ 
+     fn draw(&self, scene: &Scene) {
+-        self.state
++        let drawn = self
++            .state
+             .renderer
+             .borrow_mut()
+             .draw(scene, self.state.background_appearance.get())
+             .log_err();
++        #[cfg(feature = "d3d11")]
++        if drawn.is_some() && !self.state.force_render_pending.get() {
++            self.state.still.take();
++        }
++        #[cfg(not(feature = "d3d11"))]
++        let _ = drawn;
++    }
++
++    fn schedule_frame(&self) {
++        let Some(platform) = self.inner.platform.upgrade() else {
++            return;
++        };
++        #[cfg(feature = "d3d11")]
++        platform.wake();
++        platform.want_frame();
+     }
+ 
+     #[cfg(feature = "test-support")]
+diff --git a/crates/gpui_renderer_d3d11/src/directx_atlas.rs b/crates/gpui_renderer_d3d11/src/directx_atlas.rs
+index 0bb1efbb..4e2fb856 100644
+--- a/crates/gpui_renderer_d3d11/src/directx_atlas.rs
++++ b/crates/gpui_renderer_d3d11/src/directx_atlas.rs
+@@ -39,8 +39,8 @@ pub(crate) struct DirectXAtlas {
+ }
+ 
+ struct DirectXAtlasTextures {
+-    device: ID3D11Device,
+-    device_context: ID3D11DeviceContext,
++    /// `None` while the renderer has given up its device.
++    device: Option<(ID3D11Device, ID3D11DeviceContext)>,
+     monochrome_textures: AtlasTextureList<DirectXAtlasTexture>,
+     polychrome_textures: AtlasTextureList<DirectXAtlasTexture>,
+     subpixel_textures: AtlasTextureList<DirectXAtlasTexture>,
+@@ -61,8 +61,7 @@ struct DirectXAtlasTexture {
+ impl DirectXAtlas {
+     pub(crate) fn new(device: &ID3D11Device, device_context: &ID3D11DeviceContext) -> Self {
+         let state = AtlasState::new(DirectXAtlasTextures {
+-            device: device.clone(),
+-            device_context: device_context.clone(),
++            device: Some((device.clone(), device_context.clone())),
+             monochrome_textures: Default::default(),
+             polychrome_textures: Default::default(),
+             subpixel_textures: Default::default(),
+@@ -87,14 +86,23 @@ impl DirectXAtlas {
+         Some(texture.view.clone())
+     }
+ 
++    /// Drops all textures, and the device with them.
++    pub(crate) fn release(&self) {
++        self.state.lock().clear(|textures| {
++            textures.device = None;
++            textures.monochrome_textures = AtlasTextureList::default();
++            textures.polychrome_textures = AtlasTextureList::default();
++            textures.subpixel_textures = AtlasTextureList::default();
++        });
++    }
++
+     pub(crate) fn handle_device_lost(
+         &self,
+         device: &ID3D11Device,
+         device_context: &ID3D11DeviceContext,
+     ) {
+         self.state.lock().clear(|textures| {
+-            textures.device = device.clone();
+-            textures.device_context = device_context.clone();
++            textures.device = Some((device.clone(), device_context.clone()));
+             textures.monochrome_textures = AtlasTextureList::default();
+             textures.polychrome_textures = AtlasTextureList::default();
+             textures.subpixel_textures = AtlasTextureList::default();
+@@ -144,7 +152,11 @@ impl AtlasBackend for DirectXAtlasTextures {
+         let texture = self
+             .texture(tile.texture_id)
+             .ok_or_else(|| anyhow::anyhow!("allocated tile refers to a missing texture"))?;
+-        texture.upload(&self.device_context, tile.bounds, bytes);
++        let (_, device_context) = self
++            .device
++            .as_ref()
++            .ok_or_else(|| anyhow::anyhow!("the device was given up"))?;
++        texture.upload(device_context, tile.bounds, bytes);
+         Ok(tile)
+     }
+ 
+@@ -261,11 +273,12 @@ impl DirectXAtlasTextures {
+             CPUAccessFlags: 0,
+             MiscFlags: 0,
+         };
++        let (device, _) = self.device.as_ref()?;
+         let mut texture: Option<ID3D11Texture2D> = None;
+         unsafe {
+             // This only returns None if the device is lost, which we will recreate later.
+             // So it's ok to return None here.
+-            self.device
++            device
+                 .CreateTexture2D(&texture_desc, None, Some(&mut texture))
+                 .ok()?;
+         }
+@@ -279,7 +292,7 @@ impl DirectXAtlasTextures {
+         let index = texture_list.free_list.pop();
+         let view = unsafe {
+             let mut view = None;
+-            self.device
++            device
+                 .CreateShaderResourceView(&texture, None, Some(&mut view))
+                 .ok()?;
+             [view]
+diff --git a/crates/gpui_renderer_d3d11/src/directx_renderer.rs b/crates/gpui_renderer_d3d11/src/directx_renderer.rs
+index 0afe8287..246b2926 100644
+--- a/crates/gpui_renderer_d3d11/src/directx_renderer.rs
++++ b/crates/gpui_renderer_d3d11/src/directx_renderer.rs
+@@ -14,7 +14,6 @@ use gpui::{
+     Size, SubpixelSprite, Underline, WindowBackgroundAppearance, quad_depth, quad_depth_scale,
+ };
+ use gpui_util::ResultExt;
+-#[cfg(feature = "test-support")]
+ use windows::Win32::Graphics::Direct3D11::{
+     D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_USAGE_STAGING,
+ };
+@@ -79,7 +78,8 @@ pub struct D3D11Renderer {
+     devices: Option<DirectXRendererDevices>,
+     resources: Option<DirectXResources>,
+     globals: DirectXGlobalElements,
+-    pipelines: DirectXRenderPipelines,
++    pipelines: Option<DirectXRenderPipelines>,
++    disable_direct_composition: bool,
+     pub(crate) surfaces: DirectXSurfaces,
+     direct_composition: Option<DirectComposition>,
+     font_rendering_params: FontRenderingParams,
+@@ -133,6 +133,7 @@ struct DirectXRenderPipelines {
+     surfaces: PipelineState<PolychromeSprite>,
+ }
+ 
++#[derive(Default)]
+ struct DirectXGlobalElements {
+     global_params_buffer: Option<ID3D11Buffer>,
+     batch_params_buffer: Option<ID3D11Buffer>,
+@@ -231,7 +232,8 @@ impl D3D11Renderer {
+             devices: Some(devices),
+             resources: Some(resources),
+             globals,
+-            pipelines,
++            pipelines: Some(pipelines),
++            disable_direct_composition,
+             surfaces: DirectXSurfaces::default(),
+             direct_composition,
+             font_rendering_params,
+@@ -332,31 +334,8 @@ impl D3D11Renderer {
+     }
+ 
+     fn handle_device_lost_impl(&mut self, directx_devices: &DirectXDevices) -> Result<()> {
+-        let disable_direct_composition = self.direct_composition.is_none();
+-
+-        unsafe {
+-            #[cfg(debug_assertions)]
+-            if let Some(devices) = &self.devices {
+-                report_live_objects(&devices.device)
+-                    .context("Failed to report live objects after device lost")
+-                    .log_err();
+-            }
+-
+-            self.resources.take();
+-            self.surfaces.clear();
+-            if let Some(devices) = &self.devices {
+-                devices.device_context.OMSetRenderTargets(None, None);
+-                devices.device_context.ClearState();
+-                devices.device_context.Flush();
+-                #[cfg(debug_assertions)]
+-                report_live_objects(&devices.device)
+-                    .context("Failed to report live objects after device lost")
+-                    .log_err();
+-            }
+-
+-            self.direct_composition.take();
+-            self.devices.take();
+-        }
++        let disable_direct_composition = self.disable_direct_composition;
++        self.release();
+ 
+         let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
+             .context("Recreating DirectX devices")?;
+@@ -394,12 +373,77 @@ impl D3D11Renderer {
+         self.devices = Some(devices);
+         self.resources = Some(resources);
+         self.globals = globals;
+-        self.pipelines = pipelines;
++        self.pipelines = Some(pipelines);
+         self.direct_composition = direct_composition;
+         self.skip_draws = true;
+         Ok(())
+     }
+ 
++    /// Gives up the device and all that belongs to it, which `handle_device_lost`
++    /// makes anew. Nothing is drawn in between.
++    pub fn release(&mut self) {
++        self.skip_draws = true;
++        self.resources.take();
++        self.surfaces.clear();
++        if let Some(devices) = &self.devices {
++            unsafe {
++                devices.device_context.OMSetRenderTargets(None, None);
++                devices.device_context.ClearState();
++                devices.device_context.Flush();
++                #[cfg(debug_assertions)]
++                report_live_objects(&devices.device)
++                    .context("Failed to report live objects after device lost")
++                    .log_err();
++            }
++        }
++        self.direct_composition.take();
++        self.globals = DirectXGlobalElements::default();
++        self.pipelines.take();
++        self.atlas.release();
++        self.devices.take();
++    }
++
++    /// Reads back the frame that was presented last: its width, its height, and
++    /// its pixels as 0xAARRGGBB, from the top left.
++    pub fn last_frame(&self) -> Result<(u32, u32, Vec<u32>)> {
++        let devices = self.devices.as_ref().context("devices missing")?;
++        let resources = self.resources.as_ref().context("resources missing")?;
++        // The swap chain keeps its buffers, and presenting moves them on by one.
++        let last: ID3D11Texture2D =
++            unsafe { resources.swap_chain.GetBuffer(BUFFER_COUNT as u32 - 1)? };
++        let mut desc = D3D11_TEXTURE2D_DESC::default();
++        unsafe { last.GetDesc(&mut desc) };
++        let staging_desc = D3D11_TEXTURE2D_DESC {
++            Usage: D3D11_USAGE_STAGING,
++            BindFlags: 0,
++            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
++            MiscFlags: 0,
++            ..desc
++        };
++        let mut staging = None;
++        unsafe {
++            devices
++                .device
++                .CreateTexture2D(&staging_desc, None, Some(&mut staging))?
++        };
++        let staging = staging.context("creating staging texture")?;
++        let context = &devices.device_context;
++        let (width, height) = (desc.Width as usize, desc.Height as usize);
++        let mut pixels = Vec::with_capacity(width * height);
++        // SAFETY: while it is mapped, each row has as many pixels as the texture is wide.
++        unsafe {
++            context.CopyResource(&staging, &last);
++            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
++            context.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
++            for row in 0..height {
++                let start = mapped.pData.cast::<u8>().add(row * mapped.RowPitch as usize);
++                pixels.extend_from_slice(slice::from_raw_parts(start.cast::<u32>(), width));
++            }
++            context.Unmap(&staging, 0);
++        }
++        Ok((desc.Width, desc.Height, pixels))
++    }
++
+     /// Renders and presents a scene unless drawing is paused after device recovery.
+     pub fn draw(
+         &mut self,
+@@ -613,9 +657,9 @@ impl D3D11Renderer {
+ 
+     fn draw_opaque_quads(&self, quad_count: usize) -> Result<()> {
+         let devices = self.devices.as_ref().context("devices missing")?;
+-        self.pipelines.opaque_quad_pipeline.draw(
++        self.pipelines.as_ref().context("pipelines missing")?.opaque_quad_pipeline.draw(
+             &devices.device_context,
+-            &self.pipelines.quad_pipeline,
++            &self.pipelines.as_ref().context("pipelines missing")?.quad_pipeline,
+             self.globals
+                 .batch_params_buffer
+                 .as_ref()
+@@ -626,6 +670,12 @@ impl D3D11Renderer {
+ 
+     /// Resizes the render target, requesting device recovery if the resize fails.
+     pub fn resize(&mut self, new_size: Size<DevicePixels>) {
++        if self.devices.is_none() {
++            // It is made in this size when the device is back.
++            self.width = new_size.width.0.max(1) as u32;
++            self.height = new_size.height.0.max(1) as u32;
++            return;
++        }
+         if let Err(error) = self.try_resize(new_size) {
+             log::error!("Failed to resize renderer, invalidating devices: {error}");
+             // The vsync thread must recreate the devices because the window lost its render target.
+@@ -682,7 +732,7 @@ impl D3D11Renderer {
+         let devices = self.devices.as_ref().context("devices missing")?;
+ 
+         if !scene.shadows.is_empty() {
+-            self.pipelines.shadow_pipeline.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.shadow_pipeline.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &scene.shadows,
+@@ -690,7 +740,7 @@ impl D3D11Renderer {
+         }
+ 
+         if !scene.quads.is_empty() {
+-            self.pipelines.quad_pipeline.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.quad_pipeline.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &scene.quads,
+@@ -705,20 +755,20 @@ impl D3D11Renderer {
+                 path.append_to(&mut paints, &mut curves, &mut tiles);
+             }
+ 
+-            self.pipelines.path_tile_pipeline.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.path_tile_pipeline.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &tiles,
+             )?;
+-            self.pipelines
++            self.pipelines.as_mut().context("pipelines missing")?
+                 .path_curves
+                 .write(&devices.device, &devices.device_context, &curves)?;
+-            self.pipelines
++            self.pipelines.as_mut().context("pipelines missing")?
+                 .path_paints
+                 .write(&devices.device, &devices.device_context, &paints)?;
+             let buffers = [
+-                self.pipelines.path_curves.view.clone(),
+-                self.pipelines.path_paints.view.clone(),
++                self.pipelines.as_mut().context("pipelines missing")?.path_curves.view.clone(),
++                self.pipelines.as_mut().context("pipelines missing")?.path_paints.view.clone(),
+             ];
+             unsafe {
+                 devices
+@@ -731,7 +781,7 @@ impl D3D11Renderer {
+         }
+ 
+         if !scene.underlines.is_empty() {
+-            self.pipelines.underline_pipeline.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.underline_pipeline.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &scene.underlines,
+@@ -739,7 +789,7 @@ impl D3D11Renderer {
+         }
+ 
+         if !scene.monochrome_sprites.is_empty() {
+-            self.pipelines.mono_sprites.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.mono_sprites.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &scene.monochrome_sprites,
+@@ -747,7 +797,7 @@ impl D3D11Renderer {
+         }
+ 
+         if !scene.subpixel_sprites.is_empty() {
+-            self.pipelines.subpixel_sprites.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.subpixel_sprites.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &scene.subpixel_sprites,
+@@ -755,7 +805,7 @@ impl D3D11Renderer {
+         }
+ 
+         if !scene.polychrome_sprites.is_empty() {
+-            self.pipelines.poly_sprites.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.poly_sprites.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &scene.polychrome_sprites,
+@@ -769,7 +819,7 @@ impl D3D11Renderer {
+                 .iter()
+                 .map(surface_sprite)
+                 .collect::<Vec<_>>();
+-            self.pipelines.surfaces.update_buffer(
++            self.pipelines.as_mut().context("pipelines missing")?.surfaces.update_buffer(
+                 &devices.device,
+                 &devices.device_context,
+                 &sprites,
+@@ -784,7 +834,7 @@ impl D3D11Renderer {
+             return Ok(());
+         }
+         let devices = self.devices.as_ref().context("devices missing")?;
+-        self.pipelines.shadow_pipeline.draw_range(
++        self.pipelines.as_ref().context("pipelines missing")?.shadow_pipeline.draw_range(
+             &devices.device_context,
+             self.globals
+                 .batch_params_buffer
+@@ -800,7 +850,7 @@ impl D3D11Renderer {
+             return Ok(());
+         }
+         let devices = self.devices.as_ref().context("devices missing")?;
+-        self.pipelines.quad_pipeline.draw_range(
++        self.pipelines.as_ref().context("pipelines missing")?.quad_pipeline.draw_range(
+             &devices.device_context,
+             self.globals
+                 .batch_params_buffer
+@@ -816,7 +866,7 @@ impl D3D11Renderer {
+             return Ok(());
+         }
+         let devices = self.devices.as_ref().context("devices missing")?;
+-        self.pipelines.path_tile_pipeline.draw_range(
++        self.pipelines.as_ref().context("pipelines missing")?.path_tile_pipeline.draw_range(
+             &devices.device_context,
+             self.globals
+                 .batch_params_buffer
+@@ -832,7 +882,7 @@ impl D3D11Renderer {
+             return Ok(());
+         }
+         let devices = self.devices.as_ref().context("devices missing")?;
+-        self.pipelines.underline_pipeline.draw_range(
++        self.pipelines.as_ref().context("pipelines missing")?.underline_pipeline.draw_range(
+             &devices.device_context,
+             self.globals
+                 .batch_params_buffer
+@@ -856,7 +906,7 @@ impl D3D11Renderer {
+         let Some(texture_view) = self.atlas.get_texture_view(texture_id) else {
+             return Ok(());
+         };
+-        self.pipelines.mono_sprites.draw_range_with_texture(
++        self.pipelines.as_ref().context("pipelines missing")?.mono_sprites.draw_range_with_texture(
+             &devices.device_context,
+             &texture_view,
+             self.globals
+@@ -882,7 +932,7 @@ impl D3D11Renderer {
+         let Some(texture_view) = self.atlas.get_texture_view(texture_id) else {
+             return Ok(());
+         };
+-        self.pipelines.subpixel_sprites.draw_range_with_texture(
++        self.pipelines.as_ref().context("pipelines missing")?.subpixel_sprites.draw_range_with_texture(
+             &devices.device_context,
+             &texture_view,
+             self.globals
+@@ -908,7 +958,7 @@ impl D3D11Renderer {
+         let Some(texture_view) = self.atlas.get_texture_view(texture_id) else {
+             return Ok(());
+         };
+-        self.pipelines.poly_sprites.draw_range_with_texture(
++        self.pipelines.as_ref().context("pipelines missing")?.poly_sprites.draw_range_with_texture(
+             &devices.device_context,
+             &texture_view,
+             self.globals
+@@ -927,7 +977,7 @@ impl D3D11Renderer {
+             let Some(locked) = self.surfaces.lock(&devices.device, &surface.texture) else {
+                 continue;
+             };
+-            self.pipelines.surfaces.draw_range_with_texture(
++            self.pipelines.as_ref().context("pipelines missing")?.surfaces.draw_range_with_texture(
+                 &devices.device_context,
+                 &locked.view,
+                 self.globals

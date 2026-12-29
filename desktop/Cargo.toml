@@ -69,6 +69,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Performance",
     "Win32_System_Pipes",
     "Win32_System_Power",
+    "Win32_System_ProcessStatus",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
@@ -98,10 +99,10 @@ gpui-kit = { version = "1.1.0", features = ["test-support"] }
 # GPUI 0.3.0 with our change for showing video on Windows: https://github.com/opensome/gpui, branch
 # some/v0.3.0. These are the packages that others ask for by name; they bring the rest of the fork.
 [patch.crates-io]
-gpui = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
-gpui_platform = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
-gpui_platform_web = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
-gpui_sum_tree = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
+gpui = { path = "../experiments/mini-player/target/gpui/crates/gpui" }
+gpui_platform = { path = "../experiments/mini-player/target/gpui/crates/gpui_platform" }
+gpui_platform_web = { path = "../experiments/mini-player/target/gpui/crates/gpui_platform_web" }
+gpui_sum_tree = { path = "../experiments/mini-player/target/gpui/crates/sum_tree" }
 
 [profile.dev]
 # The example pictures are cut and scaled here, which takes seconds without it.
