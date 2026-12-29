@@ -330,7 +330,8 @@ impl Shared {
     }
 }
 
-/// Mixes what was heard up to `until` and adds it to the video.
+/// Mixes what was heard up to `until` and adds it to the video. What was heard in a pause belongs nowhere, and would
+/// only fill the memory for as long as that lasts.
 fn mix(
     writer: &mut Writer,
     line: &Timeline,
@@ -348,6 +349,9 @@ fn mix(
         }
         writer.sound(&mix, *heard)?;
         *heard += mix.len() as u64;
+    }
+    for ear in ears {
+        ear.track().lock().unwrap().forget(until);
     }
     Ok(())
 }

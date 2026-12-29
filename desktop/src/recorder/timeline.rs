@@ -89,6 +89,15 @@ impl Track {
         self.samples.extend(packet);
     }
 
+    /// Lets go of all that is before `until`, such as in a pause.
+    pub fn forget(&mut self, until: u64) {
+        let gone = until
+            .saturating_sub(self.start)
+            .min(self.samples.len() as u64);
+        self.samples.drain(..gone as usize);
+        self.start = self.start.max(until);
+    }
+
     /// Adds what belongs at `range` to `mix`, and forgets all until its end.
     pub fn mix_into(&mut self, range: &Range<u64>, mix: &mut [Sample]) {
         while self.start < range.end {
@@ -161,6 +170,21 @@ mod tests {
         assert_eq!(mixed(&mut track, 0..4), [0.; 4]);
         track.put(2, &[LOUD; 4]);
         assert_eq!(mixed(&mut track, 4..7), [0.5, 0.5, 0.]);
+    }
+
+    #[test]
+    fn what_was_heard_in_a_pause_is_not_kept() {
+        let mut track = Track::default();
+        track.put(0, &[LOUD; 4]);
+        track.forget(2);
+        assert_eq!(track.samples.len(), 2);
+        track.forget(1);
+        assert_eq!(mixed(&mut track, 2..5), [0.5, 0.5, 0.]);
+        track.put(5, &[LOUD; 4]);
+        track.forget(100);
+        assert!(track.samples.is_empty());
+        track.put(100, &[LOUD; 1]);
+        assert_eq!(mixed(&mut track, 99..102), [0., 0.5, 0.]);
     }
 
     #[test]
