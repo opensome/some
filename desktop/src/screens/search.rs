@@ -1,10 +1,10 @@
-use gpui_base::input::InputState;
+use gpui_base::input::{InputState, MoveDown, MovePageDown, MovePageUp, MoveUp};
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 use some_core::{music, youtube::Search};
 
 use crate::{
-    app::{Section, SomeApp},
+    app::{Section, SomeApp, Turn},
     dimens::*,
     feeds::Feed,
     media::{Items, Kind, Media, artists},
@@ -125,8 +125,12 @@ pub fn search_field(
     }
 }
 
-/// What is searched for already, and suggestions for what is typed, unless there is neither.
-fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
+/// The key of the scroll position of the list under the field.
+pub const SEARCHES: &str = "searches";
+
+/// What is searched for already, and then suggestions for what is typed. Also how many are of the
+/// first kind.
+pub fn searches(app: &SomeApp, cx: &App) -> (Vec<SharedString>, usize) {
     let typed = app.search.read(cx).value();
     let words = typed.trim().to_lowercase();
     let past: Vec<&String> = app
@@ -138,16 +142,18 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
         let suggestion = suggestion.to_lowercase();
         !words.is_empty() && !past.iter().any(|past| past.to_lowercase() == suggestion)
     });
-    let old = past.len();
-    let searches: Vec<SharedString> = past
-        .iter()
-        .copied()
-        .chain(suggested)
-        .map(|search| search.clone().into())
-        .collect();
+    let searches = past.iter().copied().chain(suggested);
+    let searches = searches.map(|search| search.clone().into()).collect();
+    (searches, past.len())
+}
+
+/// They as rows, unless there are none.
+fn search_rows(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
+    let (searches, old) = searches(app, cx);
     if searches.is_empty() {
         return None;
     }
+    let chosen = app.chosen_search(&searches);
     Some(segments(searches.len(), |index, corners| {
         let search = searches[index].clone();
         let is_past = index < old;
@@ -168,6 +174,7 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
             ));
             tip(edit, id, label)
         };
+        let is_chosen = chosen == Some(index);
         icon_row(
             ("search", index),
             if is_past { "history" } else { "search" },
@@ -175,9 +182,31 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
         )
         .title_role(TypeRole::BodyLarge)
         .corners(corners)
+        .selected(is_chosen)
         .trailing(button)
         .on_click(ui.act(move |app, window, cx| app.search_for(search.clone(), window, cx)))
+        .children(is_chosen.then(|| {
+            let foot = if ui.wide { ITEM_GAP } else { page_foot(ui) };
+            ui.scroll(SEARCHES).follows(foot)
+        }))
     }))
+}
+
+/// Has the keys that would move the cursor up and down choose from the list under the field that is
+/// in `element`.
+fn with_keys(element: Div, ui: &Ui) -> Div {
+    fn turn<A>(ui: &Ui, turn: Turn) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+        ui.on(move |app, _: &A, _, cx| {
+            if app.choose_search(turn, cx) {
+                cx.stop_propagation();
+            }
+        })
+    }
+    element
+        .capture_action(turn::<MoveDown>(ui, Turn::Next))
+        .capture_action(turn::<MoveUp>(ui, Turn::Previous))
+        .capture_action(turn::<MovePageDown>(ui, Turn::PageDown))
+        .capture_action(turn::<MovePageUp>(ui, Turn::PageUp))
 }
 
 /// The open search on a phone's layout.
@@ -190,7 +219,7 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .size_full()
         .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
         .child(
-            div()
+            with_keys(div(), ui)
                 .px(rem(ui.inset()))
                 .py(rem(ITEM_GAP))
                 .border_b_1()
@@ -199,9 +228,9 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         )
         .child(div().flex_1().min_h_0().child(scroll_page(
             ui,
-            "searches",
+            SEARCHES,
             16.,
-            column().children(searches(app, ui, cx)),
+            column().children(search_rows(app, ui, cx)),
         )))
 }
 
@@ -220,7 +249,7 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
     };
     // Wider than a narrow window's field, which would cut the searches short.
     let list_width = width.max(LIST_MIN_WIDTH);
-    let found = app.searching.then(|| searches(app, ui, cx)).flatten();
+    let found = app.searching.then(|| search_rows(app, ui, cx)).flatten();
     let alone = app.searching && found.is_none();
     let list = found.map(|found| {
         deferred(
@@ -230,10 +259,11 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
                 .left(rem((width - list_width) / 2.))
                 .w(rem(list_width))
                 .occlude()
-                .id("searches")
-                .debug_selector(|| "searches".into())
+                .id(SEARCHES)
+                .debug_selector(|| SEARCHES.into())
                 .max_h(rem(ui.height - TOP_BAR))
                 .overflow_y_scroll()
+                .track_scroll(&ui.scroll(SEARCHES).handle)
                 .p(rem(ITEM_GAP))
                 .rounded(rem(CONTAINER_CORNER))
                 .shadow_lg()
@@ -243,7 +273,7 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
         )
         .with_priority(1)
     });
-    title_bar_control(div())
+    with_keys(title_bar_control(div()), ui)
         .relative()
         .w(rem(width))
         // With a list a press on that would be one beside the bar.

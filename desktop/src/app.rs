@@ -340,6 +340,34 @@ impl ShortsWheel {
     }
 }
 
+/// How a key goes through the searches under the field.
+#[derive(Clone, Copy, Debug)]
+pub enum Turn {
+    Next,
+    Previous,
+    PageDown,
+    PageUp,
+}
+
+impl Turn {
+    /// Where it leads from the one `at` of `count`, or from what is typed. The arrows go round
+    /// through that.
+    fn from(self, at: Option<usize>, count: usize) -> Option<usize> {
+        /// As many as in Firefox.
+        const PAGE: usize = 5;
+        let last = count.checked_sub(1)?;
+        match (self, at) {
+            (Self::Next, None) => Some(0),
+            (Self::Next, Some(at)) => (at < last).then_some(at + 1),
+            (Self::Previous, None) => Some(last),
+            (Self::Previous, Some(at)) => at.checked_sub(1),
+            (Self::PageDown, None) => Some(last.min(PAGE - 1)),
+            (Self::PageDown, Some(at)) => Some(last.min(at + PAGE)),
+            (Self::PageUp, at) => at.map(|at| at.saturating_sub(PAGE)),
+        }
+    }
+}
+
 /// Where the queue is when it is open.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum QueuePlace {
@@ -476,6 +504,8 @@ pub struct SomeApp {
     pub searches: Vec<String>,
     /// What others search for that starts like what is typed.
     pub suggestions: Vec<String>,
+    /// Which of the two the keyboard has chosen.
+    chosen_search: Option<SharedString>,
     suggesting: Option<Task<()>>,
     /// Whether the past searches and suggestions are over the page.
     pub searching: bool,
@@ -529,7 +559,12 @@ impl SomeApp {
             window,
             |app, search, event, window, cx| match event {
                 InputEvent::PressEnter { .. } => {
-                    let query = search.read(cx).value();
+                    let (searches, _) = screens::search::searches(app, cx);
+                    let chosen = app.chosen_search(&searches);
+                    let query = match chosen {
+                        Some(index) => searches[index].clone(),
+                        None => search.read(cx).value(),
+                    };
                     app.search_for(query, window, cx);
                 }
                 InputEvent::Focus => {
@@ -587,6 +622,7 @@ impl SomeApp {
         let mut app = Self {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
+            chosen_search: None,
             suggesting: None,
             sync: Syncing::default(),
             subscriptions: Subscriptions::new(kept),
@@ -1070,8 +1106,40 @@ impl SomeApp {
         self.services.store.write(SEARCHES, &self.searches);
     }
 
-    /// Fetches suggestions for what is typed, once typing rests.
+    /// The place among `searches` of the one that the keyboard has chosen.
+    pub fn chosen_search(&self, searches: &[SharedString]) -> Option<usize> {
+        let chosen = self.chosen_search.as_ref()?;
+        searches.iter().position(|search| search == chosen)
+    }
+
+    /// Chooses another one of the past searches and suggestions, and says whether there are any.
+    pub fn choose_search(&mut self, turn: Turn, cx: &App) -> bool {
+        if !self.searching {
+            return false;
+        }
+        let (searches, _) = screens::search::searches(self, cx);
+        if searches.is_empty() {
+            return false;
+        }
+        let chosen = turn.from(self.chosen_search(&searches), searches.len());
+        self.chosen_search = chosen.map(|index| searches[index].clone());
+        if chosen.is_some() {
+            self.searches_scroll().follow_row();
+        }
+        true
+    }
+
+    /// The scroll position of the list under the field, on the page that is open.
+    fn searches_scroll(&self) -> Scroller {
+        let mut ui = self.ui.clone();
+        ui.spot = self.spot();
+        ui.scroll(screens::search::SEARCHES)
+    }
+
+    /// Fetches suggestions for what is typed, once typing rests. None is chosen until then.
     pub fn suggest(&mut self, cx: &mut Context<Self>) {
+        self.chosen_search = None;
+        self.searches_scroll().rewind();
         let words = self.search.read(cx).value().trim().to_owned();
         if words.is_empty() {
             self.suggestions.clear();
@@ -2621,6 +2689,63 @@ mod tests {
             assert!(!app.searching, "the open search makes way for them");
             assert!(app.tab == Tab::Search && app.pages.is_empty());
         });
+    }
+
+    #[gpui_kit::test]
+    fn the_arrows_choose_a_search(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        let chosen = |app: &Entity<SomeApp>, cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, cx| {
+                let (searches, _) = screens::search::searches(app, cx);
+                app.chosen_search(&searches)
+            })
+        };
+        // The list of a low window doesn't show all of them.
+        for size in [size(px(1280.), px(300.)), size(px(420.), px(300.))] {
+            cx.simulate_resize(size);
+            app.update_in(cx, |app, window, cx| {
+                app.searches = sample::searches();
+                app.go_to_root(Tab::Home);
+                app.clear_search(window, cx);
+            });
+            cx.run_until_parked();
+            for (keys, index) in [
+                ("down", Some(0)),
+                ("down down", Some(2)),
+                ("up", Some(1)),
+                ("pagedown", Some(4)),
+                ("down", None),
+                ("up", Some(4)),
+            ] {
+                cx.simulate_keystrokes(keys);
+                assert_eq!(chosen(&app, cx), index, "after {keys}");
+            }
+            for (keys, row) in [("", "search-4"), ("pageup", "search-0")] {
+                cx.simulate_keystrokes(keys);
+                cx.run_until_parked();
+                for _ in 0..2 {
+                    cx.update(|window, cx| window.simulate_next_frame(cx));
+                    cx.run_until_parked();
+                }
+                let list = app.read_with(cx, |app, _| app.searches_scroll().handle.bounds());
+                let row = cx.debug_bounds(row).expect("the chosen row");
+                assert!(row.top() >= list.top() && row.bottom() <= list.bottom());
+            }
+            cx.simulate_keystrokes("down enter");
+            app.read_with(cx, |app, cx| {
+                assert_eq!(app.query.as_deref(), Some("another search"));
+                assert_eq!(app.search.read(cx).value(), "another search");
+                assert!(!app.searching);
+            });
+        }
+        // What is typed after that counts again.
+        app.update_in(cx, |app, window, cx| app.clear_search(window, cx));
+        cx.simulate_keystrokes("down");
+        cx.simulate_input("words");
+        assert_eq!(chosen(&app, cx), None);
+        cx.simulate_keystrokes("enter");
+        app.read_with(cx, |app, _| assert_eq!(app.query.as_deref(), Some("words")));
     }
 
     #[gpui_kit::test]

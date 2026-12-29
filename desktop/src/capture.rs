@@ -22,7 +22,7 @@ use some_core::{
 
 use crate::{
     actions::Action,
-    app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab, Turn},
     arrivals::Saved,
     bench::{Grip, Tool, Trouble},
     film::Phase,
@@ -618,6 +618,12 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                     search.set_value(words.replace('_', " "), window, cx)
                 });
                 app.suggest(cx);
+            }
+            // The one that is reached with as many presses of the arrow down.
+            Some(("choose", count)) => {
+                for _ in 0..number(count) {
+                    app.choose_search(Turn::Next, cx);
+                }
             }
             Some(("play", id)) => app.play_video(a_video(id), cx),
             Some(("play-song", id)) => app.play_song(a_song(id), cx),

@@ -10,6 +10,7 @@ use std::{
 
 use gpui_base::ScrollbarHandle;
 use gpui_kit::{prelude::*, *};
+use gpui_kit_material::prelude::*;
 
 /// Settles in about a quarter of a second without passing its target.
 const GLIDE: SpringConfig = SpringConfig::new(484., 44., 1.);
@@ -45,6 +46,8 @@ struct Motion {
     /// The way a button turned it last, until something else scrolls it.
     turned: Option<f32>,
     hovered: bool,
+    /// Whether the row with [`Scroller::follows`] is to come into view.
+    wanted: bool,
 }
 
 struct Drag {
@@ -219,6 +222,45 @@ impl Scroller {
         let from = (self.goal() / stride).round();
         self.motion.borrow_mut().turned = Some(direction);
         self.glide((from + direction * whole) * stride, view, window, cx);
+    }
+
+    /// Goes back to its start at once.
+    pub fn rewind(&self) {
+        self.stop();
+        self.put(0.);
+    }
+
+    /// Glides to the row with [`Self::follows`] once that is drawn, if it isn't in view then.
+    pub fn follow_row(&self) {
+        self.motion.borrow_mut().wanted = true;
+    }
+
+    /// Marks the relative row it is put in as the one to follow. `foot` is how many dp of the
+    /// list's end are covered.
+    pub fn follows(&self, foot: f32) -> impl IntoElement + use<> {
+        let scroller = self.clone();
+        canvas(
+            |_, _, _| {},
+            move |row, _, window, _| {
+                if !std::mem::take(&mut scroller.motion.borrow_mut().wanted) {
+                    return;
+                }
+                let list = scroller.handle.bounds();
+                let above = f32::from(list.top() - row.top()).max(0.);
+                let below = f32::from(
+                    row.bottom() + rem(foot).to_pixels(window.rem_size()) - list.bottom(),
+                )
+                .max(0.);
+                if above == 0. && below == 0. {
+                    return;
+                }
+                let target = scroller.offset() + if above > 0. { above } else { -below };
+                let view = window.current_view();
+                window.on_next_frame(move |window, cx| scroller.glide(target, view, window, cx));
+            },
+        )
+        .absolute()
+        .size_full()
     }
 
     /// Whether a button turned it in `direction` last.

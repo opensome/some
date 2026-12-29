@@ -263,12 +263,8 @@ pub fn drop_card(ui: &Ui, label: &'static str, content: Div) -> Div {
         .children(is_over.then(|| drop_here(label, CONTAINER_CORNER)))
 }
 
-/// A page that scrolls, its content as wide as there is room between the page's margins. The
-/// content is at least as high as the page, so that what grows in it can lie in the middle.
-pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div) -> Div {
-    let key = key.into();
-    let scroller = ui.page_scroll(key.clone());
-    // The end of the page can be scrolled out from under what floats over its foot.
+/// How much of a page's end lies under what floats over it, with the room before that.
+pub fn page_foot(ui: &Ui) -> f32 {
     let mut foot = if ui.has_mini {
         MINI_PLAYER_AREA + ITEM_GAP
     } else {
@@ -277,6 +273,14 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div
     if ui.selection.is_some() {
         foot += SELECTION_TOOLBAR + ITEM_GAP;
     }
+    foot
+}
+
+/// A page that scrolls, its content as wide as there is room between the page's margins. The
+/// content is at least as high as the page, so that what grows in it can lie in the middle.
+pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div) -> Div {
+    let key = key.into();
+    let scroller = ui.page_scroll(key.clone());
     div()
         .relative()
         .size_full()
@@ -295,7 +299,8 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div
                             .w_full()
                             .px(rem(ui.inset()))
                             .pt(rem(top))
-                            .pb(rem(foot)),
+                            // It can be scrolled out from under what floats there.
+                            .pb(rem(page_foot(ui))),
                     ),
                 ),
         )

@@ -215,6 +215,9 @@ the end of its section.
 - **Single keys do nothing while something is typed or asked.** Those with Ctrl leave a text what it uses them
   for, such as Ctrl+Right for the next word. AltGr isn't Ctrl, though Windows says so: it types.
 - **The I of a Turkish keyboard is two keys**, and both work. The one with the dot doesn't arrive as an "i".
+- **The arrows go through the searches under the field**, past ones and suggestions, and Enter searches for the one
+  they are on. The text stays as it was typed, so going past either end of the list leads back to it. Page Up and
+  Page Down go by five, as in Firefox's address bar. `?` doesn't list them: every list under a field has them.
 - **A key that is held down counts once**, so that the window doesn't flicker between small and large, other than
   the arrows, which go on.
 - **What is clicked doesn't keep the keyboard.** GPUI leaves the focus on it, so after a click on a song Space
