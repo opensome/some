@@ -199,6 +199,14 @@ cargo test --workspace --exclude localsend   # run unit tests
     <td><img src="assets/screenshots/desktop/cut-tool.webp" alt="Cutting a video, with its preview, the start and end times and a timeline" width="380"></td>
     <td><img src="assets/screenshots/desktop/downloader-tool.webp" alt="Downloader with a field for links, downloads on their way and finished ones" width="380"></td>
   </tr>
+  <tr>
+    <th>Screen recorder</th>
+    <th>Edit song details</th>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/desktop/screen-recorder-tool.webp" alt="Screen recorder with a preview of the screen, the switches for sound and microphone, and the recordings" width="380"></td>
+    <td><img src="assets/screenshots/desktop/edit-info-tool.webp" alt="Editing a song's cover, title, artist, album, year and track number" width="380"></td>
+  </tr>
 </table>
 
 ### On the phone
@@ -216,23 +224,33 @@ cargo test --workspace --exclude localsend   # run unit tests
   </tr>
   <tr>
     <th>Music home</th>
+    <th>Music playlist</th>
     <th>Music player</th>
-    <th>Tools</th>
   </tr>
   <tr>
     <td><img src="assets/screenshots/mobile/home-music.webp" alt="Music home with playlists and song mixes" width="240"></td>
+    <td><img src="assets/screenshots/mobile/music-playlist.webp" alt="Music playlist with artwork and tracks" width="240"></td>
     <td><img src="assets/screenshots/mobile/music-player.webp" alt="Music player with artwork and playback controls" width="240"></td>
-    <td><img src="assets/screenshots/mobile/tools.webp" alt="Tools with cards for identifying music, transferring files and changing songs and videos" width="240"></td>
   </tr>
   <tr>
+    <th>Tools</th>
     <th>File transfer</th>
     <th>Cut</th>
-    <th>Downloader</th>
   </tr>
   <tr>
+    <td><img src="assets/screenshots/mobile/tools.webp" alt="Tools with cards for identifying music, transferring files and changing songs and videos" width="240"></td>
     <td><img src="assets/screenshots/mobile/file-transfer-tool.webp" alt="File transfer with buttons for what to send and the devices nearby" width="240"></td>
     <td><img src="assets/screenshots/mobile/cut-tool.webp" alt="Cutting a video, with its preview, a timeline and the start and end times" width="240"></td>
+  </tr>
+  <tr>
+    <th>Downloader</th>
+    <th>Screen recorder</th>
+    <th>Edit song details</th>
+  </tr>
+  <tr>
     <td><img src="assets/screenshots/mobile/downloader-tool.webp" alt="Downloader with a field for links, downloads on their way and finished ones" width="240"></td>
+    <td><img src="assets/screenshots/mobile/screen-recorder-tool.webp" alt="Screen recorder with switches for sound and microphone, and the recordings" width="240"></td>
+    <td><img src="assets/screenshots/mobile/edit-info-tool.webp" alt="Editing a song's cover, title, artist, album, year and track number" width="240"></td>
   </tr>
   <tr>
     <th>On a foldable</th>
