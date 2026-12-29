@@ -460,6 +460,8 @@ pub struct SomeApp {
     pub full_screen: bool,
     /// What the window is small for, while it is.
     pub small: Option<Small>,
+    /// What gives up what the small window doesn't need, see [`crate::lean`]
+    pub settling: Option<Task<()>>,
     /// Where it was then.
     pub spots: Spots,
     /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
@@ -671,6 +673,7 @@ impl SomeApp {
             full: false,
             full_screen: false,
             small: None,
+            settling: None,
             spots,
             pointer_hidden: false,
             dragged: None,
@@ -1851,6 +1854,8 @@ impl Render for SomeApp {
         let width = design_width(window);
         // In dp too, which are larger where Windows makes text larger.
         let height = window.viewport_size().height / rem(1.).to_pixels(window.rem_size());
+        crate::lean::settle(self, window, cx);
+        crate::handover::prepare(self);
         if self.small.is_some() {
             // The pages stay laid out for the window that comes back.
             let mut ui = self.ui.sized(width, height);

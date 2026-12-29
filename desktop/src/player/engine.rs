@@ -5,10 +5,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::lean;
+
 use super::{
     Opening, Order, Shared, Tracker,
     frames::{Frames, Newest, Pixels},
-    mpv::{Mpv, Renderer},
+    mpv::{Event, Mpv, Renderer, Value},
     wake,
 };
 
@@ -62,6 +64,8 @@ pub struct Engine {
     missed: bool,
     /// Whether there is anything to see: mpv would draw black.
     pub filled: bool,
+    /// Whether it is asked where it is now and then, rather than telling it each time that changes
+    asks: bool,
 }
 
 impl Engine {
@@ -75,19 +79,22 @@ impl Engine {
         let signal = (&raw const shared.signal).cast_mut().cast();
         // SAFETY: `shared` outlives `mpv`.
         unsafe { mpv.on_events(wake, signal) };
-        mpv.watch_number(POSITION, c"time-pos")?;
+        let asks = lean::is_on(3) && screen.is_none();
         mpv.watch_number(LENGTH, c"duration")?;
         mpv.watch_flag(STARVED, c"paused-for-cache")?;
         mpv.watch_flag(ENDED, c"eof-reached")?;
-        mpv.watch_number(LOADED, c"demuxer-cache-time")?;
-        mpv.watch_number(RATE, c"cache-speed")?;
         mpv.watch_number(CHANNELS, c"audio-out-params/channel-count")?;
         mpv.watch_text(TRACKS, c"track-list")?;
         mpv.watch_number(BEGAN, c"demuxer-start-time")?;
         mpv.watch_flag(IDLE, c"idle-active")?;
-        mpv.watch_text(CACHED, c"demuxer-cache-state")?;
-        mpv.watch_number(ASPECT, c"video-out-params/aspect")?;
-        mpv.watch_number(TURN, c"video-out-params/rotate")?;
+        if !asks {
+            mpv.watch_number(POSITION, c"time-pos")?;
+            mpv.watch_number(LOADED, c"demuxer-cache-time")?;
+            mpv.watch_number(RATE, c"cache-speed")?;
+            mpv.watch_text(CACHED, c"demuxer-cache-state")?;
+            mpv.watch_number(ASPECT, c"video-out-params/aspect")?;
+            mpv.watch_number(TURN, c"video-out-params/rotate")?;
+        }
         let renderer = match screen {
             Some(screen) => {
                 let device = &screen.frames.device;
@@ -102,6 +109,7 @@ impl Engine {
             tracker: Tracker::default(),
             missed: false,
             filled: false,
+            asks,
         })
     }
 
@@ -117,6 +125,13 @@ impl Engine {
     pub fn listen(&mut self) -> Result<(), String> {
         while let Some(event) = self.mpv.event() {
             self.tracker.note(event, &self.mpv)?;
+        }
+        if self.asks {
+            for (number, property) in [(POSITION, c"time-pos"), (LOADED, c"demuxer-cache-time")] {
+                let value = self.mpv.number(property).map_or(Value::None, Value::Number);
+                let event = Event::Property(number, value);
+                self.tracker.note(event, &self.mpv)?;
+            }
         }
         Ok(())
     }

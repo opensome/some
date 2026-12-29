@@ -2,6 +2,7 @@
 
 mod engine;
 mod frames;
+mod light;
 mod mpv;
 mod stage;
 mod still;
@@ -143,6 +144,8 @@ enum Order {
     /// How large to draw the video, or `None` while nobody sees it
     Show(Option<Pixels>),
     Fill(bool),
+    /// Asks at which second it is, and when that was by Windows' clock
+    Where(std::sync::mpsc::Sender<(f64, i64)>),
 }
 
 /// Wakes the player's thread.
@@ -182,6 +185,8 @@ struct Shared {
     /// How often something was opened or closed, which says whether a frame is of what is open now
     turn: AtomicU64,
     stop: AtomicBool,
+    /// Whether someone sees where it is
+    watched: AtomicBool,
 }
 
 /// Plays one thing at a time. Dropping it ends the playback.
@@ -294,6 +299,17 @@ impl Player {
         self.order(Order::Fill(fills));
     }
 
+    /// Whether someone sees where it is, which [`light`] doesn't tell otherwise.
+    pub fn watch(&self, watched: bool) {
+        if self.shared.watched.swap(watched, Relaxed) != watched {
+            self.shared.signal.raise();
+        }
+    }
+
+    pub fn reins(&self) -> Reins {
+        Reins(self.shared.clone())
+    }
+
     pub fn status(&self) -> Status {
         self.shared.status.lock().unwrap().clone()
     }
@@ -303,6 +319,27 @@ impl Player {
         let (turn, frame) = self.shared.newest.lock().unwrap().take()?;
         // One can still arrive after another video was opened.
         (turn == self.shared.turn.load(Relaxed)).then_some(frame)
+    }
+}
+
+/// What another thread needs to hand over what plays.
+pub struct Reins(Arc<Shared>);
+
+impl Reins {
+    fn order(&self, order: Order) {
+        self.0.orders.lock().unwrap().push(order);
+        self.0.signal.raise();
+    }
+
+    /// At which second it is, and when that was by Windows' clock.
+    pub fn place(&self) -> Option<(f64, i64)> {
+        let (tell, told) = std::sync::mpsc::channel();
+        self.order(Order::Where(tell));
+        told.recv_timeout(Duration::from_millis(500)).ok()
+    }
+
+    pub fn stop(&self) {
+        self.order(Order::Pause(true));
     }
 }
 
@@ -388,6 +425,9 @@ fn run(
     adapter: Option<String>,
     tell: &async_channel::Sender<()>,
 ) -> Result<(), String> {
+    if crate::lean::is_on(6) && adapter.is_none() && light::run(shared, tell) {
+        return Ok(());
+    }
     let fonts = fonts();
     let shaders = cache().join("shaders").to_string_lossy().into_owned();
     let mut options = vec![
@@ -435,6 +475,29 @@ fn run(
         ]);
     } else {
         options.extend([("vid", "no"), ("audio-display", "no"), ("sid", "no")]);
+        if crate::lean::is_on(3) {
+            options.extend([
+                // Each of them is a script with a thread and a Lua of its own, which `load-scripts`
+                // leaves alone. They are for mpv's own window.
+                ("load-stats-overlay", "no"),
+                ("load-console", "no"),
+                ("load-auto-profiles", "no"),
+                ("load-select", "no"),
+                ("load-positioning", "no"),
+                ("load-commands", "no"),
+                ("load-context-menu", "no"),
+                ("osc", "no"),
+                // The app has its own.
+                ("media-controls", "no"),
+                ("input-builtin-drag-and-drop", "no"),
+                // It wakes up for a second of sound rather than for each packet.
+                ("audio-buffer", "1"),
+                ("demuxer-hysteresis-secs", "20"),
+                // Even the best sound has no more than that in a minute.
+                ("demuxer-max-bytes", "8MiB"),
+                ("demuxer-max-back-bytes", "1MiB"),
+            ]);
+        }
     }
     let mut stage = Stage::new(shared, options, adapter.as_deref())?;
 
@@ -524,6 +587,11 @@ impl Tracker {
                 self.opening = Opening::Sent(number);
                 self.subtitles = media.subtitles;
                 mpv.set("pause", word(media.paused))?;
+                if crate::lean::is_on(3) {
+                    // A file is there as it is.
+                    let is_file = std::path::Path::new(&media.source).is_absolute();
+                    mpv.set("cache", word(!is_file))?;
+                }
                 mpv.set("speed", media.speed)?;
                 mpv.set("loop-file", if media.repeats { "inf" } else { "no" })?;
                 mpv.set(
@@ -563,6 +631,16 @@ impl Tracker {
                     "sid"
                 };
                 mpv.set(property, id.map_or("no".into(), |id| id.to_string()))?;
+            }
+            Order::Where(tell) => {
+                if let Some(position) = mpv.number(c"audio-pts") {
+                    let mut now = 0;
+                    // SAFETY: it only writes the number.
+                    _ = unsafe {
+                        windows::Win32::System::Performance::QueryPerformanceCounter(&mut now)
+                    };
+                    tell.send((position + self.shift, now)).ok();
+                }
             }
             // The stage's
             Order::Show(_) | Order::Switch(..) => {}

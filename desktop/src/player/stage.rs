@@ -104,7 +104,7 @@ impl<'a> Stage<'a> {
                     screen.ask(*size);
                 }
             }
-            Order::Seek(_) | Order::Subtitles(_) | Order::Pick(..) => {}
+            Order::Seek(_) | Order::Subtitles(_) | Order::Pick(..) | Order::Where(_) => {}
         }
         if let Some(next) = &mut self.next {
             match &order {

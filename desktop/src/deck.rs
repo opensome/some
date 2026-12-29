@@ -18,6 +18,7 @@ use crate::{
     feeds::away,
     film::{Phase, rest_before},
     language::texts,
+    lean,
     media::{Items, Media},
     player::{self, Player, State, Status},
     queue::{Queue, Queued},
@@ -428,6 +429,10 @@ impl SomeApp {
         // What is closed says nothing of the song that is on its way.
         if status.state != State::Idle {
             self.take_status(status, cx);
+        }
+        // Nothing of it shows: what changes the cover draws the window by itself.
+        if lean::is_on(1) && lean::is_bare(self, window) {
+            return;
         }
         if self.deck.scrub.is_none() {
             let at = self.deck.at();

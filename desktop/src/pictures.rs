@@ -126,6 +126,18 @@ pub fn watch(cx: &mut Context<SomeApp>) {
     .detach();
 }
 
+/// Drops the pictures that weren't drawn in the last seconds, however few there are.
+pub fn drop_unseen(cx: &mut gpui_kit::App) {
+    let limit = Instant::now().checked_sub(Duration::from_secs(2));
+    let Some(limit) = limit else {
+        return;
+    };
+    let old = store().drop_older(limit);
+    for image in old {
+        cx.drop_image(image, None);
+    }
+}
+
 impl Store {
     /// The picture for `size`, or the nearest there is while the right one is prepared.
     fn get(&mut self, key: &Key, size: (u32, u32)) -> Option<Arc<RenderImage>> {
@@ -183,9 +195,8 @@ impl Store {
     /// Forgets the pictures that weren't drawn for longest, until the rest fits.
     fn take_old(&mut self) -> Vec<Arc<RenderImage>> {
         const SEEN: Duration = Duration::from_secs(2);
-        let mut old = Vec::new();
         if self.bytes <= MEMORY {
-            return old;
+            return Vec::new();
         }
         let now = Instant::now();
         let mut uses: Vec<Instant> = self
@@ -209,6 +220,11 @@ impl Store {
                 break;
             }
         }
+        self.drop_older(limit)
+    }
+
+    fn drop_older(&mut self, limit: Instant) -> Vec<Arc<RenderImage>> {
+        let mut old = Vec::new();
         for entry in self.entries.values_mut() {
             entry.made.retain(|made| {
                 let keep = made.used > limit;

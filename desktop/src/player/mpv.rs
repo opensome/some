@@ -128,6 +128,7 @@ library! {
     mpv_set_option_string(*mut c_void, *const c_char, *const c_char) -> c_int;
     mpv_command_async(*mut c_void, u64, *mut *const c_char) -> c_int;
     mpv_observe_property(*mut c_void, u64, *const c_char, c_int) -> c_int;
+    mpv_get_property(*mut c_void, *const c_char, c_int, *mut c_void) -> c_int;
     mpv_request_log_messages(*mut c_void, *const c_char) -> c_int;
     mpv_wait_event(*mut c_void, f64) -> *mut RawEvent;
     mpv_set_wakeup_callback(*mut c_void, Option<Callback>, *mut c_void);
@@ -264,6 +265,17 @@ impl Mpv {
     /// Tells of changes of `property`, a text or a list, under `number`.
     pub fn watch_text(&self, number: u64, property: &CStr) -> Result<(), String> {
         self.watch(number, property, FORMAT_STRING)
+    }
+
+    /// What `property`, a number, is right now.
+    pub fn number(&self, property: &CStr) -> Option<f64> {
+        let mut number = 0f64;
+        let to = (&raw mut number).cast();
+        // SAFETY: a double has room for what the format stands for.
+        let error = unsafe {
+            (self.library.mpv_get_property)(self.handle, property.as_ptr(), FORMAT_DOUBLE, to)
+        };
+        (error >= 0).then_some(number)
     }
 
     fn watch(&self, number: u64, property: &CStr, format: c_int) -> Result<(), String> {

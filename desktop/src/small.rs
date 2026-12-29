@@ -133,6 +133,9 @@ impl SomeApp {
 
     /// Shrinks the window to `small`.
     pub fn shrink_to(&mut self, small: Small, window: &mut Window, cx: &mut Context<Self>) {
+        if small == Small::Music && crate::handover::to_widget(self, window, cx) {
+            return;
+        }
         self.open_menu = None;
         self.panel = None;
         if self.searching {

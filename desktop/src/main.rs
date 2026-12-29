@@ -23,11 +23,13 @@ mod frame;
 mod gather;
 #[cfg(not(feature = "capture"))]
 mod handed;
+mod handover;
 #[cfg(not(feature = "capture"))]
 mod host;
 mod icu;
 mod keys;
 mod language;
+mod lean;
 mod library;
 mod links;
 mod local;
@@ -104,6 +106,7 @@ fn main() {
     let told = given.clone();
     #[cfg(not(feature = "capture"))]
     background::dismiss();
+    lean::init();
     #[cfg(not(feature = "capture"))]
     let services = Services::new();
     #[cfg(feature = "capture")]
