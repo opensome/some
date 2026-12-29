@@ -2242,6 +2242,28 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_queue_learns_a_length_from_the_player(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            let song = some_core::music::Song {
+                seconds: None,
+                ..sample::a_song(3)
+            };
+            app.play_song(song, cx);
+            let status = |state| crate::player::Status {
+                state,
+                length: Some(107.6),
+                ..Default::default()
+            };
+            let length = |app: &SomeApp| app.deck.queue.get(0)?.media.song()?.seconds;
+            app.take_status(status(crate::player::State::Opening), cx);
+            assert_eq!(length(app), None);
+            app.take_status(status(crate::player::State::Ready), cx);
+            assert_eq!(length(app), Some(108));
+        });
+    }
+
+    #[gpui_kit::test]
     fn a_song_brings_songs_like_it(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         app.update(cx, |app, cx| app.play_song(sample::a_song(3), cx));

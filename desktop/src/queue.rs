@@ -64,6 +64,14 @@ impl Queue {
         }
     }
 
+    /// Notes the length of the current song, for one from a list that doesn't say it.
+    pub fn learn_length(&mut self, seconds: u64) {
+        let song = self.order.get(self.at).map(|place| &mut self.songs[*place]);
+        if let Some(Media::Song(song)) = song.map(|queued| &mut queued.media) {
+            song.seconds.get_or_insert(seconds);
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.order.len()
     }

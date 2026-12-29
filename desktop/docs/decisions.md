@@ -85,6 +85,8 @@ the end of its section.
 - **Music has a player of its own**, which mpv gives no picture to. A song's sound is one media list of
   its HLS address, which goes to mpv as it is. Those addresses are kept for five hours, and the next
   song's is asked for while one plays, so that it starts at once.
+- **A song without a length gets it from the player.** The shelves of YouTube Music don't say it, so the queue
+  and the liked songs would have none for a song from there.
 - **A song brings its radio, a list brings itself.** From search and shelves YouTube Music's radio
   follows the song, and more of it once three songs are left. From an album, a playlist, or the library
   the rest of that list follows. A list starts with its first part while the others join, up to 200

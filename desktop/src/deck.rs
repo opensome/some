@@ -437,7 +437,7 @@ impl SomeApp {
         cx.notify();
     }
 
-    fn take_status(&mut self, status: Status, cx: &mut Context<Self>) {
+    pub fn take_status(&mut self, status: Status, cx: &mut Context<Self>) {
         let deck = &mut self.deck;
         let before = std::mem::replace(&mut deck.status, status);
         let status = &deck.status;
@@ -447,6 +447,11 @@ impl SomeApp {
         let started = status.state == State::Ready && before.state != State::Ready;
         if started {
             self.starting = false;
+        }
+        if status.state == State::Ready
+            && let Some(length) = status.length.filter(|length| *length > 0.)
+        {
+            deck.queue.learn_length(length.round() as u64);
         }
         let broken = status.broken.is_some_and(|at| status.position >= at - 1.);
         if status.state == State::Failed || broken {
