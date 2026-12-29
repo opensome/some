@@ -258,6 +258,19 @@
     <string name="downloader_error_unreadable">Gelen dosya bozuk</string>
     <string name="downloader_error_unwritable">Klasörüne kaydedilemiyor</string>
 
+    <string name="recorder_title">Ekran kaydı</string>
+    <string name="recorder_microphone">Mikrofon</string>
+    <string name="recorder_start">Kaydı başlat</string>
+    <string name="recorder_stop">Kaydı bitir</string>
+    <string name="recorder_pause">Kaydı duraklat</string>
+    <string name="recorder_resume">Kayda devam et</string>
+    <string name="recorder_microphone_on">Mikrofonu aç</string>
+    <string name="recorder_microphone_off">Mikrofonu kapat</string>
+    <string name="recorder_recordings">Kayıtlar</string>
+    <string name="recorder_file_name">Ekran kaydı %1$s</string>
+    <string name="recorder_saving">Kaydediliyor</string>
+    <string name="recorder_failed">Kayıt yapılamadı</string>
+
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <string name="media_cut">Kes</string>
     <string name="media_cut_summary">Bir şarkının ya da videonun yalnızca istediğin kısmını al.</string>
