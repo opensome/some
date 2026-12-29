@@ -1,0 +1,5 @@
+1 ICON "..\\assets\\icon.ico"
+1 24 "..\\assets\\app.manifest"
+1 RCDATA "..\\assets\\title.ttf"
+2 RCDATA "..\\assets\\text.ttf"
+3 RCDATA "..\\assets\\icons.ttf"
