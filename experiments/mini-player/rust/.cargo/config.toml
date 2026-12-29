@@ -1,0 +1,6 @@
+[build]
+target-dir = "../target/rust"
+
+[target.x86_64-pc-windows-msvc]
+# Without the C runtime as DLLs of their own.
+rustflags = ["-C", "target-feature=+crt-static"]
