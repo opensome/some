@@ -53,6 +53,7 @@ Examples:
   some play
   some play example song
   some play --video example film
+  some play --background
   some play film.mp4
   some play *.mp3
   some play \"https://www.youtube.com/playlist?list=PLAYLIST\"
@@ -154,7 +155,13 @@ enum Command {
         /// Look for a video on YouTube, instead of a song on YouTube Music
         #[arg(long, requires = "what")]
         video: bool,
+
+        /// Play a song of YouTube Music and its radio without a window
+        #[arg(short, long, conflicts_with = "video")]
+        background: bool,
     },
+    /// End what plays in the background
+    Stop,
     /// Save videos, songs, albums, playlists, and any other file to this computer
     #[command(arg_required_else_help = true, after_help = LINKS)]
     Download {
@@ -276,7 +283,13 @@ fn main() -> ExitCode {
     }
     let done = match arguments.command {
         Command::Open { what } => open::run(what),
-        Command::Play { what, video } => open::play(what, video),
+        Command::Play {
+            what,
+            background: true,
+            ..
+        } => open::background(&what),
+        Command::Play { what, video, .. } => open::play(what, video),
+        Command::Stop => open::stop(),
         Command::Download { links, music, how } => download::run(&links, music, &how),
         Command::Search(search) => search::run(&search),
         Command::Send { files, text, to } => send::run(&files, text, to.as_deref()),
@@ -335,7 +348,7 @@ mod tests {
             ("some play --video an example song", true),
             ("some play an example song --video", true),
         ] {
-            let Ok(Command::Play { what, video }) = read(line) else {
+            let Ok(Command::Play { what, video, .. }) = read(line) else {
                 panic!("{line}");
             };
             assert_eq!((what.len(), video), (3, wanted), "{line}");

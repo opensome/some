@@ -4,6 +4,7 @@
 use std::{
     env, io,
     path::{self, Path, PathBuf},
+    process,
 };
 
 use some_core::{Linked, Listed};
@@ -39,6 +40,54 @@ pub fn play(what: Vec<PathBuf>, video: bool) -> Result<(), Trouble> {
     let by = found.by.map(|by| format!(" by {by}")).unwrap_or_default();
     give(plain(format!("Playing {}{by}", found.title)));
     Ok(())
+}
+
+/// Plays a song without a window, and songs like it after it: the one `what` names or links to, or if there
+/// is nothing, any that the user likes.
+pub fn background(what: &[PathBuf]) -> Result<(), Trouble> {
+    let only = || Trouble::Misused("only songs of YouTube Music play in the background".into());
+    let mut playing = "Playing a song you like in the background".to_owned();
+    let link = match name(what) {
+        _ if what.is_empty() => None,
+        Some(name) => {
+            let found = search::first(name, false)?;
+            let by = found.by.map(|by| format!(" by {by}")).unwrap_or_default();
+            playing = format!("Playing {}{by} in the background", found.title);
+            Some(found.link)
+        }
+        None => {
+            playing = "Playing in the background".into();
+            let [link] = what else { return Err(only()) };
+            Some(link.to_str().ok_or_else(only)?.to_owned())
+        }
+    };
+    let song = link.map(|link| match Linked::read(&link) {
+        Some(Linked::Song(id)) => Ok(id),
+        _ => Err(only()),
+    });
+    let song: Vec<String> = song.transpose()?.into_iter().collect();
+    computer::start(&player()?, &song)
+        .map_err(|error| Trouble::Failed(format!("couldn't start the player: {error}")))?;
+    give(plain(format!("{playing}. `some stop` ends it")));
+    Ok(())
+}
+
+/// Ends what plays without a window.
+pub fn stop() -> Result<(), Trouble> {
+    match process::Command::new(player()?).arg("--stop").status() {
+        Ok(status) if status.success() => Ok(()),
+        Ok(_) => Err(Trouble::Failed("nothing plays in the background".into())),
+        Err(error) => Err(Trouble::Failed(format!(
+            "couldn't reach the player: {error}"
+        ))),
+    }
+}
+
+fn player() -> Result<PathBuf, Trouble> {
+    let player = env::current_exe()
+        .ok()
+        .and_then(|own| beside(&own, "some-player.exe"));
+    player.ok_or_else(|| Trouble::Failed("the player isn't beside this program".into()))
 }
 
 /// The name of something to look for that `what` is, word by word, unless it is links or files. A file that
@@ -111,10 +160,15 @@ fn check(what: Vec<PathBuf>) -> Result<Vec<PathBuf>, Trouble> {
 /// Where the app is that belongs to the program at `own`: installed, this is bin\some.exe in the app's
 /// folder, and built, it is some-cli.exe beside the app.
 fn app(own: &Path) -> Option<PathBuf> {
-    const APP: &str = "some.exe";
+    beside(own, APP)
+}
+
+const APP: &str = "some.exe";
+
+fn beside(own: &Path, name: &str) -> Option<PathBuf> {
     let is_installed = own.file_name()?.eq_ignore_ascii_case(APP);
     let beside = if is_installed { own.parent()? } else { own };
-    Some(beside.with_file_name(APP)).filter(|app| app.is_file())
+    Some(beside.with_file_name(name)).filter(|program| program.is_file())
 }
 
 #[cfg(test)]
