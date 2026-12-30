@@ -8432,6 +8432,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "some-player"
+version = "0.7.0"
+dependencies = [
+ "dirs 6.0.0",
+ "fastrand",
+ "some-core",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
