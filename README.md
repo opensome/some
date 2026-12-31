@@ -270,6 +270,7 @@ Some is licensed under [GPL-3.0](LICENSE).
 - [mpv](https://mpv.io): playback in the desktop app
 - [SponsorBlock](https://sponsor.ajay.app): segment data, CC BY-NC-SA 4.0
 - [LocalSend](https://github.com/localsend/localsend): its core finds the devices nearby and connects them for file transfer and sync, Apache-2.0
+- [Material Color Utilities](https://github.com/material-foundation/material-color-utilities): how the desktop app finds the color of the wallpaper, ported to Rust, Apache-2.0
 - [SongRec](https://github.com/marin-m/SongRec) by way of [Audile](https://github.com/AudileTeam/Audile): music recognition fingerprinting.
 
 ## Disclaimer
