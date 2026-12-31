@@ -56,6 +56,7 @@ pub fn services() -> Services {
         recordings: None,
         nearby: None,
         downloader: None,
+        saver: None,
         sync: None,
         microphone: |_| Ok(()),
     }
@@ -149,14 +150,30 @@ pub fn downloads() -> downloader::State {
             0,
             Some(900),
         ),
-        ("Example setup.exe", there("setup.exe"), 88, Some(88)),
-        ("Example report.pdf", there("report.pdf"), 12, Some(12)),
-        ("Example song.flac", there("song.flac"), 31, Some(31)),
+        (
+            "Example setup.exe",
+            there("Example setup.exe"),
+            88,
+            Some(88),
+        ),
+        (
+            "Example report.pdf",
+            there("Example report.pdf"),
+            12,
+            Some(12),
+        ),
+        (
+            "Example song.flac",
+            there("Example song.flac"),
+            31,
+            Some(31),
+        ),
     ];
     let download = |(index, (name, stage, got, size)): (usize, (&str, Stage, u64, Option<u64>))| {
         let is_running = stage == Stage::Running;
         Download {
             id: format!("download-{index}"),
+            since: 100 - index as u64,
             name: name.into(),
             size: size.map(|size| size * 1_000_000),
             // It comes in parts.
@@ -393,6 +410,7 @@ impl Origin for Samples {
         _: &Stream,
         _: Saving,
         path: &Path,
+        _: Option<&Path>,
         _: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> some_core::Result<()> {

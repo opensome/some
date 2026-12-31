@@ -145,6 +145,8 @@ impl Stage {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Download {
     pub id: String,
+    /// When it was wished for, in milliseconds since 1970
+    pub since: u64,
     /// The name of its file, as far as it is known
     pub name: String,
     pub stage: Stage,

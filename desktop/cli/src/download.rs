@@ -321,7 +321,7 @@ impl Saver<'_> {
 
         let bar = progress(format!("{place}{}", found.name()));
         let part = PartFile::bound_for(&folder).map_err(failed)?;
-        let saved = found.save(self.origin, part.path(), &folder, &STOP, &|share| {
+        let saved = found.save(self.origin, part.path(), None, &folder, &STOP, &|share| {
             advance(&bar, share);
         });
         bar.finish_and_clear();
@@ -346,7 +346,7 @@ fn said(why: &Unsaved) -> &str {
         Unsaved::NoSong => "it couldn't be looked up as a song",
         Unsaved::NoVideo => "it has no video",
         Unsaved::Stopped => "it was stopped",
-        Unsaved::Other(reason) => reason,
+        Unsaved::Unreachable(reason) | Unsaved::Refused(reason) | Unsaved::Other(reason) => reason,
     }
 }
 
@@ -390,6 +390,7 @@ mod tests {
             stream: &Stream,
             _: Saving,
             path: &Path,
+            _: Option<&Path>,
             _: &AtomicBool,
             _: &dyn Fn(f32),
         ) -> some_core::Result<()> {

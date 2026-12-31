@@ -718,6 +718,7 @@ impl SomeApp {
         }
         app.rejoin_nearby(cx);
         app.follow_downloads(cx);
+        app.follow_saver(cx);
         app.follow_sync(cx);
         app.look_for_updates(cx);
         app
