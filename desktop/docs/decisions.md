@@ -158,6 +158,20 @@ the end of its section.
 - **An artist's shelf offers all of it only where YouTube Music shows that without an account.** For live
   performances and the artist's own playlists it answers with an empty page, so these have no button.
 
+## Colors
+
+- **The app's colors come from the wallpaper**, as on the phone, or are its own green, or none at all. More were
+  tried, but in the dark theme most of the window is nearly black, and those next to each other looked the same.
+- **The color is found with Google's own code**, `src/wallpaper/source_color.rs`, ported from Material Color
+  Utilities, as there is no official one in Rust. The library makes the scheme from it, in Material's calm style,
+  Tonal Spot. In the livelier one what is picked takes another hue than the color that was chosen.
+- **Windows says when the wallpaper changes through the registry.** Its message for that doesn't come when the
+  shell sets the wallpaper. The function is documented, the place where Windows keeps the setting is not: if it
+  moves, the colors only follow the next time the app is opened.
+- **Monochrome is on black in the dark theme**, for OLED screens, rather than with a switch of its own. What lies
+  on the page and around it is nearly black, so that they can be told apart. It isn't called black, which it
+  isn't in the light theme.
+
 ## Small window
 
 - **It is the app's own window, shrunk to what plays**, over all other windows and with nothing else in it.

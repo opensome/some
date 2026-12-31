@@ -40,7 +40,7 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - The library: liked songs and videos, Watch later, playlists of the user's own, and saved albums and
   playlists, from menus, selections, both players, and the pages. The order and the layout of every list
   is remembered. Tried by saving a real album, a playlist, and a video, and opening the app again.
-- Settings: the theme, the language, and the quality videos start in, which are kept. The app speaks
+- Settings: the theme, the color, the language, and the quality videos start in, which are kept. The app speaks
   English and Turkish. Tried by picking 480p and English, opening the app again, and playing a real
   video, and by looking at every page in Turkish at both window sizes.
 - News of a new version, once a day and when asked for, and About in Settings, with the version, the links,
