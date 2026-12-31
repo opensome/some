@@ -47,8 +47,8 @@ class SponsorBlockTest {
     }
 
     @Test
-    fun mergesOverlappingAndTouchingSegments() {
-        val body = "[${video("abc", segment(10.0, 20.0), segment(15.0, 30.0, "selfpromo"), segment(30.0, 35.0), segment(50.0, 60.0))}]"
+    fun mergesTouchingSegmentsOfOneCategory() {
+        val body = "[${video("abc", segment(10.0, 20.0), segment(15.0, 30.0), segment(30.0, 35.0), segment(50.0, 60.0))}]"
         assertEquals(
             listOf(
                 SkipSegment(10_000, 35_000, Category.SPONSOR),
@@ -56,5 +56,30 @@ class SponsorBlockTest {
             ),
             SponsorBlock.parseSkipSegments(body, "abc"),
         )
+    }
+
+    @Test
+    fun keepsSegmentsOfDifferentCategoriesSideBySide() {
+        val body = "[${
+            video("abc", segment(10.0, 20.0), segment(12.0, 15.0, "interaction"), segment(15.0, 30.0, "selfpromo"))
+        }]"
+        assertEquals(
+            listOf(
+                SkipSegment(10_000, 20_000, Category.SPONSOR),
+                SkipSegment(20_000, 30_000, Category.SELF_PROMOTION),
+            ),
+            SponsorBlock.parseSkipSegments(body, "abc"),
+        )
+    }
+
+    @Test
+    fun skipsWhatFollowsWithoutAGapAtOnce() {
+        val sponsor = SkipSegment(10_000, 20_000, Category.SPONSOR)
+        val promotion = SkipSegment(20_000, 30_000, Category.SELF_PROMOTION)
+        val later = SkipSegment(31_000, 40_000, Category.SPONSOR)
+        val all = listOf(sponsor, promotion, later)
+        assertEquals(listOf(sponsor, promotion), sponsor.withFollowing(all, emptySet()))
+        assertEquals(listOf(promotion), promotion.withFollowing(all, emptySet()))
+        assertEquals(listOf(sponsor), sponsor.withFollowing(all, setOf(promotion)))
     }
 }
