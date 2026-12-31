@@ -26,6 +26,7 @@ Before working in `mobile/` or `desktop/`, read its instructions: [mobile](mobil
 ## Conventions
 
 - Commit messages follow Conventional Commits.
+- Every pull request is linted and tested by `.github/workflows/checks.yml`, with the commands each app's instructions name.
 - `core/localsend/` is a copy of LocalSend's core. Change nothing in it: [its README](core/localsend/README.md) says how to take over a new version.
 - The tools of both apps live under `tools/`, such as `tools/logo/generate_logo.py` and `tools/screenshots/desktop.ps1`.
 
