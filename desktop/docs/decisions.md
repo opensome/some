@@ -302,6 +302,18 @@ the end of its section.
   where it was.
 - **They go where Windows saves to its Music and Videos libraries**, so that they show up in the
   library. They are put together in the folder for caches and only moved there once they are whole.
+- **They go on without a window, as those of the downloader do**, and after a crash or a restart once the app is
+  opened. `saver.rs` writes down what there is to save and keeps the parts that have come, in `downloads/youtube`
+  in the local folder of the app's data, so nothing is fetched twice.
+- **A file is only written once all its parts are there**, and each part is deleted as soon as it is written, so that no
+  room is needed twice. One that is being written when the app closes gets a few seconds to be finished.
+- **What was saved stays on the page of the downloader** until it is taken off, beside what came from links, as that is
+  what a notification leads to. Only its place is written down, in `done.json`.
+- **They aren't handed to the downloader itself.** That fetches what one address leads to, while those of YouTube
+  expire and have to be asked for anew, and a song gets its tags and its cover. The two only share the lock that says
+  which process has the downloads, the notifications, and [the program without a window](../../docs/downloader.md#without-a-window).
+- **A lost connection is waited for**, however long that takes. If YouTube takes the app for a bot, it is asked four more
+  times within two minutes, as that passes. Everything else fails at once.
 - **The rings on covers and on the video's page stand in for the phone's notification**, and "Cancel
   download" in the menus for its button.
 
@@ -324,7 +336,7 @@ the end of its section.
 How it works, with the browser extension, is in [Downloader](../../docs/downloader.md#decisions). Here is what only
 concerns the app.
 
-- **The computer stays awake while something is downloaded** with this tool, though its screen may turn off.
+- **The computer stays awake while something is downloaded**, also from YouTube, though its screen may turn off.
 - **The app only comes to the front when it has to ask something**: what of a video from a pasted link, if Settings says
   to ask. One from the browser just begins, even if the app is closed: see
   [Without a window](../../docs/downloader.md#without-a-window).

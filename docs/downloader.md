@@ -47,8 +47,8 @@ browser-extension/tests/            Run them with `npm test` there
   what the browser was given, with the same cookies.
 - **HTTP, HLS and DASH only.** There are no torrents and no FTP. DASH is only read as MP4, not as WebM, which the app
   says isn't supported, and like HLS only once a video has an end.
-- **Links to YouTube go the way they always go in Some**, with the quality from Settings, and show on the page while
-  they are being saved.
+- **Links to YouTube go the way they always go in Some**, with the quality from Settings. On the desktop they show on
+  the page, too, like everything else that is saved from YouTube.
 - **The extension leaves YouTube alone**, its player on other pages included: it finds nothing there, and its entry in
   the browser's menu isn't there for links to it. The rules of Chrome's store are against extensions that help to download from it.
 
@@ -132,6 +132,8 @@ browser-extension/tests/            Run them with `npm test` there
   one opens the downloads. While the window is open there are none, as the app says it itself.
 - **A pressed notification opens a link of our own**, `opensome-some:`, as the program that showed it may have ended.
   Nothing in such a link is read, so a page that opens one gets no further than showing the downloads.
+- **Songs and videos of YouTube go on there, too**, once the window is closed: see the desktop app's
+  [Decisions](../desktop/docs/decisions.md#downloads).
 - **The installer ends it**, as an open program can't be replaced. None is started while the installer's mutex is there.
   Nothing is lost, and it goes on when the app is opened.
 

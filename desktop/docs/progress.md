@@ -65,6 +65,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   in place of the cover, and canceling. Tried with real videos of 25, 30, and 60 frames a second, one
   upright, and seven songs: every file was read to its end by ffmpeg without an error, and played in the
   app at its start, middle, and end.
+- Downloads from YouTube go on after the app is closed. Tried with the video and the sound of a real one: closing
+  the window, opening it again, closing it once more, and ending the program without a window by force. Both files
+  were read to their end by ffmpeg.
 - Windows' media controls show what plays with its picture and its time, and it can be paused, moved, and
   skipped from there or by media keys. Tried with a real song and a real video by reading and pressing
   them through Windows' own interface to them.
@@ -125,8 +128,6 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   it. The phone's don't show it either.
 - Shorts of a channel that uploads nothing else come last on Home if YouTube refused its feed: the list
   that stands in for it doesn't say when they came out.
-- A download of a song or a video from YouTube ends with the app. On the phone it goes on without it. What was
-  written until then is deleted when the app is opened again. Those of the downloader go on without a window.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - A new file that is being written ends with the app, too. Nothing of it stays.
 - A recording can't have only the sound of the window that is recorded.
