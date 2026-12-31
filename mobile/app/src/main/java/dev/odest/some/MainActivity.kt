@@ -72,7 +72,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Nothing is drawn until the theme is read, so the app doesn't flash the other one.
             val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = null)
+            val appColor by settings.color.collectAsStateWithLifecycle(initialValue = null)
             val mode = themeMode ?: return@setContent
+            val color = appColor ?: return@setContent
             val darkTheme = mode.isDark()
             // The system bars' icons follow the app's theme, not the system's.
             DisposableEffect(darkTheme) {
@@ -82,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            SomeTheme(darkTheme = darkTheme) {
+            SomeTheme(darkTheme = darkTheme, color = color) {
                 CompositionLocalProvider(LocalPictureInPicture provides pictureInPicture) {
                     VideoDownloaderHost {
                         SomeApp(

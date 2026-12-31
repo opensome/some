@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
 import dev.odest.some.download.VideoToDownload
+import dev.odest.some.settings.AppColor
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.ThemeMode
 import dev.odest.some.ui.components.DownloadQualitySheet
@@ -104,7 +105,7 @@ class ShareActivity : ComponentActivity() {
         val settings = AppSettings(this)
         lifecycleScope.launch {
             if (settings.asksDownloadQuality.first()) {
-                askQuality(video, settings.themeMode.first())
+                askQuality(video, settings.themeMode.first(), settings.color.first())
             } else {
                 Downloads.downloadVideo(this@ShareActivity, video)
                 finish()
@@ -113,12 +114,12 @@ class ShareActivity : ComponentActivity() {
     }
 
     /** Shows the panel with the qualities of [video] over the app it was shared from. */
-    private fun askQuality(video: VideoToDownload, theme: ThemeMode) {
+    private fun askQuality(video: VideoToDownload, theme: ThemeMode, color: AppColor) {
         asksQuality = true
         val videos = listOf(video)
         setContent {
             SetUpImages()
-            SomeTheme(darkTheme = theme.isDark()) {
+            SomeTheme(darkTheme = theme.isDark(), color = color) {
                 DownloadQualitySheet(videos, onDismiss = ::finish)
             }
         }
