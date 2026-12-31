@@ -3298,6 +3298,73 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_click_on_the_cover_pauses_the_song(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        play(&app, cx);
+        app.update(cx, |app, cx| {
+            app.open_player();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        for size in [size(px(1280.), px(840.)), size(px(420.), px(800.))] {
+            cx.simulate_resize(size);
+            cx.run_until_parked();
+            for playing in [false, true] {
+                click(cx, "song-cover");
+                assert_eq!(app.read_with(cx, |app, _| app.playing), playing);
+            }
+        }
+    }
+
+    #[gpui_kit::test]
+    fn two_clicks_on_a_video_fill_the_screen(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        for full in [true, false] {
+            let position = cx.debug_bounds("stage").expect("the video").center();
+            for click_count in [1, 2] {
+                cx.simulate_event(MouseDownEvent {
+                    button: MouseButton::Left,
+                    position,
+                    click_count,
+                    ..MouseDownEvent::default()
+                });
+                cx.simulate_event(MouseUpEvent {
+                    button: MouseButton::Left,
+                    position,
+                    click_count,
+                    ..MouseUpEvent::default()
+                });
+                cx.run_until_parked();
+                let playing = click_count == 2;
+                assert_eq!(app.read_with(cx, |app, _| app.playing), playing);
+            }
+            assert_eq!(app.read_with(cx, |app, _| app.full), full);
+        }
+    }
+
+    #[gpui_kit::test]
+    fn the_songs_of_the_computer_play_shuffled(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.tab = Tab::Library;
+            app.section = Section::Music;
+            app.device.songs = sample::songs(5);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "shuffle-device");
+        app.read_with(cx, |app, _| {
+            assert!(app.playing && app.player == Some(Player::Music));
+            assert_eq!(app.deck.queue.len(), 5);
+        });
+    }
+
+    #[gpui_kit::test]
     fn a_key_turns_the_theme(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());

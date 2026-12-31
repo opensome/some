@@ -135,10 +135,11 @@ pub fn film_view(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
         .child(measure)
 }
 
-/// The video as [`film_view`] shows it. A click pauses it, and it plays faster while it is held
-/// down.
+/// The video as [`film_view`] shows it. A click pauses it, two fill the screen with it or no longer
+/// do, and it plays faster while it is held down.
 fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
     let film = &app.film;
+    let wide = ui.wide;
     let owner = ui.app.clone();
     // Follows the pointer whatever it is over.
     let watcher = canvas(
@@ -179,10 +180,14 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
                     MouseButton::Left,
                     ui.on(|app, _: &MouseUpEvent, _, _| app.let_go_of_film()),
                 )
-                .on_click(ui.act(|app, _, cx| {
+                .on_click(ui.on(move |app, event: &ClickEvent, _, cx| {
                     // Not the end of holding it down.
                     if !app.film.was_held() {
+                        // The second click undoes what the first one did.
                         app.toggle_play(cx);
+                        if wide && event.click_count() == 2 {
+                            app.full = !app.full;
+                        }
                     }
                 }))
                 .when(app.can_zoom(ui.wide), |stage| {

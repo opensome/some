@@ -113,6 +113,9 @@ the end of its section.
 - **mpv cuts a video off that fills the window**, rather than GPUI drawing a larger one, so that
   subtitles stay in sight. A pinch on a touchpad does it, as on the phone's screen, and so does the wheel
   with Ctrl held, since most mice can't pinch. On its page a video is always there as a whole.
+- **A click on what plays pauses it**, on a video and on a song's cover, and two on a video fill the screen, as
+  on YouTube. There is no dragging to the next song as on the phone: nobody looks for that with a mouse, and on a
+  touchpad it would happen by accident.
 - **A video on the full screen has nothing over it while the pointer rests.** Its title, the controls, and
   the pointer go together after three seconds, and come back together once it moves. The window's own
   bar isn't there at all, as in other players: Escape, F, and two buttons lead back. GPUI can't hide the
