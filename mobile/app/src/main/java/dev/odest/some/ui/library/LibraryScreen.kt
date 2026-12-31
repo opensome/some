@@ -1199,7 +1199,9 @@ private fun MusicList(
                 listGap = listGap,
             ) {
                 if (kind == null || groupOrder == null) {
-                    ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout)
+                    ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout) {
+                        onPlayMusic(music.shuffled(), 0)
+                    }
                 } else {
                     val groupBy = groupOrder.order
                     if (groupBy != null && shownLayout != null) {
