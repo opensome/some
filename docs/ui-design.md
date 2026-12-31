@@ -66,7 +66,7 @@ What a cover shows and where it shows it is the same on every screen, for cards,
 
 ### Colour
 
-Colours come from `MaterialTheme.colorScheme` roles, which follow the device's dynamic colours. Most of a screen is surface; colour is kept for what needs attention, in the spirit of 60-30-10: about 60% surfaces, 30% containers, 10% accents.
+Colours come from `MaterialTheme.colorScheme` roles, which follow the device's dynamic colours unless Settings has the app's green or no colour at all (`ui/theme/Color.kt`). Most of a screen is surface; colour is kept for what needs attention, in the spirit of 60-30-10: about 60% surfaces, 30% containers, 10% accents.
 
 - **Page background:** `surface`, with `onSurface` on it. Don't use `background`/`onBackground`.
 - **Rows, cards, and segmented groups:** `surfaceContainer`. Don't mix container levels for the same kind of thing.
