@@ -317,9 +317,19 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
     };
     let layout = IconButton::new("layout", icon(symbol), label)
         .on_click(ui.act(move |app, _, _| app.toggle_grid(list)));
+    let has_songs = app.section == Section::Music && kind == 0 && !app.device.songs.is_empty();
+    let shuffle = has_songs.then(|| {
+        let label = texts::shuffle();
+        let button = IconButton::new("shuffle-device", icon("shuffle"), label)
+            .on_click(ui.play_all(&app.device.songs, true));
+        div()
+            .debug_selector(|| "shuffle-device".into())
+            .child(tip(button, "shuffle-device", label))
+    });
     let title = header(texts::library_on_device()).child(header_action(
         row()
             .gap(rem(ITEM_GAP))
+            .children(shuffle)
             .child(sort_button(app, ui, list))
             .child(tip(layout, "layout", label)),
     ));
