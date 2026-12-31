@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dev.odest.some.assistant.GeminiKey
 import dev.odest.some.assistant.KeyCheckResult
 import dev.odest.some.search.SearchHistory
+import dev.odest.some.settings.AppColor
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.AppUpdates
 import dev.odest.some.settings.DefaultVideoQuality
@@ -57,6 +58,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** The theme, or null until it is read. */
     val themeMode: StateFlow<ThemeMode?> = settings.themeMode.stateInScope()
 
+    /** What the app's colors are made from, or null until it is read. */
+    val color: StateFlow<AppColor?> = settings.color.stateInScope()
+
     /** The quality videos start in, or null until it is read. */
     val videoQuality: StateFlow<DefaultVideoQuality?> = settings.videoQuality.stateInScope()
 
@@ -103,6 +107,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setColor(color: AppColor) {
+        viewModelScope.launch { settings.setColor(color) }
     }
 
     fun setAsksDownloadQuality(ask: Boolean) {

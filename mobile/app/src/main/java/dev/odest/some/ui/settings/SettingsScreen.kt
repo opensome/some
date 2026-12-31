@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Subscriptions
@@ -41,6 +43,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -76,6 +79,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.player.qualityName
 import dev.odest.some.LocalPictureInPicture
+import dev.odest.some.settings.AppColor
 import dev.odest.some.settings.AppLanguage
 import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.settings.DownloadQualities
@@ -121,6 +125,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val color by viewModel.color.collectAsStateWithLifecycle()
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
     // Where there is no small window, only the sound goes on.
     val leavingChoices = VideoOnLeaving.entries
@@ -174,7 +179,7 @@ fun SettingsScreen(
         }
         SettingsSection(R.string.settings_section_appearance, isFirst = updateNews == null) {
             // Before Android 13 the app can't have a language of its own.
-            val count = if (AppLanguage.isSupported) 2 else 1
+            val count = if (AppLanguage.isSupported) 3 else 2
             ButtonChoiceItem(
                 icon = Icons.Outlined.Contrast,
                 title = stringResource(R.string.settings_theme),
@@ -184,6 +189,15 @@ fun SettingsScreen(
                 onSelect = viewModel::setThemeMode,
                 shape = segmentedShape(0, count),
             )
+            ButtonChoiceItem(
+                icon = Icons.Outlined.Palette,
+                title = stringResource(R.string.settings_color),
+                options = AppColor.available,
+                selected = color,
+                label = { stringResource(it.label) },
+                onSelect = viewModel::setColor,
+                shape = segmentedShape(1, count),
+            )
             if (AppLanguage.isSupported) {
                 // Read again when the language changes, which doesn't restart the screen.
                 val language = remember(LocalConfiguration.current.locales) { AppLanguage.current(context) }
@@ -191,7 +205,7 @@ fun SettingsScreen(
                     icon = Icons.Outlined.Language,
                     title = stringResource(R.string.settings_language),
                     summary = language?.nativeName() ?: stringResource(R.string.settings_language_system),
-                    index = 1,
+                    index = 2,
                     count = count,
                     onClick = { dialog = SettingsDialog.LANGUAGE },
                 )
@@ -543,13 +557,19 @@ private fun <T> ButtonChoiceItem(
                             options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
-                        // The buttons share the row; the default padding left no room for "System".
+                        // The buttons share the row; the default padding left no room for "Monochrome".
                         contentPadding = PaddingValues(horizontal = ChoiceButtonPadding),
                         modifier = Modifier
                             .weight(1f)
                             .semantics { role = Role.RadioButton },
                     ) {
-                        Text(label(option), maxLines = 1)
+                        // Smaller rather than cut off where the device's text is large.
+                        val largest = LocalTextStyle.current.fontSize
+                        Text(
+                            text = label(option),
+                            autoSize = TextAutoSize.StepBased(minFontSize = largest / 2, maxFontSize = largest),
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -557,8 +577,8 @@ private fun <T> ButtonChoiceItem(
     }
 }
 
-/** Inside each of these buttons, narrower than the default so "System" fits beside the others. */
-private val ChoiceButtonPadding = 8.dp
+/** Inside each of these buttons, narrower than the default so "Monochrome" fits beside the others. */
+private val ChoiceButtonPadding = 4.dp
 
 @get:StringRes
 private val ThemeMode.label: Int
@@ -566,6 +586,14 @@ private val ThemeMode.label: Int
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
         ThemeMode.DARK -> R.string.settings_theme_dark
+    }
+
+@get:StringRes
+private val AppColor.label: Int
+    get() = when (this) {
+        AppColor.DYNAMIC -> R.string.settings_color_dynamic
+        AppColor.SOME -> R.string.app_name
+        AppColor.MONOCHROME -> R.string.settings_color_monochrome
     }
 
 @get:StringRes

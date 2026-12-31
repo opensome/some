@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
@@ -662,7 +663,7 @@ internal fun LibraryScreen(
 
 /**
  * What can be done with a song on the device besides playing it: liking it, adding it to a
- * playlist, queueing, sharing and deleting it. The Library and the liked songs open the same menu.
+ * playlist, queueing, sharing and deleting it, and what there is to know about its file. The Library and the liked songs open the same menu.
  *
  * @param onDelete Asks to delete the song. The screen owns the asking, which outlives the menu.
  * @param onRemoveFromPlaylist Takes the song out of the playlist whose page the menu opened on, or
@@ -687,9 +688,18 @@ internal fun LocalSongMenu(
         AddSongToPlaylistSheet(liked, onDismiss)
         return
     }
+    val subtitle = song.artist ?: stringResource(R.string.unknown_artist)
+    // So does what there is to know about the file.
+    var asked by remember { mutableStateOf(false) }
+    if (asked) {
+        FileInfoSheet(song.uri, song.title, subtitle, onDismiss) {
+            SongCover(song, coverShape(song.id), Modifier.size(MenuArtSize))
+        }
+        return
+    }
     LibraryMenu(
         title = song.title,
-        subtitle = song.artist ?: stringResource(R.string.unknown_artist),
+        subtitle = subtitle,
         actions = listOfNotNull(
             LibraryAction(like.icon, like.label) { like.toggle() },
             // The queue first, then the playlists, so the two kinds of list don't mix.
@@ -699,6 +709,7 @@ internal fun LocalSongMenu(
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
             onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.select, onClick = it) },
             LibraryAction(Icons.Outlined.Share, R.string.share) { context.shareFile(song.uri, song.title, "audio/*") },
+            LibraryAction(Icons.Outlined.Info, R.string.file_info, opensPanel = true) { asked = true },
             LibraryAction(Icons.Outlined.Delete, R.string.delete, onClick = onDelete),
         ),
         onDismiss = onDismiss,
@@ -709,7 +720,7 @@ internal fun LocalSongMenu(
 
 /**
  * What can be done with a video on the device besides watching it: liking, adding it to a
- * playlist, sharing and deleting it. The Library and the liked videos open the same menu.
+ * playlist, sharing and deleting it, and what there is to know about its file. The Library and the liked videos open the same menu.
  *
  * @param onDelete Asks to delete the video. The screen owns the asking, which outlives the menu.
  * @param onRemoveFromPlaylist Takes the video out of the playlist whose page the menu opened on, or
@@ -732,6 +743,12 @@ internal fun LocalVideoMenu(
         AddVideoToPlaylistSheet(kept, onDismiss)
         return
     }
+    // So does what there is to know about the file, which has its size among the rest.
+    var asked by remember { mutableStateOf(false) }
+    if (asked) {
+        FileInfoSheet(video.uri, video.title, subtitle = null, onDismiss) { VideoMenuArt(video) }
+        return
+    }
     LibraryMenu(
         title = video.title,
         // The liked videos don't keep a file's size.
@@ -742,6 +759,7 @@ internal fun LocalVideoMenu(
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
             onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.select, onClick = it) },
             LibraryAction(Icons.Outlined.Share, R.string.share) { context.shareFile(video.uri, video.title, "video/*") },
+            LibraryAction(Icons.Outlined.Info, R.string.file_info, opensPanel = true) { asked = true },
             LibraryAction(Icons.Outlined.Delete, R.string.delete, onClick = onDelete),
         ),
         onDismiss = onDismiss,
@@ -1199,7 +1217,9 @@ private fun MusicList(
                 listGap = listGap,
             ) {
                 if (kind == null || groupOrder == null) {
-                    ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout)
+                    ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout) {
+                        onPlayMusic(music.shuffled(), 0)
+                    }
                 } else {
                     val groupBy = groupOrder.order
                     if (groupBy != null && shownLayout != null) {
@@ -1443,7 +1463,7 @@ internal fun SongRow(
 
 /** The song's cover, or a note while it has none, sized by [modifier]. */
 @Composable
-private fun SongCover(song: LocalSong, shape: Shape, modifier: Modifier) {
+internal fun SongCover(song: LocalSong, shape: Shape, modifier: Modifier) {
     Box(
         modifier = modifier
             .clip(shape)

@@ -474,7 +474,7 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
                         .justify_center()
                         .px(rem(24.))
                         .pb(rem(16.))
-                        .child(song_cover(app, side))
+                        .child(song_cover(app, ui, side))
                         .child(
                             line(
                                 TypeRole::HeadlineMedium,
@@ -566,7 +566,7 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
             }))
     });
     let actions: &[Action] = if song.is_some_and(|song| song.kind() == Kind::LocalSong) {
-        &[Action::Like, Action::Add]
+        &[Action::Like, Action::Add, Action::Info]
     } else {
         &[Action::Like, Action::Add, Action::AsMusic, Action::AsVideo]
     };
@@ -652,15 +652,19 @@ fn song_picture(app: &SomeApp) -> Option<&str> {
     app.deck.queue.current()?.media.picture()
 }
 
-/// The cover, which draws back while the song is paused.
-fn song_cover(app: &SomeApp, side: f32) -> Div {
+/// The cover, which draws back while the song is paused. A click pauses it, as one on a video does.
+fn song_cover(app: &SomeApp, ui: &Ui, side: f32) -> Stateful<Div> {
     let drawn = if app.playing { side } else { side * 0.88 };
     let picture = song_picture(app);
     let symbol = picture.is_none().then(|| stand_in("music_note", drawn));
     row()
+        .id("song-cover")
+        .debug_selector(|| "song-cover".into())
         .size(rem(side))
         .flex_shrink_0()
         .justify_center()
+        .cursor_pointer()
+        .on_click(ui.act(|app, _, cx| app.toggle_play(cx)))
         .child(
             cover(picture, CONTAINER_CORNER)
                 .size(rem(drawn))
@@ -686,7 +690,7 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
         .justify_center()
         .gap(rem(16.))
         .px(rem(24.))
-        .child(song_cover(app, side))
+        .child(song_cover(app, ui, side))
         .child(
             column()
                 .w_full()
@@ -735,7 +739,7 @@ fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
                     row()
                         .w_full()
                         .gap(rem(16.))
-                        .child(song_cover(app, side))
+                        .child(song_cover(app, ui, side))
                         .child(
                             column()
                                 .flex_1()

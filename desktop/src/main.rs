@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod about_file;
 mod actions;
 mod app;
 mod arrivals;
@@ -58,6 +59,8 @@ mod ui;
 mod updates;
 mod views;
 mod volume;
+#[cfg_attr(feature = "capture", allow(dead_code))]
+mod wallpaper;
 mod words;
 mod zoom;
 
@@ -114,6 +117,9 @@ fn main() {
     if services.saved.is_some() {
         std::thread::spawn(downloads::clear_parts);
     }
+    // While the rest starts. The pictures of the screens have the same colours on every computer.
+    #[cfg(not(feature = "capture"))]
+    let colors = std::thread::spawn(theme::Colors::of_wallpaper);
     let settings = Settings::new(&services.store);
     language::speak(settings.language);
     gpui_kit::application()
@@ -143,7 +149,14 @@ fn main() {
             }
 
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-                theme::init(settings.theme, cx);
+                #[cfg(not(feature = "capture"))]
+                {
+                    if let Ok(colors) = colors.join() {
+                        theme::set_wallpaper(colors);
+                    }
+                    wallpaper::follow(window, cx);
+                }
+                theme::init(settings.look(), cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(not(feature = "capture"))]
                 app.update(cx, |app, cx| {

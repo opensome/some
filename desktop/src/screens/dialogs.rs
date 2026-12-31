@@ -86,6 +86,24 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                 move |app, cx| app.delete_files(files.clone(), cx),
             )
         }
+        Some(Dialog::AboutFile) => {
+            let file = app.subject.first().and_then(Media::file);
+            let path = file.map(|file| file.path.clone());
+            let show = material_button("show-file", ButtonVariant::Text)
+                .child(texts::media_show_in_folder())
+                .on_click(ui.act(move |app, _, cx| {
+                    app.dialog = None;
+                    if let Some(path) = &path {
+                        cx.reveal_path(path);
+                    }
+                }));
+            base.width(480.)
+                .icon(icon("info"))
+                .headline(texts::file_info())
+                .content(body(facts(app.file_facts())))
+                .action(show)
+                .action(button("close-dialog", texts::close()))
+        }
         Some(Dialog::Unsubscribe) => {
             let channels = app.subject.clone();
             let count = channels.len() as u64;
@@ -294,6 +312,24 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                 .map_or_else(div, |state| recognition(state, ui)),
         )),
     }
+}
+
+/// What `facts` are about and what they say, each on a line of its own, or more if it is long.
+fn facts(facts: Vec<(&'static str, String)>) -> Div {
+    let line = |(name, fact): (&'static str, String)| {
+        let name = text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, name);
+        let fact = text(TypeRole::BodyMedium, ColorRole::ON_SURFACE, fact);
+        row()
+            .w_full()
+            .items_start()
+            .gap(rem(16.))
+            .child(name.w(rem(112.)).flex_shrink_0())
+            .child(fact.flex_1().min_w_0())
+    };
+    column()
+        .w_full()
+        .gap(rem(8.))
+        .children(facts.into_iter().map(line))
 }
 
 /// Asks before `action`, which runs `done`.

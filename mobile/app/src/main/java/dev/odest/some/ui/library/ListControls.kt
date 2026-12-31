@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -70,10 +71,11 @@ internal fun <T> rememberListOrder(list: OrderedList, sorts: List<T>, default: L
 }
 
 /**
- * A list's controls at the end of its header: its order, and when [layout] is given, whether it
- * shows as rows or a grid. Each is an icon button without a container, their touch targets side by
- * side with no gap, so the icons read as one set.
+ * A list's controls at the end of its header: playing it shuffled when [onShuffle] is given, its
+ * order, and when [layout] is given, whether it shows as rows or a grid. Each is an icon button
+ * without a container, their touch targets side by side with no gap, so the icons read as one set.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun <T : SortKey> ListControls(
     sorts: List<T>,
@@ -82,8 +84,14 @@ internal fun <T : SortKey> ListControls(
     onOrder: (ListOrder<T>) -> Unit,
     layout: ListLayout? = null,
     onLayout: (ListLayout) -> Unit = {},
+    onShuffle: (() -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        onShuffle?.let {
+            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.shuffle))
+            }
+        }
         SortButton(sorts, order, sortLabel, onOrder)
         layout?.let { LayoutButton(it, onLayout) }
     }

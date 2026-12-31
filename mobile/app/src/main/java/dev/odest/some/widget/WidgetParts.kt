@@ -2,9 +2,6 @@ package dev.odest.some.widget
 
 import android.os.Build
 import androidx.annotation.DrawableRes
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -31,6 +28,8 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.odest.some.R
+import dev.odest.some.ui.theme.SomeDarkColors
+import dev.odest.some.ui.theme.SomeLightColors
 
 /** The smallest a button gets in either direction, so it stays a comfortable touch target. */
 internal val WidgetButtonSize = 48.dp
@@ -50,8 +49,7 @@ internal val WidgetPillMaxHeight = 80.dp
 internal val WidgetSquareCorner = 16.dp
 
 /** Before Android 12, which follows the wallpaper's colors, the widgets use the app's own. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val FallbackColors = ColorProviders(light = expressiveLightColorScheme(), dark = darkColorScheme())
+private val FallbackColors = ColorProviders(light = SomeLightColors, dark = SomeDarkColors)
 
 /** The app's Material 3 colors, from the wallpaper where the system offers them, as the app does. */
 @Composable

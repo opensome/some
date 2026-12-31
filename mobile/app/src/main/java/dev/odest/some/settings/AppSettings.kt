@@ -1,6 +1,7 @@
 package dev.odest.some.settings
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -15,6 +16,24 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 
 /** Whether the app is light or dark, or follows the system. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** What the app's colors are made from. */
+enum class AppColor {
+    /** The wallpaper, which the system offers the colors of from Android 12 on. */
+    DYNAMIC,
+
+    /** The app's own green. */
+    SOME,
+
+    /** No color at all, with the dark theme on black. */
+    MONOCHROME;
+
+    companion object {
+        /** Those this device has. */
+        val available: List<AppColor> =
+            entries.filter { it != DYNAMIC || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+    }
+}
 
 /**
  * The quality a video starts in.
@@ -57,6 +76,8 @@ class AppSettings(context: Context) {
 
     val themeMode: Flow<ThemeMode> = store.data.map { it[THEME_MODE].toEnum(ThemeMode.SYSTEM) }
 
+    val color: Flow<AppColor> = store.data.map { it[COLOR].toEnum(AppColor.available.first()) }
+
     val videoQuality: Flow<DefaultVideoQuality> =
         store.data.map { it[VIDEO_QUALITY].toEnum(DefaultVideoQuality.AUTO) }
 
@@ -89,6 +110,10 @@ class AppSettings(context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         store.edit { it[THEME_MODE] = mode.name }
+    }
+
+    suspend fun setColor(color: AppColor) {
+        store.edit { it[COLOR] = color.name }
     }
 
     suspend fun setVideoQuality(quality: DefaultVideoQuality) {
@@ -130,6 +155,7 @@ class AppSettings(context: Context) {
 
     private companion object {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR = stringPreferencesKey("color")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
         val VIDEO_ON_LEAVING = stringPreferencesKey("video_on_leaving")
         val ASKS_DOWNLOAD_QUALITY = booleanPreferencesKey("asks_download_quality")

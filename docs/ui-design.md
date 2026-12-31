@@ -59,14 +59,14 @@ What a cover shows and where it shows it is the same on every screen, for cards,
 - **Text:** items under a cover in a shelf or grid use `titleSmall` and `bodySmall`; rows and cards use `titleMedium` and `bodyMedium`.
 - **A shelf's or group's action** sits at the end of its header (`ShelfHeader`), as one `IconButton` whose icon says what it does: `ShowAllButton` (an arrow, "Show all") opens everything in the group; a play icon plays it. Don't put "All" or "See all" as text, and don't add a card at the end of a row to open the rest.
 - **Shelves among a search's results:** Shorts stand in a shelf of their own if a page brings five or more, which later ones join; fewer stay cards between the others, for a shelf would look empty. YouTube's own shelves, such as a channel's newest videos, stand where it puts them. A shelf is as wide as the window and waits until the row of cards above it is full (`ui/search/SearchShelves.kt`).
-- **A list's controls**, which change how the list below shows (its order, rows or a grid), sit at the end of its header (`ListControls` in `ui/library/ListControls.kt`). Order comes first, the layout switch last.
+- **A list's controls**, which change how the list below shows (its order, rows or a grid), sit at the end of its header (`ListControls` in `ui/library/ListControls.kt`). The songs on the device start with a button that plays them shuffled, then comes the order, and the layout switch last.
 - **Sub-pages** opened inside a tab, such as all the saved collections, start with a 48 dp header: an `IconButton` back button, its 40 dp button 16 dp from the edge, and the page's title beside it in `titleLarge`. The title stands alone, with no line under it. Detail pages use `CollectionToolbar`, whose back button is the same.
 - **Empty and failed states:** a whole page with nothing to show uses `EmptyState`; one empty shelf on a page with others uses `EmptyShelf`, with an icon for the kind of thing that will show there. Where the rows of a segmented group would be, it is a card as wide as they are, such as `TransferPanel` in `ui/tools/TransferParts.kt`. A list whose next page failed shows the error message with the retry button 8 dp below it (`LoadMoreFooter`).
 - **Places that take files** are cards like any other, and all as high on every tool and in both apps: 240 dp (`PanelMinHeight` in `ui/tools/TransferParts.kt`, `PANEL_HEIGHT` on the desktop), with files in them or without. The panels that say how it is have the same height. On the desktop, while files are dragged into the window, wherever the pointer is, the card's edges turn dashed in `primary` and it says what to drop there in place of its content, without changing its size (`drop_card`, or `drop_here` over a picture). The rest of the page takes the files too.
 
 ### Colour
 
-Colours come from `MaterialTheme.colorScheme` roles, which follow the device's dynamic colours. Most of a screen is surface; colour is kept for what needs attention, in the spirit of 60-30-10: about 60% surfaces, 30% containers, 10% accents.
+Colours come from `MaterialTheme.colorScheme` roles, which follow the device's dynamic colours unless Settings has the app's green or no colour at all (`ui/theme/Color.kt`). Most of a screen is surface; colour is kept for what needs attention, in the spirit of 60-30-10: about 60% surfaces, 30% containers, 10% accents.
 
 - **Page background:** `surface`, with `onSurface` on it. Don't use `background`/`onBackground`.
 - **Rows, cards, and segmented groups:** `surfaceContainer`. Don't mix container levels for the same kind of thing.
@@ -77,6 +77,7 @@ Colours come from `MaterialTheme.colorScheme` roles, which follow the device's d
 - **Illustrations:** the empty-state shape (`EmptyState`) and a cover drawn for a list of the app's own (`IconCover`) use `primaryContainer`/`onPrimaryContainer`, as the single accent on an otherwise empty area.
 - **Decorative lines** (dashed edges, the playlist stack's middle layer) use `outlineVariant`.
 - **`error`** is for errors, destructive actions, and live streams only.
+- **SponsorBlock's parts on the seek bar** have the colours SponsorBlock gives them, whatever the theme: green for sponsors, yellow for self-promotion, purple for reminders (`player/ChapterProgressSlider.kt`).
 - **Over images and video:** text and icons are `OnImage` (white, fixed). Badges sit on `ImageBadgeColor`; a dimmed picture uses `ImageScrim`, and text at a picture's bottom sits on `rememberImageTextGradient()`, all drawn from `colorScheme.scrim` in `CoverParts.kt`. These are the only fixed colours outside the players and the widgets; don't write `Color.Black` or `Color.White` elsewhere, and don't write hex colours.
 - Pair each colour with its own content colour (`onX` on `X`), so contrast holds in every dynamic scheme.
 

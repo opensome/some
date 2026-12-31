@@ -12,5 +12,5 @@
         The window and splash screen background: the surface of the app's light color scheme,
         used where the system has no wallpaper colors (before Android 12).
     -->
-    <color name="window_background">#FFFEF7FF</color>
+    <color name="window_background">#FFF8FAF0</color>
 </resources>

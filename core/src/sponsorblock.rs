@@ -61,7 +61,7 @@ impl SponsorBlock {
         Self(http)
     }
 
-    /// The parts to skip in the video `id`, in order and with room between them.
+    /// The parts to skip in the video `id`, in order. One can start where another ends.
     ///
     /// Only the start of a hash of the ID is sent, so that nobody learns which video is watched. The
     /// answer has every video whose hash starts like that.
@@ -104,13 +104,18 @@ fn read(answer: &str, id: &str) -> Result<Vec<Skip>> {
         })
         .collect();
     skips.sort_by(|one, other| one.start.total_cmp(&other.start));
-    // Skipping one never ends in the next.
+    // None lies in another. Those of one kind that touch are one, and of two kinds the first goes on
+    // to its end.
     skips.dedup_by(|next, last| {
-        let touches = next.start <= last.end;
-        if touches {
-            last.end = last.end.max(next.end);
+        if next.start > last.end {
+            return false;
         }
-        touches
+        if next.kind == last.kind {
+            last.end = last.end.max(next.end);
+            return true;
+        }
+        next.start = last.end;
+        next.end <= next.start
     });
     Ok(skips)
 }
@@ -148,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn parts_that_touch_become_one() {
+    fn parts_lie_side_by_side() {
         let segment = |start: f64, end: f64, category: &str, action: &str| {
             format!(
                 r#"{{"segment":[{start},{end}],"category":"{category}","actionType":"{action}"}}"#
@@ -158,7 +163,8 @@ mod tests {
             segment(30., 40., "interaction", "skip"),
             segment(10., 20., "sponsor", "skip"),
             segment(12., 15., "selfpromo", "skip"),
-            segment(20., 25., "selfpromo", "skip"),
+            segment(18., 22., "selfpromo", "skip"),
+            segment(22., 25., "selfpromo", "skip"),
             segment(50., 60., "sponsor", "mute"),
             segment(70., 80., "intro", "skip"),
             segment(90., 90., "sponsor", "skip"),
@@ -168,7 +174,8 @@ mod tests {
         assert_eq!(
             read(&answer, "a").unwrap(),
             [
-                skip(10., 25., Kind::Sponsor),
+                skip(10., 20., Kind::Sponsor),
+                skip(20., 25., Kind::Promotion),
                 skip(30., 40., Kind::Reminder)
             ]
         );

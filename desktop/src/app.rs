@@ -24,6 +24,7 @@ use some_core::{
 };
 
 use crate::{
+    about_file::AboutFile,
     bench::{Bench, Grip, Tool},
     controls::Controls,
     deck::{self, Deck},
@@ -258,6 +259,8 @@ pub enum Dialog {
     /// Says how the browser gets its extension
     Extension,
     DeleteFiles,
+    /// Says what there is to know about a file
+    AboutFile,
     Unsubscribe,
     RemoveSubscriptions,
     ClearHistory,
@@ -433,6 +436,8 @@ pub struct SomeApp {
     pub deck: Deck,
     /// The video or the Short that is open.
     pub film: Film,
+    /// How good the file is that is asked about
+    pub about_file: AboutFile,
     /// The Shorts that may be opened next.
     pub ahead: Vec<film::Asked>,
     /// Where videos were left, the last one first.
@@ -656,6 +661,7 @@ impl SomeApp {
             joining: None,
             deck: Deck::default(),
             film: Film::new(Video::default()),
+            about_file: AboutFile::default(),
             ahead: Vec::new(),
             positions,
             rate,
@@ -1319,6 +1325,10 @@ impl SomeApp {
             "<" if watched => self.turn_speed(false, cx),
             ">" if watched => self.turn_speed(true, cx),
             "f" if watched && self.is_wide() => self.full = !self.full,
+            "d" => {
+                let turned = self.settings.theme.turned(cx);
+                self.set(|settings| settings.theme = turned);
+            }
             "c" if watched => self.toggle_subtitles(cx),
             "i" | keys::DOTTED_I if small => self.grow(cx),
             "i" | keys::DOTTED_I => self.shrink(window, cx),
@@ -1843,7 +1853,7 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
 
 impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        theme::apply(self.settings.theme, window, cx);
+        theme::apply(self.settings.look(), window, cx);
         self.follow_device(window, cx);
         self.follow_bench(window, cx);
         self.follow_recorder(window, cx);
@@ -3291,6 +3301,121 @@ mod tests {
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         app.read_with(cx, |app, _| assert!(app.recognition().is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn a_click_on_the_cover_pauses_the_song(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        play(&app, cx);
+        app.update(cx, |app, cx| {
+            app.open_player();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        for size in [size(px(1280.), px(840.)), size(px(420.), px(800.))] {
+            cx.simulate_resize(size);
+            cx.run_until_parked();
+            for playing in [false, true] {
+                click(cx, "song-cover");
+                assert_eq!(app.read_with(cx, |app, _| app.playing), playing);
+            }
+        }
+    }
+
+    #[gpui_kit::test]
+    fn two_clicks_on_a_video_fill_the_screen(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        for full in [true, false] {
+            let position = cx.debug_bounds("stage").expect("the video").center();
+            for click_count in [1, 2] {
+                cx.simulate_event(MouseDownEvent {
+                    button: MouseButton::Left,
+                    position,
+                    click_count,
+                    ..MouseDownEvent::default()
+                });
+                cx.simulate_event(MouseUpEvent {
+                    button: MouseButton::Left,
+                    position,
+                    click_count,
+                    ..MouseUpEvent::default()
+                });
+                cx.run_until_parked();
+                let playing = click_count == 2;
+                assert_eq!(app.read_with(cx, |app, _| app.playing), playing);
+            }
+            assert_eq!(app.read_with(cx, |app, _| app.full), full);
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_file_says_what_there_is_to_know_of_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut facts = |items: Items| {
+            app.update(cx, |app, cx| app.act(Action::Info, items, cx));
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                assert_eq!(app.dialog, Some(Dialog::AboutFile));
+                app.file_facts()
+            })
+        };
+        let video = facts(sample::device_videos(1));
+        assert!(video.contains(&("Resolution", "1920 × 1080".into())));
+        assert!(video.contains(&("Size", "124 MB".into())), "{video:?}");
+        let song = facts(sample::device_songs(1));
+        assert!(song.contains(&("Format", "MP3 · 320 kbps".into())));
+        assert!(song.contains(&("File name", "example-0.mp3".into())));
+        app.update(cx, |app, _| {
+            app.subject = sample::songs(1);
+            assert!(app.file_facts().is_empty(), "it is no file");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn the_songs_of_the_computer_play_shuffled(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.tab = Tab::Library;
+            app.section = Section::Music;
+            app.device.songs = sample::songs(5);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "shuffle-device");
+        app.read_with(cx, |app, _| {
+            assert!(app.playing && app.player == Some(Player::Music));
+            assert_eq!(app.deck.queue.len(), 5);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_key_turns_the_theme(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.settings.theme = theme::Mode::Dark;
+            cx.notify();
+        });
+        for mode in [theme::Mode::Light, theme::Mode::Dark] {
+            cx.simulate_keystrokes("d");
+            cx.run_until_parked();
+            assert_eq!(app.read_with(cx, |app, _| app.settings.theme), mode);
+        }
+        // From what the system has, it goes to the one that isn't seen.
+        app.update(cx, |app, _| app.settings.theme = theme::Mode::System);
+        let other = cx.update(|_, cx| theme::Mode::System.turned(cx));
+        cx.simulate_keystrokes("d");
+        assert_eq!(app.read_with(cx, |app, _| app.settings.theme), other);
+        cx.simulate_keystrokes("ctrl-f d ctrl-d");
+        app.read_with(cx, |app, cx| {
+            assert_eq!(app.settings.theme, other, "typing turns nothing");
+            assert_eq!(app.search.read(cx).value().as_ref(), "d");
+        });
     }
 
     #[gpui_kit::test]

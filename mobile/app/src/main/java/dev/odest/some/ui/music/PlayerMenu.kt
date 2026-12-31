@@ -25,8 +25,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.foundation.layout.size
 import dev.odest.some.ui.library.AddSongToPlaylistSheet
+import dev.odest.some.ui.library.FileInfoSheet
+import dev.odest.some.ui.library.SongCover
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +43,8 @@ import dev.odest.some.music.toLikedSong
 import dev.odest.some.music.toLocalSong
 import dev.odest.some.music.toTrack
 import dev.odest.some.ui.components.LocalVideoDownloader
+import dev.odest.some.ui.components.MenuArtSize
+import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.ui.components.SheetBottomPadding
@@ -58,7 +64,8 @@ private class PlayerMenuAction(val icon: ImageVector, val label: String, val onC
  * since the song is already playing.
  *
  * A YouTube Music song is liked, downloaded as music or as its video, opens its artists, and
- * shares its link; a song on the device is liked and shares its file.
+ * shares its link; a song on the device is liked, shares its file, and says what there is to know
+ * about it.
  *
  * @param item The song playing, or null while nothing is.
  */
@@ -91,6 +98,14 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
         AddSongToPlaylistSheet(liked, onDismiss)
         return
     }
+    // So does what there is to know about the file.
+    var asked by remember { mutableStateOf(false) }
+    if (asked && local != null) {
+        FileInfoSheet(local.uri, local.title, local.artist ?: stringResource(R.string.unknown_artist), onDismiss) {
+            SongCover(local, coverShape(local.id), Modifier.size(MenuArtSize))
+        }
+        return
+    }
     val addAction = PlayerMenuAction(Icons.Outlined.LibraryAdd, stringResource(R.string.playlist_add)) {
         scope.launch { sheetState.hide() }.invokeOnCompletion { adding = true }
     }
@@ -119,6 +134,9 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
             addAction,
             PlayerMenuAction(Icons.Outlined.Share, stringResource(R.string.share)) {
                 choose { context.shareFile(local.uri, local.title, "audio/*") }
+            },
+            PlayerMenuAction(Icons.Outlined.Info, stringResource(R.string.file_info)) {
+                scope.launch { sheetState.hide() }.invokeOnCompletion { asked = true }
             },
         )
         else -> emptyList()

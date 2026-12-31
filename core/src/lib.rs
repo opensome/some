@@ -43,5 +43,5 @@ pub use page::Page;
 pub use pictures::sized;
 pub use store::Store;
 pub use subscriptions::{Subscription, read_subscriptions, write_subscriptions};
-pub use tags::{Tags, read_cover, read_tags, write_tags};
+pub use tags::{Tags, read_bitrate, read_cover, read_tags, write_tags};
 pub use wanted::{Found, Origin, Unsaved, Wanted};

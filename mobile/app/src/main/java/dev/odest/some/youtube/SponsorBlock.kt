@@ -25,6 +25,15 @@ data class SkipSegment(val startMs: Long, val endMs: Long, val category: Categor
 }
 
 /**
+ * This segment and those that follow it in [segments] without a gap, which are skipped with it. One
+ * in [undone] plays, so it ends them.
+ */
+internal fun SkipSegment.withFollowing(segments: List<SkipSegment>, undone: Set<SkipSegment>): List<SkipSegment> =
+    segments.fold(listOf(this)) { run, next ->
+        if (next.startMs == run.last().endMs && next !in undone) run + next else run
+    }
+
+/**
  * Fetches the segments to skip in YouTube videos from SponsorBlock. Only the sponsor, self-promotion
  * and interaction reminder segments are asked for.
  *
@@ -45,7 +54,10 @@ object SponsorBlock {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The segments to skip in the video [videoId], in order and not overlapping; empty if it has none. */
+    /**
+     * The segments to skip in the video [videoId], in order and not overlapping, though one can start
+     * where another ends; empty if it has none.
+     */
     suspend fun skipSegments(videoId: String): List<SkipSegment> = withContext(Dispatchers.IO) {
         val url = API_URL.toHttpUrl().newBuilder()
             .addPathSegment(hashPrefix(videoId))
@@ -68,8 +80,8 @@ object SponsorBlock {
 
     /**
      * The segments of [videoId] in a SponsorBlock answer, which lists every video sharing its hash
-     * prefix. Segments that overlap or touch become one, so skipping one doesn't land inside the
-     * next.
+     * prefix. None lies in another: those of one category that touch become one, and of two
+     * categories the first goes on to its end.
      */
     internal fun parseSkipSegments(body: String, videoId: String): List<SkipSegment> {
         val segments = json.decodeFromString<List<VideoSegments>>(body)
@@ -86,10 +98,11 @@ object SponsorBlock {
             .sortedBy { it.startMs }
         return segments.fold(mutableListOf()) { merged, segment ->
             val last = merged.lastOrNull()
-            if (last != null && segment.startMs <= last.endMs) {
-                merged[merged.lastIndex] = last.copy(endMs = maxOf(last.endMs, segment.endMs))
-            } else {
-                merged += segment
+            when {
+                last == null || segment.startMs > last.endMs -> merged += segment
+                segment.category == last.category ->
+                    merged[merged.lastIndex] = last.copy(endMs = maxOf(last.endMs, segment.endMs))
+                segment.endMs > last.endMs -> merged += segment.copy(startMs = last.endMs)
             }
             merged
         }

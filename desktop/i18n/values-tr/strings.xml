@@ -120,6 +120,7 @@
     <string name="shortcuts_app">Uygulama</string>
     <string name="shortcuts_tabs">Sekme aç</string>
     <string name="shortcuts_navigation">Gezinmeyi genişlet veya daralt</string>
+    <string name="shortcuts_theme">Açık ve koyu arasında geç</string>
     <string name="shortcuts_choose_file">Dosya seç</string>
     <string name="shortcuts_paste">Gönderilecek dosya veya metin yapıştır</string>
     <string name="shortcuts_save">Yeni dosyayı kaydet</string>

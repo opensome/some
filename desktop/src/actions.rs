@@ -33,6 +33,8 @@ pub enum Action {
     Save,
     Forget,
     Share,
+    /// Says how large a file is, and what else there is to know of it
+    Info,
     Delete,
     Unsubscribe,
 }
@@ -51,6 +53,7 @@ impl Action {
             Self::AsVideo | Self::NotVideo => "smart_display",
             Self::Save => "bookmark",
             Self::Share => "share",
+            Self::Info => "info",
             Self::Delete => "delete",
             Self::Unsubscribe => "person_remove",
         }
@@ -72,6 +75,7 @@ impl Action {
             Self::Save if library.has_saved(items) => Some(Self::Forget),
             // Links and files don't go together.
             Self::Share if on_device != 0 && on_device != items.len() => None,
+            Self::Info if on_device != 1 || items.len() != 1 => None,
             action => Some(action),
         }
     }
@@ -92,6 +96,7 @@ impl Action {
             Self::Save => texts::collection_save(),
             Self::Forget => texts::collection_unsave(),
             Self::Share => texts::share(),
+            Self::Info => texts::file_info(),
             Self::Delete => texts::delete(),
             Self::Unsubscribe => texts::subscriptions_unsubscribe(),
         }
@@ -124,6 +129,7 @@ impl SomeApp {
             Action::Delete => return self.ask_about(Dialog::DeleteFiles, items),
             Action::Unsubscribe => return self.ask_about(Dialog::Unsubscribe, items),
             Action::Share => return self.share(&items, cx),
+            Action::Info => return self.tell_of_file(items, cx),
             Action::Next => return self.enqueue(items, true, cx),
             Action::Queue => return self.enqueue(items, false, cx),
             Action::AsMusic => return self.download(&items, Saving::Sound, cx),

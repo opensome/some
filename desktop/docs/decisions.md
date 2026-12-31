@@ -78,8 +78,10 @@ the end of its section.
   waits. FFmpeg skips the parts it can't get and would show the end, so the player notes where parts
   are missing, and the video is opened again once it gets there.
 - **SponsorBlock never learns which video plays.** It gets the first four characters of a hash of the
-  ID and answers with every video that has them. Parts that touch become one, and a part the user goes
-  into plays, as on the phone.
+  ID and answers with every video that has them. Parts that touch are skipped at once, and a part the user
+  goes into plays, as on the phone.
+- **The parts it marks have SponsorBlock's own colors on the seek bar**, not the theme's: green for sponsors,
+  yellow for self-promotion, and purple for reminders. Who uses it knows them, and they tell the kinds apart.
 - **Where videos were left is kept for the last 200**, as on the phone: from five seconds on, and not
   for live streams, Shorts, or what was played to its end.
 - **Music has a player of its own**, which mpv gives no picture to. A song's sound is one media list of
@@ -107,12 +109,18 @@ the end of its section.
 - **The texts the phone has too are in `../i18n/`, the others in `i18n/`**: see
   [The texts of the apps](../../docs/i18n.md). `build/texts.rs` writes a function from each, so the
   compiler finds a text that isn't there, one that gets the wrong values, and one nothing uses.
+- **A file's info is what people look for**: its name, size, length, resolution or bitrate, folder, and the day
+  it was added. Codecs, channels, and the like are left to other programs, and a song's tags to the tool
+  that edits them. It is read once it is asked for, by `about_file.rs`.
 - **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.
 - **mpv cuts a video off that fills the window**, rather than GPUI drawing a larger one, so that
   subtitles stay in sight. A pinch on a touchpad does it, as on the phone's screen, and so does the wheel
   with Ctrl held, since most mice can't pinch. On its page a video is always there as a whole.
+- **A click on what plays pauses it**, on a video and on a song's cover, and two on a video fill the screen, as
+  on YouTube. There is no dragging to the next song as on the phone: nobody looks for that with a mouse, and on a
+  touchpad it would happen by accident.
 - **A video on the full screen has nothing over it while the pointer rests.** Its title, the controls, and
   the pointer go together after three seconds, and come back together once it moves. The window's own
   bar isn't there at all, as in other players: Escape, F, and two buttons lead back. GPUI can't hide the
@@ -158,6 +166,20 @@ the end of its section.
 - **An artist's shelf offers all of it only where YouTube Music shows that without an account.** For live
   performances and the artist's own playlists it answers with an empty page, so these have no button.
 
+## Colors
+
+- **The app's colors come from the wallpaper**, as on the phone, or are its own green, or none at all. More were
+  tried, but in the dark theme most of the window is nearly black, and those next to each other looked the same.
+- **The color is found with Google's own code**, `src/wallpaper/source_color.rs`, ported from Material Color
+  Utilities, as there is no official one in Rust. The library makes the scheme from it, in Material's calm style,
+  Tonal Spot. In the livelier one what is picked takes another hue than the color that was chosen.
+- **Windows says when the wallpaper changes through the registry.** Its message for that doesn't come when the
+  shell sets the wallpaper. The function is documented, the place where Windows keeps the setting is not: if it
+  moves, the colors only follow the next time the app is opened.
+- **Monochrome is on black in the dark theme**, for OLED screens, rather than with a switch of its own. What lies
+  on the page and around it is nearly black, so that they can be told apart. It isn't called black, which it
+  isn't in the light theme.
+
 ## Small window
 
 - **It is the app's own window, shrunk to what plays**, over all other windows and with nothing else in it.
@@ -196,8 +218,9 @@ the end of its section.
   yet, since every app has another: `+` in YouTube Music, Alt+Shift+B in Spotify.
 - **Ctrl+B shows and hides the navigation's names**, as it does the side bar of VS Code. It makes text bold
   elsewhere, of which there is none here.
-- **No key changes the theme.** No app was found with one that people would know, and Ctrl+D, which was thought
-  of, is Windows' key for deleting and browsers' for bookmarks. The theme is in Settings.
+- **D switches between light and dark.** No app has a key for it that everybody knows, so it is a single letter like
+  the others here. Ctrl+D is Windows' key for deleting and browsers' for bookmarks. It leaves the system's theme
+  for the one that isn't seen, and the way back to that is in Settings.
 - **`?` lists them all**, as on YouTube, and so does Settings, since a key alone is never the only way to
   something. The tooltip of a button names its key too. `src/keys.rs` has the list, and what the keys do
   is in `SomeApp::press_key`: a change goes into both.

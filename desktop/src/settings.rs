@@ -8,7 +8,7 @@ use crate::{
     app::SomeApp,
     feeds::Feeds,
     language::{self, Language, texts},
-    theme::Mode,
+    theme::{Look, Mode, Palette},
 };
 
 /// How many lines the picture of a video can be asked to have at most
@@ -21,6 +21,7 @@ const SETTINGS: &str = "settings";
 #[serde(default)]
 pub struct Settings {
     pub theme: Mode,
+    pub palette: Palette,
     pub language: Language,
     /// How many lines the picture of a video starts with at most, or `None` for what suits the
     /// connection
@@ -44,6 +45,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Mode::System,
+            palette: Palette::Dynamic,
             language: Language::System,
             quality: None,
             asks_quality: false,
@@ -61,6 +63,13 @@ impl Default for Settings {
 impl Settings {
     pub fn new(store: &Store) -> Self {
         store.read(SETTINGS)
+    }
+
+    pub fn look(&self) -> Look {
+        Look {
+            mode: self.theme,
+            palette: self.palette,
+        }
     }
 }
 

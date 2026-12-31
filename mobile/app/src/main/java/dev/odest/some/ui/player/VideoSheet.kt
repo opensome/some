@@ -125,14 +125,18 @@ fun VideoSheet(
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),
-            // A file on the device can only be liked.
+            // A file on the device has nothing to download, and no link.
             actions = run {
                 val kept = remember(video.source, video.title, video.channelName) {
                     video.source.toKeptVideo(video.title, video.channelName)
                 }
                 when (val source = video.source) {
                     is VideoSource.YouTube -> rememberVideoActions(source.url, video.title ?: source.title, video.isLive, kept)
-                    is VideoSource.Local -> listOfNotNull(rememberLikeAction(kept), kept?.let(::playlistAction))
+                    is VideoSource.Local -> listOfNotNull(
+                        rememberLikeAction(kept),
+                        kept?.let(::playlistAction),
+                        fileInfoAction(source.uri),
+                    )
                 }
             },
         )

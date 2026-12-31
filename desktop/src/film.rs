@@ -387,6 +387,17 @@ impl Film {
         (!self.undone.contains(skip)).then_some(*skip)
     }
 
+    /// `skip` and those that follow it without a gap, which are skipped with it.
+    fn run_of(&self, skip: Skip) -> Vec<Skip> {
+        let mut run = vec![skip];
+        for next in &self.skips {
+            if next.start == run[run.len() - 1].end && !self.undone.contains(next) {
+                run.push(*next);
+            }
+        }
+        run
+    }
+
     /// Asks for frames for `place`. Called while it is drawn.
     pub fn draw_in(&self, place: Place) {
         let some = place.size.0 > 0 && place.size.1 > 0;
@@ -761,9 +772,10 @@ impl SomeApp {
         }));
     }
 
-    /// Goes past `skip`, and offers it back for a moment.
+    /// Goes past `skip` and what follows it, and offers it back for a moment.
     fn skip_part(&mut self, skip: Skip, cx: &mut Context<Self>) {
-        self.seek(skip.end, cx);
+        let run = self.film.run_of(skip);
+        self.seek(run[run.len() - 1].end, cx);
         self.film.skipped = Some(skip);
         self.film.offering = Some(cx.spawn(async move |app, cx| {
             cx.background_executor().timer(OFFER).await;
@@ -777,7 +789,8 @@ impl SomeApp {
     /// Goes back to the start of what was just skipped, which plays from now on.
     pub fn undo_skip(&mut self, cx: &mut Context<Self>) {
         if let Some(skip) = self.film.skipped.take() {
-            self.film.undone.push(skip);
+            let run = self.film.run_of(skip);
+            self.film.undone.extend(run);
             self.seek(skip.start, cx);
         }
     }
@@ -1377,6 +1390,20 @@ mod tests {
         film.undone.push(part(60., 95.));
         assert_eq!(film.reached(59.9, 60.1), None);
         assert_eq!(film.skip_around(70.), None);
+    }
+
+    #[test]
+    fn parts_without_a_gap_are_skipped_at_once() {
+        let part = |start, end, kind| Skip { start, end, kind };
+        let sponsor = part(10., 20., some_core::sponsorblock::Kind::Sponsor);
+        let promotion = part(20., 30., some_core::sponsorblock::Kind::Promotion);
+        let other = part(31., 40., some_core::sponsorblock::Kind::Sponsor);
+        let mut film = Film::new(crate::sample::a_video(0));
+        film.skips = vec![sponsor, promotion, other];
+        assert_eq!(film.run_of(sponsor), [sponsor, promotion]);
+        assert_eq!(film.run_of(promotion), [promotion]);
+        film.undone.push(promotion);
+        assert_eq!(film.run_of(sponsor), [sponsor]);
     }
 
     #[gpui_kit::test]

@@ -45,6 +45,7 @@ import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.settings.VideoOnLeaving
 import dev.odest.some.youtube.Chapter
 import dev.odest.some.youtube.SkipSegment
+import dev.odest.some.youtube.withFollowing
 import dev.odest.some.youtube.SponsorBlock
 import dev.odest.some.youtube.Storyboard
 import dev.odest.some.youtube.YouTube
@@ -541,16 +542,19 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         segments.firstOrNull { position >= it.startMs && position < it.endMs }?.let(::skip)
     }
 
+    /** [segment] with those right behind it, which are skipped at once. */
+    private fun runOf(segment: SkipSegment) = segment.withFollowing(_video.value?.skipSegments.orEmpty(), undoneSkips)
+
     private fun skip(segment: SkipSegment) {
         if (segment in undoneSkips) return
-        exoPlayer?.seekTo(segment.endMs)
+        exoPlayer?.seekTo(runOf(segment).last().endMs)
         _skipNotice.value = SkipNotice(segment, ++skipCount)
     }
 
-    /** Goes back to the start of the segment just skipped, which plays from then on. */
+    /** Goes back to the start of what was just skipped, which plays from then on. */
     fun undoSkip() {
         val segment = _skipNotice.value?.segment ?: return
-        undoneSkips += segment
+        undoneSkips += runOf(segment)
         exoPlayer?.seekTo(segment.startMs)
         _skipNotice.value = null
     }

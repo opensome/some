@@ -1,7 +1,9 @@
 package dev.odest.some.ui.player
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
@@ -21,7 +23,9 @@ import dev.odest.some.ui.components.ToggleState
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberVideoLike
 import dev.odest.some.ui.components.rememberWatchLater
+import dev.odest.some.ui.library.FileInfoList
 import dev.odest.some.ui.library.VideoPlaylistPanel
+import dev.odest.some.ui.library.rememberFileInfo
 
 /**
  * What a player's options offer for the YouTube video at [url], as its menu in the lists does:
@@ -92,6 +96,12 @@ private fun rememberWatchLaterAction(video: KeptVideo?): PlayerAction? {
 internal fun playlistAction(video: KeptVideo) =
     PlayerAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, panel = { close ->
         VideoPlaylistPanel(video, close)
+    })
+
+/** Says what there is to know about the video file at [uri], in a panel of its own. */
+internal fun fileInfoAction(uri: Uri) =
+    PlayerAction(Icons.Outlined.Info, R.string.file_info, panel = {
+        rememberFileInfo(uri)?.let { FileInfoList(it) }
     })
 
 private fun ToggleState.toAction() = PlayerAction(icon, label) { toggle() }

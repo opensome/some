@@ -36,7 +36,7 @@ use crate::{
     small::Small,
     source::{About, Query, Services},
     subscriptions::State,
-    theme::Mode,
+    theme::{Mode, Palette},
     transfers::Picked,
     ui::{Item, Select, Selection},
 };
@@ -286,6 +286,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "library" => app.tab = Tab::Library,
         "tools" => app.tab = Tab::Tools,
         "settings" => app.tab = Tab::Settings,
+        "some" => app.settings.palette = Palette::Some,
+        "black" => app.settings.palette = Palette::Black,
         "turkish" => app.speak(Language::Known("tr"), window, cx),
         "music" => app.section = Section::Music,
         "rail" => app.open_rail(true),
@@ -411,6 +413,12 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.ask_name(dialog, Items::default(), "Example mix".into(), window, cx);
         }
         "add-to-playlist" => app.ask_about(Dialog::AddToPlaylist, sample::songs(2)),
+        "device-video" => {
+            let video = sample::device_videos(1)[0].video().cloned();
+            app.play_video(video.expect("it is one"), cx);
+        }
+        "about-song" => app.act(Action::Info, sample::device_songs(1), cx),
+        "about-video" => app.act(Action::Info, sample::device_videos(1), cx),
         "unsubscribe" => app.ask_about(Dialog::Unsubscribe, sample::channels(1)),
         "like" => app.act(Action::Like, playing(app), cx),
         "later" => app.act(Action::Later, playing(app), cx),
