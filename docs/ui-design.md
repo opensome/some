@@ -77,6 +77,7 @@ Colours come from `MaterialTheme.colorScheme` roles, which follow the device's d
 - **Illustrations:** the empty-state shape (`EmptyState`) and a cover drawn for a list of the app's own (`IconCover`) use `primaryContainer`/`onPrimaryContainer`, as the single accent on an otherwise empty area.
 - **Decorative lines** (dashed edges, the playlist stack's middle layer) use `outlineVariant`.
 - **`error`** is for errors, destructive actions, and live streams only.
+- **SponsorBlock's parts on the seek bar** have the colours SponsorBlock gives them, whatever the theme: green for sponsors, yellow for self-promotion, purple for reminders (`player/ChapterProgressSlider.kt`).
 - **Over images and video:** text and icons are `OnImage` (white, fixed). Badges sit on `ImageBadgeColor`; a dimmed picture uses `ImageScrim`, and text at a picture's bottom sits on `rememberImageTextGradient()`, all drawn from `colorScheme.scrim` in `CoverParts.kt`. These are the only fixed colours outside the players and the widgets; don't write `Color.Black` or `Color.White` elsewhere, and don't write hex colours.
 - Pair each colour with its own content colour (`onX` on `X`), so contrast holds in every dynamic scheme.
 

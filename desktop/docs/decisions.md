@@ -78,8 +78,10 @@ the end of its section.
   waits. FFmpeg skips the parts it can't get and would show the end, so the player notes where parts
   are missing, and the video is opened again once it gets there.
 - **SponsorBlock never learns which video plays.** It gets the first four characters of a hash of the
-  ID and answers with every video that has them. Parts that touch become one, and a part the user goes
-  into plays, as on the phone.
+  ID and answers with every video that has them. Parts that touch are skipped at once, and a part the user
+  goes into plays, as on the phone.
+- **The parts it marks have SponsorBlock's own colors on the seek bar**, not the theme's: green for sponsors,
+  yellow for self-promotion, and purple for reminders. Who uses it knows them, and they tell the kinds apart.
 - **Where videos were left is kept for the last 200**, as on the phone: from five seconds on, and not
   for live streams, Shorts, or what was played to its end.
 - **Music has a player of its own**, which mpv gives no picture to. A song's sound is one media list of
@@ -107,6 +109,9 @@ the end of its section.
 - **The texts the phone has too are in `../i18n/`, the others in `i18n/`**: see
   [The texts of the apps](../../docs/i18n.md). `build/texts.rs` writes a function from each, so the
   compiler finds a text that isn't there, one that gets the wrong values, and one nothing uses.
+- **A file's info is what people look for**: its name, size, length, resolution or bitrate, folder, and the day
+  it was added. Codecs, channels, and the like are left to other programs, and a song's tags to the tool
+  that edits them. It is read once it is asked for, by `about_file.rs`.
 - **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.
