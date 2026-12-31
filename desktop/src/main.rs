@@ -44,6 +44,7 @@ mod recognition;
 mod recorder;
 #[cfg(any(test, feature = "capture"))]
 mod sample;
+mod saver;
 mod screens;
 mod settings;
 mod shell;
@@ -113,7 +114,7 @@ fn main() {
     let services = capture::services();
     let stores = [services.store.clone(), services.cache.clone()];
     let library = services.library.clone();
-    let downloader = services.downloader.clone();
+    let (downloader, saver) = (services.downloader.clone(), services.saver.clone());
     if services.saved.is_some() {
         std::thread::spawn(downloads::clear_parts);
     }
@@ -179,7 +180,7 @@ fn main() {
     stores.iter().for_each(Store::flush);
     library.flush();
     #[cfg(not(feature = "capture"))]
-    background::take_over(downloader.as_deref(), &told, &stores[0]);
+    background::take_over(downloader.as_deref(), saver.as_deref(), &told, &stores[0]);
     #[cfg(feature = "capture")]
-    drop(downloader);
+    drop((downloader, saver));
 }

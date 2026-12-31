@@ -31,7 +31,7 @@ scripts/        Get and test libmpv
 cargo run                                # build and start
 cargo run -p some-cli -- download --help # the program for the terminal
 cargo test --workspace --exclude localsend   # unit tests, those of the core too
-cargo clippy --locked --all-targets -p some-desktop -p some-cli   # lint
+cargo clippy --locked --all-targets -p some-desktop -p some-cli -p some-core   # lint
 cargo fmt -p some-desktop -p some-cli -p some-core   # format
 ```
 

@@ -272,6 +272,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    @OptIn(UnstableApi::class)
     private inner class SessionCallback : MediaSession.Callback {
 
         /**

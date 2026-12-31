@@ -31,7 +31,9 @@ use crate::{
     computer, downloader, language,
     library::Keeper,
     media::{Items, Media},
-    microphone, shell, updates, words,
+    microphone,
+    saver::Saver,
+    shell, updates, words,
 };
 
 /// What a list asks for.
@@ -212,7 +214,7 @@ pub struct Services {
     pub plays: bool,
     /// Says where on this computer the user has music and videos, if it is looked for them
     pub folders: Option<fn() -> Vec<PathBuf>>,
-    /// Says where songs and videos are saved to, if they are really saved
+    /// Says where songs and videos that are made here are saved to, if they are really saved
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
     /// Says where recordings of the screen go, if it is really recorded
     pub recordings: Option<fn() -> Option<PathBuf>>,
@@ -220,6 +222,8 @@ pub struct Services {
     pub nearby: Option<Arc<Nearby>>,
     /// Downloads what links lead to, if that is really done
     pub downloader: Option<Arc<Downloader>>,
+    /// Saves songs and videos of YouTube, if they are really saved
+    pub saver: Option<Arc<Saver>>,
     /// Keeps the library the same on the user's other devices, if this one can be among them
     pub sync: Option<Arc<DeviceSync>>,
     /// Lets something hear the room until it has heard enough
@@ -253,12 +257,15 @@ impl Services {
         let sync = nearby.clone();
         let sync = sync.map(|nearby| DeviceSync::new(library.clone(), nearby));
         // One without a window was told to let go of them, and one that is closing does so by itself.
-        let downloader = downloader::open_soon();
+        let (downloader, own) = downloader::open_soon().unzip();
+        let services = Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library);
+        let saver = downloader::saver(services.source.clone(), own);
         Self {
             nearby,
             sync: sync.map(Arc::new),
             downloader: downloader.map(Arc::new),
-            ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library)
+            saver: Some(Arc::new(saver)),
+            ..services
         }
     }
 
@@ -275,6 +282,7 @@ impl Services {
             recordings: Some(computer::recordings_folder),
             nearby: None,
             downloader: None,
+            saver: None,
             sync: None,
             microphone: microphone::record,
         }
@@ -349,6 +357,11 @@ struct Online {
     feeds: Feeds,
 }
 
+/// YouTube itself, for who shows nothing of it.
+pub fn online() -> Arc<dyn Source> {
+    Arc::new(Online::new(Store::default()))
+}
+
 impl Online {
     fn new(cache: Store) -> Self {
         let http = Http::default();
@@ -411,12 +424,20 @@ impl Origin for Online {
         stream: &Stream,
         saving: Saving,
         path: &Path,
+        kept: Option<&Path>,
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> Result<()> {
+        let Some(kept) = kept else {
+            let file = File::create(path)?;
+            return self
+                .youtube
+                .save(stream, saving, file, None, stop, progress);
+        };
+        self.youtube.keep(stream, saving, kept, stop, progress)?;
         let file = File::create(path)?;
         self.youtube
-            .save(stream, saving, file, None, stop, progress)
+            .save(stream, saving, file, Some(kept), stop, &|_| {})
     }
 
     fn file(&self, url: &str) -> Result<Vec<u8>> {

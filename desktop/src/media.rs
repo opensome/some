@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use gpui_kit::SharedString;
+use serde::{Deserialize, Serialize};
 use some_core::{
     File,
     music::{Artist, Collection, Link, Song, names},
@@ -16,18 +17,24 @@ use crate::{
     words,
 };
 
-#[derive(Clone, Debug, PartialEq)]
+/// Only songs and videos are written down, for those that are to be saved.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Media {
     Song(Song),
     /// A video, a live stream, or a Short
     Video(Video),
     /// An album or a playlist of songs
+    #[serde(skip)]
     Music(Collection),
     /// A playlist of videos
+    #[serde(skip)]
     Videos(Playlist),
+    #[serde(skip)]
     Channel(Channel),
+    #[serde(skip)]
     Artist(Artist),
     /// A list kept in the library
+    #[serde(skip)]
     Own(Own),
 }
 

@@ -14,8 +14,8 @@ use std::{
 
 use async_channel::Receiver;
 use some_core::{
-    Store,
-    downloader::{Download, Downloader, Failure, Stage, State},
+    Saving, Store,
+    downloader::{Downloader, Stage, State},
 };
 use windows::{
     Win32::{
@@ -27,11 +27,14 @@ use windows::{
 };
 
 use crate::{
-    computer, downloader, handed, host,
+    computer, downloader, downloads, handed, host,
     language::{self, texts},
+    media::Media,
     notices::{self, Kind, Notice},
+    saver::{self, Saver},
     screens::downloader::reason,
     settings::Settings,
+    source,
 };
 
 /// What the app is started with to download without a window.
@@ -60,8 +63,14 @@ pub fn start() -> io::Result<()> {
 }
 
 /// Goes on with the downloads of the window that was closed, after what it was `told` last.
-pub fn take_over(downloader: Option<&Downloader>, told: &Receiver<Vec<OsString>>, store: &Store) {
+pub fn take_over(
+    downloader: Option<&Downloader>,
+    saver: Option<&Saver>,
+    told: &Receiver<Vec<OsString>>,
+    store: &Store,
+) {
     let last = handed::rest(&handed::pipe(), told);
+    saver.inspect(|saver| saver.close());
     let Some(downloader) = downloader else {
         return;
     };
@@ -69,7 +78,7 @@ pub fn take_over(downloader: Option<&Downloader>, told: &Receiver<Vec<OsString>>
         host::answer(&given, downloader, Settings::new(store).download_quality);
     }
     downloader.close();
-    if is_busy(&downloader.state().1)
+    if (is_busy(&downloader.state().1) || saver.is_some_and(Saver::is_busy))
         && let Err(error) = start()
     {
         log::warn!("the downloads wait until the app is opened: {error}");
@@ -115,6 +124,8 @@ enum News {
     /// Nobody can hand anything over any more
     Deaf,
     Now(State),
+    /// How the songs and videos of YouTube are
+    Saves(saver::State),
 }
 
 /// Downloads until all is done, or a window opens.
@@ -147,7 +158,7 @@ pub fn run() {
             !leaves
         }),
     };
-    let Some(downloader) = downloader else {
+    let Some((downloader, own)) = downloader else {
         for given in early {
             if let Err(error) = handed::hand(&window, &given) {
                 log::error!("couldn't pass on what the browser asked for: {error}");
@@ -165,8 +176,11 @@ pub fn run() {
     for given in early {
         host::answer(&given, &downloader, settings.download_quality);
     }
-    follow(&pipe, &window, told, &downloader, settings.download_quality);
+    let saver = downloader::saver(source::online(), Some(own));
+    let both = (&downloader, &saver);
+    follow(&pipe, &window, told, both, settings.download_quality);
     downloader.close();
+    saver.close();
     // A window shows it from here, or there is nothing.
     notices::hide(Kind::Going);
     log::info!("done without a window");
@@ -177,15 +191,17 @@ fn follow(
     pipe: &str,
     window: &str,
     told: Receiver<Vec<OsString>>,
-    downloader: &Downloader,
+    (downloader, saver): (&Downloader, &Saver),
     quality: u32,
 ) {
     let (tell, news) = channel();
     thread::scope(|threads| {
         listen(told, tell.clone());
         let mut now = downloader.state();
-        let mut report = Report::new(&now.1);
-        let mut busy = is_busy(&now.1);
+        let mut state = now.1.clone();
+        let mut saves = saver.state();
+        let mut report = Report::new(&items(&state, &saves));
+        let mut busy = is_busy(&state) || !saves.running.is_empty();
         let mut awake = false;
         threads.spawn({
             let tell = tell.clone();
@@ -198,21 +214,36 @@ fn follow(
                 }
             }
         });
+        saver.begin();
+        threads.spawn({
+            let tell = tell.clone();
+            move || {
+                let mut seen = 0;
+                while let Some((count, state)) = saver.state_after(seen) {
+                    seen = count;
+                    if tell.send(News::Saves(state)).is_err() {
+                        return;
+                    }
+                }
+            }
+        });
         let mut quiet = Instant::now();
         // Whether it is this one that wants to end
         let mut tired = false;
         loop {
+            let mut changed = false;
             match news.recv_timeout(TICK) {
                 Ok(News::Told(given)) => {
                     host::answer(&given, downloader, quality);
                     quiet = Instant::now();
                 }
-                Ok(News::Now(state)) => {
-                    report.look(&state, Instant::now());
-                    if report.is_stale() {
-                        notices::hide(Kind::Going);
-                    }
-                    busy = is_busy(&state);
+                Ok(News::Now(new)) => {
+                    state = new;
+                    changed = true;
+                }
+                Ok(News::Saves(new)) => {
+                    saves = new;
+                    changed = true;
                 }
                 // Something may have come in the last moment.
                 Ok(News::Deaf) if tired && is_busy(&downloader.state().1) => {
@@ -225,6 +256,15 @@ fn follow(
                 }
                 Ok(News::Deaf) | Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) => {}
+            }
+            if changed {
+                report.look(&items(&state, &saves), Instant::now());
+                // Each end is only said once.
+                saves.ended.clear();
+                if report.is_stale() {
+                    notices::hide(Kind::Going);
+                }
+                busy = is_busy(&state) || !saves.running.is_empty();
             }
             // Windows only heeds it from a thread that stays.
             if awake != busy {
@@ -242,8 +282,9 @@ fn follow(
         // What was about to begin is seen in the window.
         report.begun.clear();
         report.say().iter().for_each(notices::show);
-        // It ends the thread, too.
+        // It ends the threads, too.
         downloader.close();
+        saver.close();
     });
 }
 
@@ -259,6 +300,57 @@ fn listen(told: Receiver<Vec<OsString>>, tell: Sender<News>) {
     });
 }
 
+/// A download of any kind, as far as the user is told of it.
+struct Item {
+    id: String,
+    name: String,
+    how: How,
+}
+
+#[derive(Clone)]
+enum How {
+    /// It goes on, but what it is called isn't known yet.
+    Looking,
+    Going,
+    Done,
+    /// With why, if there is more to say than that
+    Failed(Option<&'static str>),
+    Resting,
+}
+
+/// All of `state` and `saves`.
+fn items(state: &State, saves: &saver::State) -> Vec<Item> {
+    let linked = state.downloads.iter().map(|download| Item {
+        id: download.id.clone(),
+        name: download.name.clone(),
+        how: match &download.stage {
+            Stage::Looking => How::Looking,
+            Stage::Done(_) => How::Done,
+            Stage::Failed(failure) => How::Failed(Some(reason(*failure))),
+            stage if stage.is_active() => How::Going,
+            _ => How::Resting,
+        },
+    });
+    let id = |media: &Media, saving: Saving| format!("{saving:?} {}", media.id());
+    let running = saves.running.iter().map(|download| Item {
+        id: id(&download.media, download.saving),
+        name: download.media.title().into(),
+        how: How::Going,
+    });
+    let ended = saves.ended.iter().map(|ended| Item {
+        id: id(&ended.media, ended.saving),
+        name: match &ended.result {
+            Ok(name) => name.clone(),
+            Err(_) => ended.media.title().into(),
+        },
+        how: match &ended.result {
+            Ok(_) => How::Done,
+            Err(why) => How::Failed(downloads::reason(why)),
+        },
+    });
+    linked.chain(running).chain(ended).collect()
+}
+
 /// What the user is told of the downloads: that some began, and how they ended. The ends are gathered,
 /// as each notification takes the place of the one before it.
 #[derive(Default)]
@@ -270,7 +362,7 @@ struct Report {
     /// Whether they were begun before this one was started
     kept: bool,
     done: Vec<String>,
-    failed: Vec<(String, Failure)>,
+    failed: Vec<(String, Option<&'static str>)>,
     /// Which of the ends has something new
     ended: Vec<Kind>,
     /// Those that the notification on screen says are going on
@@ -280,23 +372,20 @@ struct Report {
 }
 
 impl Report {
-    fn new(state: &State) -> Self {
+    fn new(items: &[Item]) -> Self {
         let mut report = Self::default();
-        report.look(state, Instant::now());
+        report.look(items, Instant::now());
         report.kept = !report.begun.is_empty();
         report
     }
 
-    /// Notes what is different in `state`.
-    fn look(&mut self, state: &State, now: Instant) {
-        for download in &state.downloads {
-            let Download {
-                id, name, stage, ..
-            } = download;
-            if stage.is_active() {
+    /// Notes what is different in `items`.
+    fn look(&mut self, items: &[Item], now: Instant) {
+        for Item { id, name, how } in items {
+            if let How::Looking | How::Going = how {
                 let said = *self.going.entry(id.clone()).or_default();
                 // What it is called isn't known before that.
-                if said || *stage == Stage::Looking {
+                if said || matches!(how, How::Looking) {
                     continue;
                 }
                 match self.begun.iter_mut().find(|(begun, _)| begun == id) {
@@ -313,13 +402,13 @@ impl Report {
                     }
                 }
             } else if self.going.remove(id).is_some() {
-                let kind = match stage {
-                    Stage::Done(_) => {
+                let kind = match how {
+                    How::Done => {
                         self.done.insert(0, name.clone());
                         Kind::Done
                     }
-                    Stage::Failed(failure) => {
-                        self.failed.insert(0, (name.clone(), *failure));
+                    How::Failed(why) => {
+                        self.failed.insert(0, (name.clone(), *why));
                         Kind::Failed
                     }
                     _ => continue,
@@ -329,7 +418,7 @@ impl Report {
                 }
             }
         }
-        let is_there = |id: &String| state.downloads.iter().any(|it| it.id == *id);
+        let is_there = |id: &String| items.iter().any(|it| it.id == *id);
         self.going.retain(|id, _| is_there(id));
         self.begun.retain(|(id, _)| self.going.contains_key(id));
         match self.begun.is_empty() && self.ended.is_empty() {
@@ -377,10 +466,10 @@ impl Report {
         }
         for kind in self.ended.drain(..) {
             let (title, body) = match (kind, &self.failed[..]) {
-                (Kind::Failed, [(name, failure)]) => (
-                    texts::downloader_failed(1),
-                    format!("{name}\n{}", reason(*failure)),
-                ),
+                (Kind::Failed, [(name, why)]) => {
+                    let lines: Vec<_> = [name.as_str()].into_iter().chain(*why).collect();
+                    (texts::downloader_failed(1), lines.join("\n"))
+                }
                 (Kind::Failed, failed) => {
                     let names: Vec<_> = failed.iter().map(|(name, _)| name.as_str()).collect();
                     let title = texts::downloader_failed(names.len() as u64);
@@ -401,17 +490,22 @@ impl Report {
 mod tests {
     use super::*;
     use crate::sample;
+    use some_core::{
+        Unsaved,
+        downloader::{Download, Failure},
+    };
 
     /// The made-up downloads of which only those `at` these places are there, in these stages.
-    fn state(at: &[(usize, Stage)]) -> State {
+    fn state(at: &[(usize, Stage)]) -> Vec<Item> {
         let all = sample::downloads().downloads;
         let downloads = at.iter().map(|(index, stage)| Download {
             stage: stage.clone(),
             ..all[*index].clone()
         });
-        State {
+        let state = State {
             downloads: downloads.collect(),
-        }
+        };
+        items(&state, &saver::State::default())
     }
 
     fn titles(notices: &[Notice]) -> Vec<(Kind, &str)> {
@@ -476,7 +570,7 @@ mod tests {
     #[test]
     fn nothing_says_that_what_is_gone_goes_on() {
         let now = Instant::now();
-        let mut report = Report::new(&State::default());
+        let mut report = Report::new(&[]);
         report.look(&state(&[(1, Stage::Running), (3, Stage::Running)]), now);
         report.say();
         report.look(&state(&[(3, Stage::Running)]), now);
@@ -488,7 +582,7 @@ mod tests {
     #[test]
     fn a_quick_one_only_says_how_it_ended() {
         let now = Instant::now();
-        let mut report = Report::new(&State::default());
+        let mut report = Report::new(&[]);
         report.look(&state(&[(1, Stage::Running)]), now);
         report.look(&state(&[(1, Stage::Failed(Failure::Refused))]), now);
         let said = report.say();
@@ -500,6 +594,58 @@ mod tests {
         report.look(&state(&[(3, Stage::Running), (5, Stage::Running)]), now);
         report.look(&state(&[(5, Stage::Paused)]), now);
         assert!(report.since.is_none() && report.say().is_empty());
+    }
+
+    #[test]
+    fn songs_and_videos_of_youtube_are_said_too() {
+        let now = Instant::now();
+        let media = sample::songs(1)[0].clone();
+        let running = saver::Download {
+            media: media.clone(),
+            saving: Saving::Sound,
+            progress: 0.5,
+            lost: false,
+        };
+        let going = saver::State {
+            running: vec![running],
+            ..saver::State::default()
+        };
+        let ended = |result| {
+            let ended = saver::Ended {
+                media: media.clone(),
+                saving: Saving::Sound,
+                result,
+            };
+            let state = saver::State {
+                ended: vec![ended],
+                ..saver::State::default()
+            };
+            items(&State::default(), &state)
+        };
+        let going = items(&State::default(), &going);
+        let mut report = Report::new(&going);
+        let said = report.say();
+        let title = texts::downloader_goes_on(1);
+        assert_eq!(titles(&said), [(Kind::Going, title.as_str())]);
+        assert_eq!(said[0].body, media.title());
+
+        report.look(&ended(Ok("Artist - Song".into())), now);
+        assert!(report.is_stale());
+        let said = report.say();
+        assert_eq!(
+            (said[0].kind, said[0].body.as_str()),
+            (Kind::Done, "Artist - Song")
+        );
+
+        let failed = |why| {
+            let mut report = Report::new(&going);
+            report.say();
+            report.look(&ended(Err(why)), now);
+            report.say().remove(0).body
+        };
+        assert_eq!(failed(Unsaved::Other("full".into())), media.title());
+        let why = format!("{}\n{}", media.title(), texts::download_not_found());
+        assert_eq!(failed(Unsaved::NoSong), why);
     }
 
     #[test]

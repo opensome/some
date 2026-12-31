@@ -5,6 +5,7 @@ use std::{
     fs::{self, File, TryLockError},
     io, mem,
     path::{Path, PathBuf},
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -25,13 +26,15 @@ use crate::{
     language::texts,
     local,
     media::{Items, Media},
+    saver::Saver,
+    source::Source,
     system,
 };
 
 /// Where the files of this app go.
 struct Folders {
     /// Locked for as long as this process has the downloads, which only one can have at a time
-    _own: File,
+    _own: Arc<File>,
 }
 
 impl Home for Folders {
@@ -57,15 +60,20 @@ fn local_folder() -> PathBuf {
 }
 
 /// The downloader with what it had to do when the app was closed. While another process of the app still
-/// has it, this waits for as long as `waits` says so.
-pub fn open(mut waits: impl FnMut() -> bool) -> Option<Downloader> {
+/// has it, this waits for as long as `waits` says so. The file that keeps others from it is for the
+/// [`saver`].
+pub fn open(mut waits: impl FnMut() -> bool) -> Option<(Downloader, Arc<File>)> {
     let folder = local_folder();
     let own = fs::create_dir_all(&folder).and_then(|()| File::create(folder.join("lock")));
     let own = own.inspect_err(|error| log::error!("there is nowhere to download to: {error}"));
     let own = own.ok()?;
     loop {
         match own.try_lock() {
-            Ok(()) => return Some(Downloader::new(folder, Folders { _own: own })),
+            Ok(()) => {
+                let own = Arc::new(own);
+                let folders = Folders { _own: own.clone() };
+                return Some((Downloader::new(folder, folders), own));
+            }
             Err(TryLockError::WouldBlock) if waits() => thread::sleep(Duration::from_millis(20)),
             Err(error) => {
                 log::warn!("another Some has the downloads: {error}");
@@ -76,9 +84,16 @@ pub fn open(mut waits: impl FnMut() -> bool) -> Option<Downloader> {
 }
 
 /// The same, for as long as another process may take to let go of it.
-pub fn open_soon() -> Option<Downloader> {
+pub fn open_soon() -> Option<(Downloader, Arc<File>)> {
     let since = Instant::now();
     open(|| since.elapsed() < Duration::from_secs(10))
+}
+
+/// What saves songs and videos from `source`, with what was left the last time if this process has the
+/// downloads as its `own`. Otherwise it forgets them with the app.
+pub fn saver(source: Arc<dyn Source>, own: Option<Arc<File>>) -> Saver {
+    let kept = own.map(|own| (local_folder().join("youtube"), own));
+    Saver::new(source, computer::save_folder, kept)
 }
 
 /// `wish` with the `quality` from Settings, if none was picked for it. It says nothing of other files.
@@ -212,11 +227,7 @@ impl SomeApp {
             }
         }
 
-        let is_moving = |it: &Download| matches!(it.stage, Stage::Running | Stage::Joining);
-        let awake = self.downloader.state.downloads.iter().any(is_moving);
-        if mem::replace(&mut self.downloader.awake, awake) != awake {
-            computer::keep_awake(awake);
-        }
+        self.stay_awake();
 
         let shown = self.shows_downloads();
         let mut in_library = false;
@@ -242,6 +253,16 @@ impl SomeApp {
         };
         if shown || stages(&before) != stages(&self.downloader.state) {
             cx.notify();
+        }
+    }
+
+    /// Keeps the computer awake while anything is downloaded.
+    pub fn stay_awake(&mut self) {
+        let is_moving = |it: &Download| matches!(it.stage, Stage::Running | Stage::Joining);
+        let awake = self.downloader.state.downloads.iter().any(is_moving)
+            || self.downloads.running.is_moving();
+        if mem::replace(&mut self.downloader.awake, awake) != awake {
+            computer::keep_awake(awake);
         }
     }
 
@@ -484,6 +505,7 @@ impl SomeApp {
         for id in done.map(|it| it.id.clone()).collect::<Vec<_>>() {
             self.remove_download(&id);
         }
+        self.forget_saved(|_| false);
     }
 
     /// Plays the file at `path`, or opens it in what Windows has for it.
@@ -655,7 +677,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("some-asked-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let own = File::create(folder.join("lock")).unwrap();
-        let downloader = Downloader::new(&folder, Folders { _own: own });
+        let downloader = Downloader::new(&folder, Folders { _own: own.into() });
         update(&app, cx, |app, _, cx| {
             app.services.downloader = Some(downloader.into());
             app.settings.asks_quality = false;

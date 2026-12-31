@@ -43,7 +43,11 @@ class VideoDownloadTest {
             assertEquals(listOf("audio/mp4a-latm", "video/avc"), whole.formats().map { it.getString(MediaFormat.KEY_MIME) }.sortedBy { it })
             whole.formats().forEach { assertEquals(19.0, it.getLong(MediaFormat.KEY_DURATION) / 1e6, 1.0) }
 
+            // What is written needs no room twice.
+            assertEquals(emptyList<File>(), parts.listFiles().orEmpty().toList())
+
             // A download cut off halfway fetches only what is missing.
+            download.fetchInto(parts)
             val files = parts.listFiles().orEmpty().sortedBy { it.name }
             val (missing, kept) = files.withIndex().partition { it.index % 2 == 0 }
             missing.forEach { it.value.delete() }

@@ -75,12 +75,20 @@ impl Piece {
         fs::rename(&coming, kept)?;
         Ok(bytes)
     }
+
+    /// Deletes what is kept of it, once it is where it belongs.
+    fn drop_kept(&self) {
+        if let Some(kept) = &self.kept {
+            _ = fs::remove_file(kept);
+        }
+    }
 }
 
 impl YouTube {
     /// Writes `stream` into `file`, which is empty, and says how far it has come, from 0 to 1. What
-    /// the folder `kept` has of it isn't fetched, and what is fetched is kept there. It ends with
-    /// [`Error::Stopped`] once `stop` is set, and leaves what it has written.
+    /// the folder `kept` has of it, as from [`Self::keep`], isn't fetched, and is deleted there as soon
+    /// as it is written, so that no room is needed for it twice. It ends with [`Error::Stopped`] once
+    /// `stop` is set, and leaves what it has written.
     pub fn save(
         &self,
         stream: &Stream,
@@ -98,15 +106,16 @@ impl YouTube {
         let mut sound = Sound::default();
         let file = BufWriter::with_capacity(1 << 20, file);
         let mut file = Mp4::new(file, saving == Saving::Sound)?;
-        self.each(stream, saving, kept, stop, progress, |of, bytes| {
-            let (chunk, format) = match (of, &mut pictures) {
+        self.each(stream, saving, kept, stop, progress, |piece, bytes| {
+            let (chunk, format) = match (piece.of, &mut pictures) {
                 (Of::Pictures, Some(pictures)) => (pictures.read(&bytes)?, &pictures.format),
                 _ => (sound.read(&bytes)?, &sound.format),
             };
-            match format {
-                Some(format) => Ok(file.write(format, &chunk)?),
-                None => Ok(()),
+            if let Some(format) = format {
+                file.write(format, &chunk)?;
             }
+            piece.drop_kept();
+            Ok(())
         })?;
         let file = file.finish()?;
         file.into_inner()
@@ -137,7 +146,7 @@ impl YouTube {
         kept: Option<&Path>,
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
-        mut take: impl FnMut(Of, Vec<u8>) -> Result<()>,
+        mut take: impl FnMut(&Piece, Vec<u8>) -> Result<()>,
     ) -> Result<()> {
         if stream.live {
             return Err(Error::Unavailable("it is live".to_owned()));
@@ -148,7 +157,7 @@ impl YouTube {
         for renewal in 0.. {
             let rest = &pieces[done..];
             let take = |piece: &Piece, bytes: Vec<u8>| {
-                take(piece.of, bytes)?;
+                take(piece, bytes)?;
                 done += 1;
                 saved += piece.part.seconds;
                 progress((saved / whole.max(1.)) as f32);
@@ -623,6 +632,9 @@ mod tests {
                 .save(&stream, saving, file, kept.as_deref(), &stop, &progress)
                 .unwrap();
             assert!((last.get() - 1.).abs() < 0.001);
+            if let Some(kept) = &kept {
+                assert_eq!(fs::read_dir(kept).unwrap().count(), 0);
+            }
             let size = fs::metadata(&path).unwrap().len();
             println!("{ending}: {size} bytes in {:?}", start.elapsed());
             let length = read_tags(&path).unwrap().seconds.unwrap();

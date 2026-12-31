@@ -228,6 +228,7 @@ impl Entry {
             .map_or(0, Work::speed);
         Download {
             id: self.id.clone(),
+            since: self.since,
             name: self.name.clone(),
             stage: self.stage.clone(),
             size,

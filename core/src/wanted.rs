@@ -31,12 +31,14 @@ pub trait Origin: Send + Sync {
     /// The video `id`, ready to play or to be saved.
     fn stream(&self, id: &str) -> Result<Stream>;
 
-    /// Saves `stream` at `path`, as [`YouTube::save`](crate::youtube::YouTube::save) does.
+    /// Saves `stream` at `path` with what the folder `kept` has of it, as
+    /// [`YouTube::save`](crate::youtube::YouTube::save) does.
     fn save(
         &self,
         stream: &Stream,
         saving: Saving,
         path: &Path,
+        kept: Option<&Path>,
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> Result<()>;
@@ -94,6 +96,10 @@ pub enum Unsaved {
     /// The song has no video.
     NoVideo,
     Stopped,
+    /// There is no connection.
+    Unreachable(String),
+    /// YouTube takes us for a bot, which [passes](Error::Refused).
+    Refused(String),
     Other(String),
 }
 
@@ -101,6 +107,8 @@ impl From<Error> for Unsaved {
     fn from(error: Error) -> Self {
         match error {
             Error::Stopped => Self::Stopped,
+            Error::Network(reason) => Self::Unreachable(reason),
+            Error::Refused(reason) => Self::Refused(reason),
             error => Self::Other(error.to_string()),
         }
     }
@@ -127,7 +135,7 @@ impl Found {
             Wanted::SoundOf(id) => Some(patiently(stop, || origin.song(id)).map_err(|error| {
                 log::warn!("no song {id}: {error}");
                 match error {
-                    Error::Stopped => Unsaved::Stopped,
+                    Error::Stopped | Error::Network(_) | Error::Refused(_) => error.into(),
                     _ => Unsaved::NoSong,
                 }
             })?),
@@ -166,16 +174,18 @@ impl Found {
     }
 
     /// Saves it in `folder` and says where it is there. It is put together at `part`, which is on the
-    /// caller to delete if this fails.
+    /// caller to delete if this fails. What the folder `kept` has of it isn't fetched again, which is on
+    /// the caller to delete, too.
     pub fn save(
         &self,
         origin: &dyn Origin,
         part: &Path,
+        kept: Option<&Path>,
         folder: &Path,
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> std::result::Result<PathBuf, Unsaved> {
-        origin.save(&self.stream, self.saving, part, stop, progress)?;
+        origin.save(&self.stream, self.saving, part, kept, stop, progress)?;
         if let Some(song) = &self.song {
             let (tags, cover) = about(origin, song);
             write_tags(part, &tags, cover.as_deref())?;

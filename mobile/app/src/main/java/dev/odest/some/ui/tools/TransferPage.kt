@@ -288,7 +288,7 @@ private fun Total(transfer: Transfer, onStop: () -> Unit, onFinish: () -> Unit) 
                     add(R.string.transfer_files to "${transfer.arrived} / ${transfer.count}")
                     add(R.string.transfer_size to "${size(transfer.moved)} / ${size(transfer.size)}")
                     if (transfer.stage == TransferStage.MOVING) {
-                        add(R.string.transfer_speed to context.getString(R.string.transfer_speed_value, size(transfer.speed)))
+                        add(R.string.transfer_speed to stringResource(R.string.transfer_speed_value, size(transfer.speed)))
                     }
                 }
                 Facts(facts, Modifier.padding(top = TitleGap))

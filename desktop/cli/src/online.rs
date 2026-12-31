@@ -111,12 +111,13 @@ impl Origin for Online {
         stream: &Stream,
         saving: Saving,
         path: &Path,
+        kept: Option<&Path>,
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> Result<()> {
         let file = File::create(path)?;
         self.youtube
-            .save(stream, saving, file, None, stop, progress)
+            .save(stream, saving, file, kept, stop, progress)
     }
 
     fn file(&self, url: &str) -> Result<Vec<u8>> {

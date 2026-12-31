@@ -1,5 +1,6 @@
 package dev.odest.some.ui.music
 
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -17,6 +18,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.listen
+import androidx.media3.common.util.UnstableApi
 
 /** A queued item and its index in the player's queue, which differs from its place when shuffled. */
 class QueueEntry(val index: Int, val item: MediaItem)
@@ -41,6 +43,7 @@ class NowPlayingState internal constructor(private val player: Player) {
     var currentPosition by mutableIntStateOf(0)
         private set
 
+    @OptIn(UnstableApi::class)
     internal suspend fun observe() {
         update()
         player.listen { events ->

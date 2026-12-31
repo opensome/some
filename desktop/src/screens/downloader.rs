@@ -1,5 +1,7 @@
 //! The tool that downloads what links lead to.
 
+use std::path::Path;
+
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 use some_core::{
@@ -11,7 +13,8 @@ use crate::{
     app::{Dialog, SomeApp},
     browser,
     dimens::*,
-    media::{Items, Media},
+    media::Items,
+    saver,
     ui::*,
     words,
 };
@@ -23,10 +26,12 @@ use super::transfer::{BUTTON, SIGN, icon_button, place, thumb, titled};
 pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let downloads = &app.downloader.state.downloads;
     let is_done = |it: &&Download| matches!(it.stage, Stage::Done(_));
-    let (done, going): (Vec<_>, Vec<_>) = downloads.iter().partition(is_done);
+    let going: Vec<_> = downloads.iter().filter(|it| !is_done(it)).collect();
+    let done = done(app);
     let content = column().gap(rem(GROUP_GAP)).child(link(app, ui, cx));
     let own = app.downloads.running.all();
-    let content = if downloads.is_empty() && own.is_empty() {
+    let has_any = !(going.is_empty() && own.is_empty() && done.is_empty());
+    let content = if !has_any {
         let sign = shaped_icon("no-downloads", ShapeKind::Cookie6Sided, "download", SIGN);
         let message = texts::downloader_empty_message();
         let extension = material_button("get-extension", ButtonVariant::Tonal)
@@ -39,7 +44,7 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         let count = own.len() + going.len();
         let going = (count > 0).then(|| {
             let rows = segments(count, |index, corners| match own.get(index) {
-                Some((media, saving, progress)) => own_row(ui, media, *saving, *progress, corners),
+                Some(download) => own_row(ui, download, corners),
                 None => going_row(ui, going[index - own.len()], corners),
             });
             titled(texts::downloader_going(), Vec::new(), rows)
@@ -49,7 +54,7 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .child(texts::clear())
                 .on_click(ui.act(|app, _, _| app.clear_downloads()));
             let rows = long_list(ui, "downloaded", done.len(), |index, corners| {
-                done_row(ui, done[index], corners)
+                done_row(ui, &done[index], corners)
             });
             titled(
                 texts::downloader_finished(),
@@ -59,7 +64,6 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         });
         content.children(going).children(done)
     };
-    let has_any = !(downloads.is_empty() && own.is_empty());
     under_bar(
         page_bar(
             ui,
@@ -236,7 +240,8 @@ fn going_row(ui: &Ui, download: &Download, corners: Corners<Pixels>) -> Div {
 }
 
 /// A song or a video of YouTube that is being saved.
-fn own_row(ui: &Ui, media: &Media, saving: Saving, progress: f32, corners: Corners<Pixels>) -> Div {
+fn own_row(ui: &Ui, download: &saver::Download, corners: Corners<Pixels>) -> Div {
+    let (media, saving) = (&download.media, download.saving);
     let id = |of: &'static str| {
         let media = SharedString::from(format!("{saving:?} {}", media.id()));
         ElementId::from((ElementId::from(media), of))
@@ -249,11 +254,13 @@ fn own_row(ui: &Ui, media: &Media, saving: Saving, progress: f32, corners: Corne
         ui.act(move |app, _, _| app.stop_downloads(&items, saving)),
     );
     // It first waits for its turn or for YouTube.
-    let progress = (progress > 0.).then_some(progress);
+    let progress = Some(download.progress).filter(|progress| *progress > 0.);
     let bar = LinearProgress::new(id("own-progress"), media.title())
         .wavy()
         .value(progress);
     let what = match saving {
+        _ if download.lost => texts::downloader_reconnecting(),
+        _ if download.progress >= 1. => texts::downloader_joining(),
         Saving::Video => texts::video(),
         Saving::Sound => texts::downloader_sound(),
     };
@@ -270,27 +277,72 @@ fn own_row(ui: &Ui, media: &Media, saving: Saving, progress: f32, corners: Corne
 }
 
 /// A download that is there.
-fn done_row(ui: &Ui, download: &Download, corners: Corners<Pixels>) -> Div {
-    let Stage::Done(path) = &download.stage else {
-        return div();
+struct There<'a> {
+    from: Origin,
+    /// When it was wished for
+    since: u64,
+    path: &'a Path,
+}
+
+/// What a download came from.
+#[derive(Clone)]
+enum Origin {
+    /// The link of the download with this ID
+    Link(String),
+    /// YouTube, with this number
+    YouTube(u64),
+}
+
+/// All that is there, the newest first.
+fn done(app: &SomeApp) -> Vec<There<'_>> {
+    let linked = app.downloader.state.downloads.iter().filter_map(|it| {
+        let Stage::Done(path) = &it.stage else {
+            return None;
+        };
+        Some(There {
+            from: Origin::Link(it.id.clone()),
+            since: it.since,
+            path,
+        })
+    });
+    let saved = app.downloads.done.iter().map(|it| There {
+        from: Origin::YouTube(it.number),
+        since: it.since,
+        path: &it.path,
+    });
+    let mut all: Vec<_> = linked.chain(saved).collect();
+    all.sort_by_key(|it| std::cmp::Reverse(it.since));
+    all
+}
+
+fn done_row(ui: &Ui, download: &There, corners: Corners<Pixels>) -> Div {
+    let (path, from) = (download.path, download.from.clone());
+    let id = match &from {
+        Origin::Link(id) => id.clone(),
+        Origin::YouTube(number) => format!("youtube {number}"),
     };
-    let (opened, shown, id) = (path.clone(), path.clone(), download.id.clone());
+    let part = |name: &'static str| ElementId::from((SharedString::from(id.clone()).into(), name));
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let (opened, shown) = (path.to_owned(), path.to_owned());
     let show = icon_button(
-        part("show-download", download),
+        part("show-download"),
         "folder_open",
         texts::media_show_in_folder(),
         move |_, _, cx| cx.reveal_path(&shown),
     );
     let remove = icon_button(
-        part("remove-download", download),
+        part("remove-download"),
         "close",
         texts::downloader_remove(),
-        ui.act(move |app, _, _| app.remove_download(&id)),
+        ui.act(move |app, _, _| match &from {
+            Origin::Link(id) => app.remove_download(id),
+            Origin::YouTube(number) => app.forget_saved(|it| it.number != *number),
+        }),
     );
     Row::new(
-        part("downloaded", download),
-        download.name.clone(),
-        thumb(&download.name, Some(path)),
+        part("downloaded"),
+        name.clone().into_owned(),
+        thumb(&name, Some(path)),
     )
     .corners(corners)
     .trailing(row().child(show).child(remove))

@@ -8,7 +8,7 @@
 //! What it keeps goes to the folder `SOME_STORE`, if there is one, and `SOME_MEDIA` is a folder of
 //! music and videos to show as those of the computer. It plays too: `video.png,1280x840,dark,real+play:aqz-KE-bpKQ+wait:5000+seek:300+wait:3000,0`
 
-use std::{path::PathBuf, rc::Rc, time::Duration};
+use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
 use gpui_kit::*;
 use some_core::{
@@ -32,6 +32,7 @@ use crate::{
     recognition::{Match, Recognition, Recognizing},
     recorder::{self, Kind, Running},
     sample,
+    saver::Saver,
     settings::Settings,
     small::Small,
     source::{About, Query, Services},
@@ -127,10 +128,15 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                                 folder.as_ref().map(|folder| folder.join("data/library.db"));
                             let library =
                                 library.map_or_else(Library::passing, |file| Library::open(&file));
+                            let services =
+                                Services::keeping(store("data"), store("cache"), library);
+                            let saver = std::env::var_os("SOME_MEDIA")
+                                .map(|_| Saver::new(services.source.clone(), saved, None));
                             Services {
+                                saver: saver.map(Arc::new),
                                 folders: std::env::var_os("SOME_MEDIA").map(|_| media as _),
                                 saved: std::env::var_os("SOME_MEDIA").map(|_| saved as _),
-                                ..Services::keeping(store("data"), store("cache"), library)
+                                ..services
                             }
                         } else {
                             sample::services()
@@ -430,6 +436,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.show_downloads(&sample::songs(4));
             app.show_downloads(&sample::videos(4));
         }
+        "downloaded" => app.show_saved(),
         "refresh" => app.refresh(cx),
         "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
         "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),

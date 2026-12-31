@@ -5,10 +5,11 @@ use some_core::Saving;
 
 use crate::{
     app::{Dialog, Kept, Page, SomeApp},
-    downloads::{Running, can_be_saved},
+    downloads::Running,
     language::texts,
     library::Library,
     media::{Items, Media},
+    saver::can_be_saved,
     system::copy_files,
 };
 

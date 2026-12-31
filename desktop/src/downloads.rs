@@ -1,4 +1,4 @@
-//! Songs and videos that are saved to the computer, several of them at once.
+//! Songs and videos that are saved to the computer, as the user asks for them and sees them.
 
 use std::{
     collections::HashMap,
@@ -13,60 +13,48 @@ use std::{
     time::Duration,
 };
 
-use async_channel::{Receiver, Sender};
 use gpui_kit::*;
-use some_core::{Found, Saving, Unsaved, Wanted, youtube::Stream};
+use some_core::{Saving, Unsaved, Wanted, youtube::Stream};
 
 use crate::{
     app::{Dialog, SomeApp},
     feeds::away,
-    files::{PartFile, folder_of_parts},
+    files::folder_of_parts,
     language::texts,
     media::{Items, Media},
+    saver::{Done, Download, State, wanted},
     settings::QUALITIES,
-    source::{Services, Source},
 };
 
-/// How many are saved at the same time. The others wait.
-const AT_ONCE: usize = 3;
-
-/// What waits to be saved or is being saved, with how far it has come. Something is saved as the
-/// same thing only once at a time.
+/// What waits to be saved or is being saved, by what it is and what it is saved as, each with its place
+/// among them.
 #[derive(Clone, Default)]
-pub struct Running(HashMap<(String, Saving), Download>);
-
-#[derive(Clone)]
-struct Download {
-    media: Media,
-    /// How many were begun before it
-    number: usize,
-    /// From 0 to 1
-    progress: f32,
-    stop: Arc<AtomicBool>,
-}
+pub struct Running(HashMap<(String, Saving), (usize, Download)>);
 
 impl Running {
+    fn new(all: Vec<Download>) -> Self {
+        let each = all.into_iter().enumerate();
+        let keyed = each.map(|(place, it)| ((it.media.id().to_owned(), it.saving), (place, it)));
+        Self(keyed.collect())
+    }
+
     /// How far `media` has come, as whatever it is saved.
     pub fn progress(&self, media: &Media) -> Option<f32> {
         if self.0.is_empty() {
             return None;
         }
-        let one = |saving| Some(self.0.get(&(media.id().to_owned(), saving))?.progress);
+        let one = |saving| {
+            let (_, download) = self.0.get(&(media.id().to_owned(), saving))?;
+            Some(download.progress)
+        };
         one(Saving::Sound).or_else(|| one(Saving::Video))
     }
 
-    /// Each with what it is saved as and how far it has come, the newest first.
-    pub fn all(&self) -> Vec<(&Media, Saving, f32)> {
-        let mut all: Vec<_> = self.0.iter().collect();
-        all.sort_by_key(|(_, download)| std::cmp::Reverse(download.number));
-        all.into_iter()
-            .map(|((_, saving), download)| (&download.media, *saving, download.progress))
-            .collect()
-    }
-
-    fn next(&self) -> usize {
-        let numbers = self.0.values().map(|download| download.number + 1);
-        numbers.max().unwrap_or(0)
+    /// The newest first.
+    pub fn all(&self) -> Vec<&Download> {
+        let mut all: Vec<_> = self.0.values().collect();
+        all.sort_by_key(|(place, _)| std::cmp::Reverse(*place));
+        all.into_iter().map(|(_, download)| download).collect()
     }
 
     /// Whether every one of `items` is being saved so.
@@ -74,36 +62,24 @@ impl Running {
         let holds = |media: &Media| self.0.contains_key(&(media.id().to_owned(), saving));
         !items.is_empty() && items.iter().all(holds)
     }
+
+    /// Whether any of them doesn't wait for the connection to come back.
+    pub fn is_moving(&self) -> bool {
+        self.0.values().any(|(_, download)| !download.lost)
+    }
 }
 
+#[derive(Default)]
 pub struct Downloads {
     pub running: Rc<Running>,
-    /// Holds something for each one that has its turn
-    turns: (Sender<()>, Receiver<()>),
+    /// What was saved, the oldest first
+    pub done: Arc<Vec<Done>>,
 }
 
-impl Default for Downloads {
-    fn default() -> Self {
-        Self {
-            running: Rc::default(),
-            turns: async_channel::bounded(AT_ONCE),
-        }
-    }
-}
-
-/// The turn of a download, for the next one to have once it is dropped.
-struct Turn(Receiver<()>);
-
-impl Turn {
-    async fn wait((sender, receiver): (Sender<()>, Receiver<()>)) -> Self {
-        _ = sender.send(()).await;
-        Self(receiver)
-    }
-}
-
-impl Drop for Turn {
-    fn drop(&mut self) {
-        _ = self.0.try_recv();
+impl Downloads {
+    fn show(&mut self, running: Vec<Download>, done: Arc<Vec<Done>>) {
+        self.running = Rc::new(Running::new(running));
+        self.done = done;
     }
 }
 
@@ -157,30 +133,7 @@ impl Choice {
     }
 }
 
-/// `media` to be saved as `saving`, or `None` if it can't be.
-fn wanted(media: &Media, saving: Saving) -> Option<Wanted> {
-    if !can_be_saved(media) {
-        return None;
-    }
-    Some(match (media, saving) {
-        (Media::Song(song), Saving::Sound) => Wanted::Song(song.clone()),
-        (Media::Song(song), Saving::Video) => Wanted::VideoOf(song.id.clone()),
-        (Media::Video(video), Saving::Sound) => Wanted::SoundOf(video.id.clone()),
-        (Media::Video(video), Saving::Video) => Wanted::Video(video.id.clone()),
-        _ => return None,
-    })
-}
-
-/// Whether `media` is a song or a video that isn't on this computer yet, and has an end.
-pub fn can_be_saved(media: &Media) -> bool {
-    match media {
-        Media::Song(song) => song.file.is_none(),
-        Media::Video(video) => video.file.is_none() && !video.live,
-        _ => false,
-    }
-}
-
-/// Deletes what was being saved when the app was closed.
+/// Deletes the files that were being put together when the app was closed.
 pub fn clear_parts() {
     clear(&folder_of_parts(), Duration::from_secs(60));
 }
@@ -202,19 +155,16 @@ fn clear(folder: &Path, rested: Duration) {
     }
 }
 
-/// Saves `wanted` in `folder`, a video with at most `lines`, and says what it is called there.
-fn save(
-    source: &dyn Source,
-    wanted: &Wanted,
-    lines: u32,
-    folder: &Path,
-    stop: &AtomicBool,
-    progress: &dyn Fn(f32),
-) -> Result<String, Unsaved> {
-    let found = Found::new(source, wanted, lines, stop)?;
-    let part = PartFile::new("").map_err(|error| Unsaved::Other(error.to_string()))?;
-    found.save(source, part.path(), folder, stop, progress)?;
-    Ok(found.name())
+/// Why something wasn't saved, if there is more to say than that.
+pub fn reason(why: &Unsaved) -> Option<&'static str> {
+    match why {
+        Unsaved::Live => Some(texts::download_live_unsupported()),
+        Unsaved::NoSong => Some(texts::download_not_found()),
+        Unsaved::NoVideo => Some(texts::download_no_video()),
+        Unsaved::Stopped | Unsaved::Unreachable(_) | Unsaved::Refused(_) | Unsaved::Other(_) => {
+            None
+        }
+    }
 }
 
 impl SomeApp {
@@ -240,10 +190,55 @@ impl SomeApp {
         lines: u32,
         cx: &mut Context<Self>,
     ) {
-        for (media, wanted) in wanted {
-            self.start_download(media, wanted, lines, cx);
+        if let Some(saver) = &self.services.saver {
+            for (media, wanted) in wanted {
+                saver.add(media, wanted.saving(), lines);
+            }
         }
+        self.look_at_saver();
         self.say(texts::download_notification_progress(), cx);
+    }
+
+    /// Follows what is saved, from now on, and goes on with what was left the last time.
+    pub fn follow_saver(&mut self, cx: &mut Context<Self>) {
+        let Some(saver) = self.services.saver.clone() else {
+            return;
+        };
+        self.look_at_saver();
+        saver.begin();
+        cx.spawn(async move |app, cx| {
+            let mut seen = 0;
+            loop {
+                let saver = saver.clone();
+                let next = away(cx, move || saver.state_after(seen)).await;
+                let Some((count, state)) = next else {
+                    return;
+                };
+                seen = count;
+                if app.update(cx, |app, cx| app.saves_are(state, cx)).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Shows what is being saved right now, rather than a moment later.
+    fn look_at_saver(&mut self) {
+        if let Some(saver) = &self.services.saver {
+            let state = saver.state();
+            self.downloads.show(state.running, state.done);
+        }
+    }
+
+    /// Shows what is being saved, and says what ended.
+    fn saves_are(&mut self, state: State, cx: &mut Context<Self>) {
+        self.downloads.show(state.running, state.done);
+        self.stay_awake();
+        for ended in state.ended {
+            self.finish_download(&ended.media.title(), ended.result, cx);
+        }
+        cx.notify();
     }
 
     /// Asks in which quality the videos `wanted` are to be saved. What a single one has is looked up
@@ -315,101 +310,22 @@ impl SomeApp {
         self.start_downloads(wanted.collect(), lines, cx);
     }
 
+    /// Takes those that were saved and aren't to be `left` off the list. Their files stay.
+    pub fn forget_saved(&mut self, left: impl Fn(&Done) -> bool) {
+        if let Some(saver) = &self.services.saver {
+            saver.forget(left);
+        }
+        self.look_at_saver();
+    }
+
     /// Ends the downloads of `items`, which leaves nothing of them behind.
     pub fn stop_downloads(&mut self, items: &Items, saving: Saving) {
-        let running = Rc::make_mut(&mut self.downloads.running);
-        for media in items.iter() {
-            if let Some(download) = running.0.remove(&(media.id().to_owned(), saving)) {
-                download.stop.store(true, Ordering::Relaxed);
+        if let Some(saver) = &self.services.saver {
+            for media in items.iter() {
+                saver.remove(media.id(), saving);
             }
         }
-    }
-
-    fn start_download(
-        &mut self,
-        media: &Media,
-        wanted: Wanted,
-        lines: u32,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(folder) = self.services.saved else {
-            return;
-        };
-        let saving = wanted.saving();
-        let key = (media.id().to_owned(), saving);
-        let running = Rc::make_mut(&mut self.downloads.running);
-        if running.0.contains_key(&key) {
-            return;
-        }
-        let stop = Arc::new(AtomicBool::new(false));
-        let download = Download {
-            media: media.clone(),
-            number: running.next(),
-            progress: 0.,
-            stop: stop.clone(),
-        };
-        running.0.insert(key.clone(), download);
-
-        let (title, turns) = (media.title(), self.downloads.turns.clone());
-        let Services { source, .. } = self.services.clone();
-        let (sender, steps) = async_channel::unbounded();
-        cx.spawn({
-            let (key, stop) = (key.clone(), stop.clone());
-            async move |app, cx| {
-                while let Ok(progress) = steps.recv().await {
-                    let _ = app.update(cx, |app, cx| {
-                        if let Some(download) = app.running_download(&key, &stop) {
-                            download.progress = progress;
-                            cx.notify();
-                        }
-                    });
-                }
-            }
-        })
-        .detach();
-        cx.spawn(async move |app, cx| {
-            let turn = Turn::wait(turns).await;
-            let result = away(cx, {
-                let stop = stop.clone();
-                move || {
-                    if stop.load(Ordering::Relaxed) {
-                        return Err(Unsaved::Stopped);
-                    }
-                    let folder = folder(saving);
-                    let folder = folder.ok_or_else(|| Unsaved::Other("no folder for it".into()))?;
-                    let shown = std::cell::Cell::new(0);
-                    let progress = |progress: f32| {
-                        // Drawing every hundredth is enough.
-                        let percent = (progress * 100.) as u32;
-                        if shown.replace(percent) != percent {
-                            _ = sender.try_send(progress);
-                        }
-                    };
-                    save(source.as_ref(), &wanted, lines, &folder, &stop, &progress)
-                }
-            })
-            .await;
-            drop(turn);
-            let _ = app.update(cx, |app, cx| {
-                if app.running_download(&key, &stop).is_some() {
-                    Rc::make_mut(&mut app.downloads.running).0.remove(&key);
-                }
-                app.finish_download(&title, result, cx);
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// The download as `key` that `stop` ends. After that there can be another one.
-    fn running_download(
-        &mut self,
-        key: &(String, Saving),
-        stop: &Arc<AtomicBool>,
-    ) -> Option<&mut Download> {
-        let running = Rc::make_mut(&mut self.downloads.running);
-        let download = running.0.get_mut(key)?;
-        Arc::ptr_eq(&download.stop, stop).then_some(download)
+        self.look_at_saver();
     }
 
     fn finish_download(
@@ -420,18 +336,18 @@ impl SomeApp {
     ) {
         match result {
             Ok(name) => {
-                self.say(texts::download_done(name), cx);
+                if !self.shows_downloads() {
+                    self.say(texts::download_done(name), cx);
+                }
                 if self.device.is_known() {
                     self.look_through_device(cx);
                 }
             }
             Err(Unsaved::Stopped) => {}
-            Err(Unsaved::Live) => self.say(texts::download_live_unsupported(), cx),
-            Err(Unsaved::NoSong) => self.say(texts::download_not_found(), cx),
-            Err(Unsaved::NoVideo) => self.say(texts::download_no_video(), cx),
-            Err(Unsaved::Other(reason)) => {
-                log::error!("couldn't download {title}: {reason}");
-                self.say(texts::download_failed(title), cx);
+            Err(why) => {
+                log::error!("couldn't download {title}: {why:?}");
+                let failed = || texts::download_failed(title).into();
+                self.say(reason(&why).map_or_else(failed, SharedString::from), cx);
             }
         }
     }
@@ -439,135 +355,64 @@ impl SomeApp {
     /// Shows `items` as if they were being saved.
     #[cfg(feature = "capture")]
     pub fn show_downloads(&mut self, items: &[Media]) {
-        let running = Rc::make_mut(&mut self.downloads.running);
-        for (index, media) in items.iter().enumerate() {
-            let download = Download {
-                media: media.clone(),
-                number: running.next(),
-                progress: 0.07 + 0.31 * index as f32,
-                stop: Arc::default(),
-            };
-            running
-                .0
-                .insert((media.id().to_owned(), Saving::Sound), download);
-        }
+        let mut all: Vec<_> = self
+            .downloads
+            .running
+            .all()
+            .into_iter()
+            .rev()
+            .cloned()
+            .collect();
+        all.extend(items.iter().enumerate().map(|(index, media)| Download {
+            media: media.clone(),
+            saving: Saving::Sound,
+            progress: 0.07 + 0.31 * index as f32,
+            lost: false,
+        }));
+        self.downloads.running = Rc::new(Running::new(all));
+    }
+
+    /// Shows a song and a video as if they had been saved.
+    #[cfg(feature = "capture")]
+    pub fn show_saved(&mut self) {
+        let names = [
+            "Example Artist - Example Song.m4a",
+            "Example video title.mp4",
+        ];
+        let done = names.into_iter().enumerate().map(|(index, name)| Done {
+            number: index as u64,
+            since: 89 + index as u64,
+            path: format!("C:/Example/{name}").into(),
+        });
+        self.downloads.done = Arc::new(done.collect());
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{actions::Action, sample};
-    use core::prelude::v1::test;
-    use some_core::{
-        music::{Song, names},
-        read_tags,
+    use crate::{
+        actions::Action,
+        sample,
+        saver::{Ended, Saver},
     };
-    use std::{path::PathBuf, sync::LazyLock};
-
-    /// A folder of its own, which is gone with it.
-    struct Folder(PathBuf);
-
-    impl Folder {
-        fn new(name: &str) -> Self {
-            let name = format!("some-{name}-{}", std::process::id());
-            Self(std::env::temp_dir().join(name))
-        }
-
-        fn files(&self) -> Vec<String> {
-            let files = fs::read_dir(&self.0).into_iter().flatten().flatten();
-            let mut names: Vec<String> = files
-                .map(|file| file.file_name().to_string_lossy().into_owned())
-                .collect();
-            names.sort();
-            names
-        }
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    fn save_in(folder: &Folder, wanted: &Wanted) -> Result<String, Unsaved> {
-        let source = sample::services().source;
-        save(
-            source.as_ref(),
-            wanted,
-            1080,
-            &folder.0,
-            &AtomicBool::new(false),
-            &|_| {},
-        )
-    }
-
-    #[test]
-    fn a_song_is_saved_under_its_artist_and_in_its_album() {
-        let folder = Folder::new("song");
-        let song = sample::a_song(1);
-        let name = format!("{} - {}", names(&song.artists), song.title);
-        assert_eq!(
-            save_in(&folder, &Wanted::Song(song.clone())),
-            Ok(name.clone())
-        );
-        assert_eq!(folder.files(), [format!("{name}.m4a")]);
-        let tags = read_tags(&folder.0.join(&folder.files()[0])).unwrap();
-        assert_eq!(tags.title, Some(song.title.clone()));
-        assert_eq!(tags.artist, Some(names(&song.artists)));
-        assert_eq!(tags.album.as_deref(), Some("Example album"));
-
-        // Nobody knows its album.
-        let gone = Song {
-            id: "gone-1".into(),
-            title: "A single".into(),
-            ..song
-        };
-        save_in(&folder, &Wanted::Song(gone)).unwrap();
-        let file = format!("{} - A single.m4a", tags.artist.unwrap());
-        let tags = read_tags(&folder.0.join(file)).unwrap();
-        assert_eq!(tags.album.as_deref(), Some("A single"));
-    }
-
-    #[test]
-    fn a_video_is_saved_under_its_title() {
-        let folder = Folder::new("video");
-        let saved = save_in(&folder, &Wanted::Video("video-1".into()));
-        assert_eq!(saved.as_deref(), Ok("Example video title"));
-        let saved = save_in(&folder, &Wanted::VideoOf("song-2".into()));
-        assert!(saved.is_ok());
-        let files = ["Example video title (2).mp4", "Example video title.mp4"];
-        assert_eq!(folder.files(), files);
-    }
-
-    #[test]
-    fn what_cant_be_saved_leaves_nothing() {
-        let folder = Folder::new("nothing");
-        let fails = |wanted| save_in(&folder, &wanted).unwrap_err();
-        assert_eq!(fails(Wanted::SoundOf("gone-1".into())), Unsaved::NoSong);
-        assert_eq!(fails(Wanted::VideoOf("song-1".into())), Unsaved::NoVideo);
-        assert_eq!(fails(Wanted::Video("stream-1".into())), Unsaved::Live);
-        assert!(folder.files().is_empty());
-
-        let part = PartFile::new("").unwrap();
-        fs::write(part.path(), "half of it").unwrap();
-        let path = part.path().to_owned();
-        drop(part);
-        assert!(!path.exists());
-    }
+    use core::prelude::v1::test;
+    use some_core::music::Song;
 
     #[test]
     fn what_was_left_behind_is_deleted() {
-        let folder = Folder::new("left");
-        fs::create_dir_all(&folder.0).unwrap();
-        let file = |name: &str| fs::File::create(folder.0.join(name)).unwrap();
+        let name = format!("some-left-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let file = |name: &str| fs::File::create(folder.join(name)).unwrap();
         drop(file("left"));
         let being_written = file("open");
-        clear(&folder.0, Duration::from_secs(60));
-        assert_eq!(folder.files(), ["left", "open"]);
-        clear(&folder.0, Duration::ZERO);
-        assert_eq!(folder.files(), ["open"]);
+        clear(&folder, Duration::from_secs(60));
+        assert!(folder.join("left").exists());
+        clear(&folder, Duration::ZERO);
+        assert!(!folder.join("left").exists() && folder.join("open").exists());
         drop(being_written);
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[gpui_kit::test]
@@ -624,43 +469,53 @@ mod tests {
         });
     }
 
-    static SAVED: LazyLock<Folder> = LazyLock::new(|| Folder::new("saved"));
-
     #[gpui_kit::test]
-    fn some_are_saved_at_once_and_the_others_wait(cx: &mut TestAppContext) {
+    fn what_is_saved_is_shown_and_its_end_is_said(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             gpui_kit_material::init(cx);
         });
-        let services = Services {
-            saved: Some(|_| Some(SAVED.0.clone())),
-            ..sample::services()
-        };
+        let services = sample::services();
+        // It never begins, so that everything stays as it is here.
+        let saver = Arc::new(Saver::new(services.source.clone(), |_| None, None));
         let (app, cx) = cx.add_window_view(|window, cx| SomeApp::new(services, window, cx));
         let songs = sample::songs(6);
         let fitting = |app: &SomeApp, items: &[Media]| {
             Action::AsMusic.fitting(items, &app.library, &app.downloads.running)
         };
         app.update(cx, |app, cx| {
+            app.services.saver = Some(saver.clone());
             app.act(Action::AsMusic, songs.clone(), cx);
             // Once is enough.
             app.act(Action::AsMusic, songs.clone(), cx);
+            assert_eq!(saver.state().running.len(), 6);
             assert_eq!(app.downloads.running.progress(&songs[0]), Some(0.));
+            assert_eq!(app.downloads.running.all()[0].media, songs[5]);
             assert_eq!(fitting(app, &songs), Some(Action::NotMusic));
             let last = Items::new(vec![songs[5].clone()]);
             app.act(Action::NotMusic, last.clone(), cx);
             assert_eq!(app.downloads.running.progress(&songs[5]), None);
             assert_eq!(fitting(app, &last), Some(Action::AsMusic));
+
+            let mut ends = |result| {
+                let ended = Ended {
+                    media: songs[0].clone(),
+                    saving: Saving::Sound,
+                    result,
+                };
+                let state = State {
+                    ended: vec![ended],
+                    ..State::default()
+                };
+                app.saves_are(state, cx);
+                app.message.clone().unwrap()
+            };
+            assert_eq!(ends(Ok("Example".into())), "Downloaded Example");
+            assert_eq!(ends(Err(Unsaved::NoVideo)), "This song has no video.");
+            let failed = ends(Err(Unsaved::Other("full".into())));
+            assert_eq!(failed, texts::download_failed(songs[0].title()));
+            assert!(app.downloads.running.all().is_empty());
         });
-        cx.run_until_parked();
-        app.update(cx, |app, _| {
-            assert!(app.downloads.running.0.is_empty());
-            let message = app.message.clone().unwrap();
-            assert!(message.starts_with("Downloaded "), "{message}");
-            assert!(app.downloads.turns.1.is_empty());
-        });
-        assert_eq!(SAVED.files().len(), 5);
-        _ = fs::remove_dir_all(&SAVED.0);
 
         let stream = sample::streams(1);
         let local = sample::device_songs(1);
