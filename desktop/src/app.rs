@@ -1319,6 +1319,10 @@ impl SomeApp {
             "<" if watched => self.turn_speed(false, cx),
             ">" if watched => self.turn_speed(true, cx),
             "f" if watched && self.is_wide() => self.full = !self.full,
+            "d" => {
+                let turned = self.settings.theme.turned(cx);
+                self.set(|settings| settings.theme = turned);
+            }
             "c" if watched => self.toggle_subtitles(cx),
             "i" | keys::DOTTED_I if small => self.grow(cx),
             "i" | keys::DOTTED_I => self.shrink(window, cx),
@@ -3291,6 +3295,31 @@ mod tests {
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         app.read_with(cx, |app, _| assert!(app.recognition().is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn a_key_turns_the_theme(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.settings.theme = theme::Mode::Dark;
+            cx.notify();
+        });
+        for mode in [theme::Mode::Light, theme::Mode::Dark] {
+            cx.simulate_keystrokes("d");
+            cx.run_until_parked();
+            assert_eq!(app.read_with(cx, |app, _| app.settings.theme), mode);
+        }
+        // From what the system has, it goes to the one that isn't seen.
+        app.update(cx, |app, _| app.settings.theme = theme::Mode::System);
+        let other = cx.update(|_, cx| theme::Mode::System.turned(cx));
+        cx.simulate_keystrokes("d");
+        assert_eq!(app.read_with(cx, |app, _| app.settings.theme), other);
+        cx.simulate_keystrokes("ctrl-f d ctrl-d");
+        app.read_with(cx, |app, cx| {
+            assert_eq!(app.settings.theme, other, "typing turns nothing");
+            assert_eq!(app.search.read(cx).value().as_ref(), "d");
+        });
     }
 
     #[gpui_kit::test]

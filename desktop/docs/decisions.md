@@ -210,8 +210,9 @@ the end of its section.
   yet, since every app has another: `+` in YouTube Music, Alt+Shift+B in Spotify.
 - **Ctrl+B shows and hides the navigation's names**, as it does the side bar of VS Code. It makes text bold
   elsewhere, of which there is none here.
-- **No key changes the theme.** No app was found with one that people would know, and Ctrl+D, which was thought
-  of, is Windows' key for deleting and browsers' for bookmarks. The theme is in Settings.
+- **D switches between light and dark.** No app has a key for it that everybody knows, so it is a single letter like
+  the others here. Ctrl+D is Windows' key for deleting and browsers' for bookmarks. It leaves the system's theme
+  for the one that isn't seen, and the way back to that is in Settings.
 - **`?` lists them all**, as on YouTube, and so does Settings, since a key alone is never the only way to
   something. The tooltip of a button names its key too. `src/keys.rs` has the list, and what the keys do
   is in `SomeApp::press_key`: a change goes into both.

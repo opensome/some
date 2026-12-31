@@ -182,6 +182,15 @@ impl Mode {
             .map_or("", |(_, key, _)| key)
     }
 
+    /// The one that looks other than this does now.
+    pub fn turned(self, cx: &App) -> Self {
+        if self.is_dark(cx) {
+            Self::Light
+        } else {
+            Self::Dark
+        }
+    }
+
     fn is_dark(self, cx: &App) -> bool {
         match self {
             Self::System => theme::system_dark(cx),

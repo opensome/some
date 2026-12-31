@@ -65,6 +65,7 @@ pub const SHORTCUTS: [(TextFn, &[Shortcut]); 5] = [
             shortcut(texts::back, &["Esc", "Alt+←"]),
             shortcut(texts::refresh, &["F5", "Ctrl+R"]),
             shortcut(texts::shortcuts_navigation, &["Ctrl+B"]),
+            shortcut(texts::shortcuts_theme, &["D"]),
             shortcut(texts::select_all, &["Ctrl+A"]),
             shortcut(texts::shortcuts, &["?", "F1"]),
         ],

@@ -149,6 +149,7 @@
     <string name="shortcuts_tabs">Open a tab</string>
     <!-- Shows or hides the names beside the navigation's icons -->
     <string name="shortcuts_navigation">Expand or collapse navigation</string>
+    <string name="shortcuts_theme">Switch between light and dark</string>
     <string name="shortcuts_choose_file">Choose a file</string>
     <!-- Puts what was copied among what is sent to another device -->
     <string name="shortcuts_paste">Paste files or text to send</string>
