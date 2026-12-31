@@ -14,7 +14,7 @@ use windows::{
         },
         Storage::EnhancedStorage::{
             PKEY_Media_Duration, PKEY_Music_AlbumArtist, PKEY_Music_AlbumTitle, PKEY_Music_Artist,
-            PKEY_Title,
+            PKEY_Title, PKEY_Video_FrameHeight, PKEY_Video_FrameWidth, PKEY_Video_Orientation,
         },
         System::Com::{
             CLSCTX_INPROC_SERVER, CoCreateInstance, STGM_READ,
@@ -101,6 +101,28 @@ pub fn read_tags(path: &Path) -> Result<Tags> {
         album_artist: text(&PKEY_Music_AlbumArtist),
         seconds: (length > 0).then_some(length),
         cover: false,
+    })
+}
+
+/// How wide and how high the video at `path` is as it is shown, if Windows can read that.
+pub fn picture_size(path: &Path) -> Option<(u32, u32)> {
+    let _shell = Shell::enter();
+    // SAFETY: the path outlives the call.
+    let store: IPropertyStore =
+        unsafe { SHGetPropertyStoreFromParsingName(&HSTRING::from(path), None, GPS_DEFAULT) }
+            .inspect_err(|error| log::info!("a file doesn't say how large its picture is: {error}"))
+            .ok()?;
+    let number = |key: &PROPERTYKEY| {
+        // SAFETY: the value is Windows' own.
+        unsafe { PropVariantToUInt64(&store.GetValue(key).ok()?).ok() }
+    };
+    let side = |key| number(key).and_then(|side| u32::try_from(side).ok());
+    let width = side(&PKEY_Video_FrameWidth).filter(|side| *side > 0)?;
+    let height = side(&PKEY_Video_FrameHeight).filter(|side| *side > 0)?;
+    // Phones film upright by turning a picture that lies on its side.
+    Some(match number(&PKEY_Video_Orientation) {
+        Some(90 | 270) => (height, width),
+        _ => (width, height),
     })
 }
 

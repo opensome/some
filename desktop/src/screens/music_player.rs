@@ -566,7 +566,7 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
             }))
     });
     let actions: &[Action] = if song.is_some_and(|song| song.kind() == Kind::LocalSong) {
-        &[Action::Like, Action::Add]
+        &[Action::Like, Action::Add, Action::Info]
     } else {
         &[Action::Like, Action::Add, Action::AsMusic, Action::AsVideo]
     };

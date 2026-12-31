@@ -27,6 +27,7 @@ use some_core::sync;
 #[cfg(feature = "capture")]
 use crate::transfers::{Picked, What};
 use crate::{
+    about_file::Quality,
     app::{Kept, SomeApp},
     library::Keeper,
     local::{self, Found},
@@ -575,6 +576,13 @@ impl Source for Samples {
         ])
     }
 
+    fn quality(&self, media: &Media) -> Option<Quality> {
+        Some(match media {
+            Media::Video(_) => Quality::Picture(1920, 1080),
+            _ => Quality::Sound(320),
+        })
+    }
+
     fn picture(&self, _: &str) -> some_core::Result<Option<String>> {
         Ok(some_picture())
     }
@@ -823,7 +831,7 @@ pub fn shorts(count: usize) -> Items {
     })
 }
 
-fn a_file(index: usize) -> File {
+fn a_file(index: usize, ending: &str) -> File {
     const SIZES: [u64; 5] = [
         124_000_000,
         1_200_000_000,
@@ -832,9 +840,9 @@ fn a_file(index: usize) -> File {
         2_400_000_000,
     ];
     File {
-        path: format!(r"C:\{}\example-{index}", folder(index)).into(),
+        path: format!(r"C:\{}\example-{index}.{ending}", folder(index)).into(),
         size: number(&SIZES, index),
-        added: 0,
+        added: 1_750_000_000,
     }
 }
 
@@ -842,7 +850,7 @@ fn a_file(index: usize) -> File {
 pub fn device_videos(count: usize) -> Items {
     items(count, |index| {
         Media::Video(Video {
-            file: Some(a_file(index)),
+            file: Some(a_file(index, "mp4")),
             ..a_video(index)
         })
     })
@@ -881,7 +889,7 @@ pub fn device_songs(count: usize) -> Items {
     items(count, |index| {
         Media::Song(Song {
             album: Some(collection(index).into()),
-            file: Some(a_file(index)),
+            file: Some(a_file(index, "mp3")),
             ..a_song(index)
         })
     })

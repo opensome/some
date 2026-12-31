@@ -27,6 +27,7 @@ use some_core::{
 };
 
 use crate::{
+    about_file::Quality,
     computer, downloader, language,
     library::Keeper,
     media::{Items, Media},
@@ -191,6 +192,9 @@ pub trait Source: Origin {
 
     /// The address of the picture of the channel `id`, if it has one.
     fn picture(&self, id: &str) -> Result<Option<String>>;
+
+    /// How good what is in the file of `media` is, if it has one that says so.
+    fn quality(&self, media: &Media) -> Option<Quality>;
 
     /// The newest version of the app, if this one is older.
     fn update(&self) -> Result<Option<Release>>;
@@ -504,6 +508,10 @@ impl Source for Online {
 
     fn skips(&self, id: &str) -> Result<Vec<Skip>> {
         self.sponsorblock.skips(id)
+    }
+
+    fn quality(&self, media: &Media) -> Option<Quality> {
+        Quality::read(media)
     }
 
     fn recognize(&self, listening: &Listening) -> Result<Option<Recognized>> {

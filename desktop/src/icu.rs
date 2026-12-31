@@ -10,13 +10,14 @@ use std::{
 
 use windows::{
     Win32::Globalization::{
-        UDAT_REL_UNIT_DAY, UDAT_REL_UNIT_HOUR, UDAT_REL_UNIT_MINUTE, UDAT_REL_UNIT_MONTH,
-        UDAT_REL_UNIT_WEEK, UDAT_REL_UNIT_YEAR, UDAT_STYLE_SHORT, UDISPCTX_CAPITALIZATION_NONE,
-        UErrorCode, UNUM_DECIMAL, UNUM_DECIMAL_COMPACT_SHORT, UNUM_MAX_FRACTION_DIGITS,
-        UNumberFormatStyle, UPLURAL_TYPE_CARDINAL, UPluralRules, URelativeDateTimeFormatter,
-        URelativeDateTimeUnit, uloc_getDisplayLanguage, uloc_getDisplayName, unum_close,
-        unum_formatDouble, unum_open, unum_setAttribute, uplrules_close, uplrules_openForType,
-        uplrules_select, ureldatefmt_close, ureldatefmt_formatNumeric, ureldatefmt_open,
+        UDAT_LONG, UDAT_NONE, UDAT_REL_UNIT_DAY, UDAT_REL_UNIT_HOUR, UDAT_REL_UNIT_MINUTE,
+        UDAT_REL_UNIT_MONTH, UDAT_REL_UNIT_WEEK, UDAT_REL_UNIT_YEAR, UDAT_STYLE_SHORT,
+        UDISPCTX_CAPITALIZATION_NONE, UErrorCode, UNUM_DECIMAL, UNUM_DECIMAL_COMPACT_SHORT,
+        UNUM_MAX_FRACTION_DIGITS, UNumberFormatStyle, UPLURAL_TYPE_CARDINAL, UPluralRules,
+        URelativeDateTimeFormatter, URelativeDateTimeUnit, udat_close, udat_format, udat_open,
+        uloc_getDisplayLanguage, uloc_getDisplayName, unum_close, unum_formatDouble, unum_open,
+        unum_setAttribute, uplrules_close, uplrules_openForType, uplrules_select,
+        ureldatefmt_close, ureldatefmt_formatNumeric, ureldatefmt_open,
     },
     core::PCSTR,
 };
@@ -99,12 +100,14 @@ fn written(write: impl FnOnce(*mut u16, i32, *mut UErrorCode) -> i32) -> Option<
 }
 
 type Numbers = Opened<*mut c_void>;
+type Days = Opened<*mut c_void>;
 
 /// How one language writes things. Opening it takes ICU a while, so it stays open.
 struct Writer {
     short: Option<Numbers>,
     full: Option<Numbers>,
     ages: Option<Opened<URelativeDateTimeFormatter>>,
+    days: Option<Days>,
     plurals: Option<Opened<UPluralRules>>,
 }
 
@@ -127,6 +130,21 @@ impl Writer {
             // SAFETY: the code ends with a zero. Without numbers of ours it takes the language's.
             unsafe { ureldatefmt_open(code, ptr::null_mut(), style, context, status) }
         };
+        let days = |code, status| {
+            // SAFETY: the code ends with a zero. Without a time zone it takes the computer's.
+            unsafe {
+                udat_open(
+                    UDAT_NONE,
+                    UDAT_LONG,
+                    code,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
+                    status,
+                )
+            }
+        };
         let plurals = |code, status| {
             // SAFETY: the code ends with a zero.
             unsafe { uplrules_openForType(code, UPLURAL_TYPE_CARDINAL, status) }
@@ -135,6 +153,7 @@ impl Writer {
             short: numbers(UNUM_DECIMAL_COMPACT_SHORT),
             full,
             ages: Opened::new(language, ages, |at| unsafe { ureldatefmt_close(at) }),
+            days: Opened::new(language, days, |at| unsafe { udat_close(at) }),
             plurals: Opened::new(language, plurals, |at| unsafe { uplrules_close(at) }),
         }
     }
@@ -191,6 +210,27 @@ pub fn ago(amount: i64, unit: Unit) -> String {
         })
     };
     with(of_texts(), |writer| writer.ages.as_ref().and_then(ago)).unwrap_or_default()
+}
+
+/// The day it was at `time`, in seconds since 1970, such as "December 31, 2026".
+pub fn day(time: i64) -> String {
+    let day = |days: &Days| {
+        let days = days.at.as_ptr().cast_const().cast();
+        written(|buffer, size, status| {
+            // SAFETY: as with a number.
+            unsafe {
+                udat_format(
+                    days,
+                    time as f64 * 1000.,
+                    buffer,
+                    size,
+                    ptr::null_mut(),
+                    status,
+                )
+            }
+        })
+    };
+    with(of_texts(), |writer| writer.days.as_ref().and_then(day)).unwrap_or_default()
 }
 
 /// The form that `language` has for `count`.

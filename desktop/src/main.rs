@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod about_file;
 mod actions;
 mod app;
 mod arrivals;

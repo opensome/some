@@ -24,6 +24,7 @@ use some_core::{
 };
 
 use crate::{
+    about_file::AboutFile,
     bench::{Bench, Grip, Tool},
     controls::Controls,
     deck::{self, Deck},
@@ -258,6 +259,8 @@ pub enum Dialog {
     /// Says how the browser gets its extension
     Extension,
     DeleteFiles,
+    /// Says what there is to know about a file
+    AboutFile,
     Unsubscribe,
     RemoveSubscriptions,
     ClearHistory,
@@ -433,6 +436,8 @@ pub struct SomeApp {
     pub deck: Deck,
     /// The video or the Short that is open.
     pub film: Film,
+    /// How good the file is that is asked about
+    pub about_file: AboutFile,
     /// The Shorts that may be opened next.
     pub ahead: Vec<film::Asked>,
     /// Where videos were left, the last one first.
@@ -656,6 +661,7 @@ impl SomeApp {
             joining: None,
             deck: Deck::default(),
             film: Film::new(Video::default()),
+            about_file: AboutFile::default(),
             ahead: Vec::new(),
             positions,
             rate,
@@ -3345,6 +3351,29 @@ mod tests {
             }
             assert_eq!(app.read_with(cx, |app, _| app.full), full);
         }
+    }
+
+    #[gpui_kit::test]
+    fn a_file_says_what_there_is_to_know_of_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut facts = |items: Items| {
+            app.update(cx, |app, cx| app.act(Action::Info, items, cx));
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| {
+                assert_eq!(app.dialog, Some(Dialog::AboutFile));
+                app.file_facts()
+            })
+        };
+        let video = facts(sample::device_videos(1));
+        assert!(video.contains(&("Resolution", "1920 × 1080".into())));
+        assert!(video.contains(&("Size", "124 MB".into())), "{video:?}");
+        let song = facts(sample::device_songs(1));
+        assert!(song.contains(&("Format", "MP3 · 320 kbps".into())));
+        assert!(song.contains(&("File name", "example-0.mp3".into())));
+        app.update(cx, |app, _| {
+            app.subject = sample::songs(1);
+            assert!(app.file_facts().is_empty(), "it is no file");
+        });
     }
 
     #[gpui_kit::test]

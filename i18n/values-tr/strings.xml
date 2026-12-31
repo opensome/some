@@ -319,6 +319,12 @@
     <string name="media_save_failed">Dosya kaydedilemedi</string>
     <string name="media_show_in_folder">Klasörde göster</string>
 
+    <string name="file_info">Bilgi</string>
+    <string name="file_info_name">Dosya adı</string>
+    <string name="file_info_resolution">Çözünürlük</string>
+    <string name="file_info_format">Biçim</string>
+    <string name="file_info_folder">Klasör</string>
+
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Abone ol</string>
     <string name="channel_live">Canlı</string>

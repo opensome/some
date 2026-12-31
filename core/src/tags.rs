@@ -67,6 +67,14 @@ pub fn read_tags(path: &Path) -> Result<Tags> {
     })
 }
 
+/// How many kbit/s the song in the file at `path` has, if that is known.
+pub fn read_bitrate(path: &Path) -> Option<u32> {
+    let file = open(path, ParseOptions::new().read_tags(false)).ok()?;
+    let properties = file.properties();
+    let rate = properties.audio_bitrate().or(properties.overall_bitrate());
+    rate.filter(|rate| *rate > 0)
+}
+
 /// The cover in the file at `path`, as the picture file it is.
 pub fn read_cover(path: &Path) -> Option<Vec<u8>> {
     let file = open(path, ParseOptions::new().read_properties(false)).ok()?;

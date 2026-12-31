@@ -416,6 +416,17 @@
     <string name="media_save_failed">Couldn\'t save the file</string>
     <string name="media_show_in_folder">Show in folder</string>
 
+    <!-- What there is to know about a song or a video on this device: opens it, and is its title -->
+    <string name="file_info">Info</string>
+    <string name="file_info_name">File name</string>
+    <!-- Of a video, such as 1920 × 1080 -->
+    <string name="file_info_resolution">Resolution</string>
+    <string name="file_info_pixels" translatable="false">%1$d × %2$d</string>
+    <!-- What kind of file a song is, such as MP3 -->
+    <string name="file_info_format">Format</string>
+    <string name="file_info_sound" translatable="false">%1$s · %2$d kbps</string>
+    <string name="file_info_folder">Folder</string>
+
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Subscribe</string>
     <string name="channel_shorts" translatable="false">Shorts</string>
