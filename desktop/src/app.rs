@@ -1843,7 +1843,7 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
 
 impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        theme::apply(self.settings.theme, window, cx);
+        theme::apply(self.settings.look(), window, cx);
         self.follow_device(window, cx);
         self.follow_bench(window, cx);
         self.follow_recorder(window, cx);

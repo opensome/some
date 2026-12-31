@@ -36,7 +36,7 @@ use crate::{
     small::Small,
     source::{About, Query, Services},
     subscriptions::State,
-    theme::Mode,
+    theme::{Mode, Palette},
     transfers::Picked,
     ui::{Item, Select, Selection},
 };
@@ -286,6 +286,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "library" => app.tab = Tab::Library,
         "tools" => app.tab = Tab::Tools,
         "settings" => app.tab = Tab::Settings,
+        "some" => app.settings.palette = Palette::Some,
+        "black" => app.settings.palette = Palette::Black,
         "turkish" => app.speak(Language::Known("tr"), window, cx),
         "music" => app.section = Section::Music,
         "rail" => app.open_rail(true),

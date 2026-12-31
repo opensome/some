@@ -9,7 +9,7 @@ use crate::{
     language::Language,
     settings::QUALITIES,
     subscriptions::Import,
-    theme::Mode,
+    theme::{Mode, Palette},
     ui::*,
     updates::{self, Look},
     words,
@@ -42,6 +42,11 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     symbol: "contrast",
                     title: texts::settings_theme(),
                     choice: themes(app, ui).into_any_element(),
+                },
+                Entry::Choice {
+                    symbol: "palette",
+                    title: texts::settings_color(),
+                    choice: palettes(app, ui).into_any_element(),
                 },
                 Entry::opens(
                     icon_row("language-row", "language", texts::settings_language()).trailing(
@@ -427,6 +432,22 @@ fn themes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
                 .find(|(_, mode, _)| *mode == key.as_ref())
             {
                 app.set(|settings| settings.theme = mode);
+            }
+        }))
+}
+
+fn palettes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
+    ConnectedButtonGroup::new("palettes", texts::settings_color())
+        .options(Palette::ALL.map(|(_, key, label)| (key, label())))
+        .selected(app.settings.palette.key())
+        .variant(ButtonVariant::Filled)
+        .full_width()
+        .on_change(ui.on(|app, key: &SharedString, _, _| {
+            if let Some((palette, ..)) = Palette::ALL
+                .into_iter()
+                .find(|(_, palette, _)| *palette == key.as_ref())
+            {
+                app.set(|settings| settings.palette = palette);
             }
         }))
 }

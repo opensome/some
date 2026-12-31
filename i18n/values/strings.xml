@@ -586,6 +586,12 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <!-- What the colors of the app are made from -->
+    <string name="settings_color">Color</string>
+    <!-- The colors of the wallpaper, as Android calls it -->
+    <string name="settings_color_dynamic">Dynamic</string>
+    <!-- No color at all, with a black background in the dark theme -->
+    <string name="settings_color_monochrome">Monochrome</string>
     <string name="settings_language">Language</string>
     <!-- The language of the device -->
     <string name="settings_language_system">System default</string>

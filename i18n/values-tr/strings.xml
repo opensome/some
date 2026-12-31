@@ -461,6 +461,12 @@
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_dark">Koyu</string>
+    <!-- What the colors of the app are made from -->
+    <string name="settings_color">Renk</string>
+    <!-- The colors of the wallpaper, as Android calls it -->
+    <string name="settings_color_dynamic">Dinamik</string>
+    <!-- No color at all, with a black background in the dark theme -->
+    <string name="settings_color_monochrome">Monokrom</string>
     <string name="settings_language">Dil</string>
     <string name="settings_language_system">Sistem varsayılanı</string>
     <string name="settings_section_playback">Oynatma</string>
