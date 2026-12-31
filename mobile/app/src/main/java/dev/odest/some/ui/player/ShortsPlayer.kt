@@ -390,6 +390,7 @@ private fun Progress(player: Player, modifier: Modifier) {
 }
 
 /** Whether [player] is playing; false while it buffers, is paused, or there is none. */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun rememberIsPlaying(player: Player?): Boolean {
     val isPlaying by produceState(player?.isPlaying == true, player) {
@@ -401,6 +402,7 @@ private fun rememberIsPlaying(player: Player?): Boolean {
     return isPlaying
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun rememberIsBuffering(player: Player): Boolean {
     val isBuffering by produceState(player.playbackState == Player.STATE_BUFFERING, player) {

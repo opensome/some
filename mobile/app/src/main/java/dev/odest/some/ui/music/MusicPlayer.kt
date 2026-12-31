@@ -380,6 +380,7 @@ private fun SourceTitle(sourceTitle: String?, onOpenSource: () -> Unit, modifier
 }
 
 /** The cover, which shrinks a little while paused. Swiping it skips. */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifier) {
     val playPause = rememberPlayPauseButtonState(player)
