@@ -5,7 +5,7 @@ use gpui_kit_material::prelude::*;
 use super::*;
 
 /// A thin track on `ground` that is, in `primary`, full up to `at` percent and stands out up to `loaded` percent, cut
-/// where its `parts` start, with `marks` standing out, both in percent. The library's slider lies over
+/// where its `parts` start, with `marks` in inks of their own, both in percent. The library's slider lies over
 /// it unseen, by the name of `label`, and does the seeking.
 pub fn seek_bar(
     state: &Entity<SliderState>,
@@ -13,7 +13,7 @@ pub fn seek_bar(
     at: f32,
     loaded: f32,
     parts: impl IntoIterator<Item = f32>,
-    marks: impl IntoIterator<Item = (f32, f32)>,
+    marks: impl IntoIterator<Item = (f32, f32, Hsla)>,
     [primary, ground]: [Hsla; 2],
 ) -> Div {
     const HEIGHT: f32 = 24.;
@@ -53,10 +53,10 @@ pub fn seek_bar(
             }
         }
     }
-    let marks = marks.into_iter().flat_map(|(from, to)| {
-        // Each stands out from what is around it.
-        let behind = (from, to.min(at - CLEAR), white());
-        let ahead = (from.max(at + CLEAR), to, primary);
+    let marks = marks.into_iter().flat_map(|(from, to, ink)| {
+        // As the track, open around the thumb.
+        let behind = (from, to.min(at - CLEAR), ink);
+        let ahead = (from.max(at + CLEAR), to, ink);
         [behind, ahead]
             .into_iter()
             .filter(|(from, to, _)| from < to)

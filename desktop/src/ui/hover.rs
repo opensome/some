@@ -12,12 +12,14 @@ use crate::media::Kind;
 /// everything behind it, so what is shown by one would go away under the pointer.
 pub struct Reveal {
     build: Option<Box<dyn FnOnce() -> AnyElement>>,
+    otherwise: Option<Box<dyn FnOnce() -> AnyElement>>,
     always: bool,
 }
 
 pub fn reveal<E: IntoElement>(build: impl FnOnce() -> E + 'static) -> Reveal {
     Reveal {
         build: Some(Box::new(|| build().into_any_element())),
+        otherwise: None,
         always: false,
     }
 }
@@ -26,6 +28,14 @@ impl Reveal {
     /// Shows it without the pointer too while `always`.
     pub fn always(self, always: bool) -> Self {
         Self { always, ..self }
+    }
+
+    /// Shows what `build` does while the pointer is elsewhere.
+    pub fn otherwise<E: IntoElement>(self, build: impl FnOnce() -> E + 'static) -> Self {
+        Self {
+            otherwise: Some(Box::new(|| build().into_any_element())),
+            ..self
+        }
     }
 }
 
@@ -71,10 +81,12 @@ impl Element for Reveal {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
-        if !self.always && !holds_pointer(bounds, window) {
-            return None;
-        }
-        let mut child = self.build.take()?();
+        let build = if self.always || holds_pointer(bounds, window) {
+            &mut self.build
+        } else {
+            &mut self.otherwise
+        };
+        let mut child = build.take()?();
         child.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
         Some(child)
     }
@@ -95,7 +107,7 @@ impl Element for Reveal {
         if self.always {
             return;
         }
-        let shown = child.is_some();
+        let shown = holds_pointer(bounds, window);
         let view = window.current_view();
         let seen = window.content_mask().bounds.intersect(&bounds);
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
