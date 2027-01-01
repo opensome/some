@@ -103,6 +103,8 @@ gpui = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966
 gpui_platform = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
 gpui_platform_web = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
 gpui_sum_tree = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
+# The font of the icons, with only those that are drawn. The whole one would add 15 MB to the program.
+gpui-material-symbols-rounded = { path = "symbols" }
 
 [profile.dev]
 # The example pictures are cut and scaled here, which takes seconds without it.
