@@ -22,6 +22,11 @@ the end of its section.
   too. The app has all of it in memory, where pages read it, and a thread of its own writes each change.
 - **What only this computer needs is one JSON file each**: settings, past searches, how lists are shown.
   They are replaced as a whole, so a crash can't leave half a file.
+- **The font of the icons has only those that are drawn.** With all of them it takes 15 MB in the program and
+  5 MB in the installer, now half a megabyte. `symbols/` stands in for the package with the whole font through
+  `[patch.crates-io]`, so neither the library of the icons nor that of the components had to be forked. All
+  four axes are kept, as the components may ask for any weight and size. Tests fail when the font lacks an
+  icon, when the components were updated, and when the whole font is back.
 - **Pictures are decoded at the size they are drawn in**, away from the interface's thread, and only
   while something draws them.
 

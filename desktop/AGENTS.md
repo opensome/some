@@ -19,6 +19,7 @@ src/player/     mpv
 cli/            `some`, the program for the terminal
 build/          Build script: writes a function for each text, and the program's icon
 i18n/           The texts only this app has
+symbols/        The font of the icons, with only those that are drawn
 docs/           Decisions and progress
 installer/      Windows installer
 scripts/        Get and test libmpv
@@ -40,6 +41,7 @@ cargo fmt -p some-desktop -p some-cli -p some-core   # format
 - Read [Downloader](../docs/downloader.md) before changing the extension or what it says to the app.
 - Read [Decisions](docs/decisions.md) before changing how something works, and add new ones there. [Progress](docs/progress.md) says what is done and what the known limits are.
 - Texts are never written in the code. Those the Android app has too are in `../i18n/`, the others in `i18n/`. Write each one in English and translate it into every language there, then call it by its name: `texts::cancel()`. [The texts of the apps](../docs/i18n.md) has the rules.
+- After using a new icon, or updating `gpui-kit-material` or `gpui-material-symbols`, run `python tools/symbols/generate_font.py` from the repository root (requires `pip install fonttools`). An icon that isn't in the font is drawn as nothing, and a test fails.
 - A keyboard shortcut is heard in `SomeApp::press_key` and listed for the user in `src/keys.rs`.
 - Numbers, ages, and names of languages come from `src/icu.rs` and `src/words.rs`.
 - The core's calls wait for the answer: run them with `blocking::unblock`, never on the interface's thread.
