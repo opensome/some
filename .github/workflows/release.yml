@@ -293,7 +293,11 @@ jobs:
           workspaces: desktop
 
       # Tags up to desktop-v0.4.0 don't have the program for the terminal.
+      # The programs are optimized as a whole here, which makes them 8 MB smaller and takes much longer.
       - name: Build
+        env:
+          CARGO_PROFILE_RELEASE_LTO: fat
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
         run: |
           $programs = @("-p", "some-desktop")
           if (Test-Path cli) { $programs += "-p", "some-cli" }
