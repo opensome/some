@@ -279,7 +279,7 @@ impl Services {
             plays: true,
             folders: Some(shell::media_folders),
             saved: Some(computer::save_folder),
-            recordings: Some(computer::recordings_folder),
+            recordings: Some(recordings_folder),
             nearby: None,
             downloader: None,
             saver: None,
@@ -287,6 +287,11 @@ impl Services {
             microphone: microphone::record,
         }
     }
+}
+
+/// Where recordings of the screen go: a folder beside the user's videos.
+fn recordings_folder() -> Option<PathBuf> {
+    Some(computer::save_folder(Saving::Video)?.join("Screen recordings"))
 }
 
 /// The home page of YouTube Music as it was last time.
