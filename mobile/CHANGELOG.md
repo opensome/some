@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.33.0](https://github.com/opensome/some/compare/mobile-v0.32.0...mobile-v0.33.0) (2027-01-02)
+
+
+### Features
+
+* **android:** choose where the colors of the app come from ([ba6ff1c](https://github.com/opensome/some/commit/ba6ff1c0e47bcb50190fbb860b77074edb185cf2))
+* **android:** give skipped parts the colors of SponsorBlock ([aa2f19b](https://github.com/opensome/some/commit/aa2f19be7b32e35071f94547618c0b3327ecdf2d))
+* **android:** play the songs on the device shuffled ([d1258a9](https://github.com/opensome/some/commit/d1258a93ab8d14c09f6a0c522151a8a4e56f3e71))
+* **android:** say what there is to know about a file ([c2b3371](https://github.com/opensome/some/commit/c2b337105aabdfd8f78766e3c988e5aa46d436ef))
+* choose the app's colors and see the info of files ([07aaeb2](https://github.com/opensome/some/commit/07aaeb2a436f396b6e0478c3fc54fc2cce95f2b2))
+* **desktop:** go on with downloads from YouTube after the app is closed ([c963277](https://github.com/opensome/some/commit/c96327750d1e738e30ec9dc5b884f574e5bd9f23))
+
+
+### Bug Fixes
+
+* **core:** delete the parts of a download as they are written ([fc7feed](https://github.com/opensome/some/commit/fc7feeddcc25a21d4fbc77c19fb29c50f7aeecf8))
+
+
+### Refactoring
+
+* **android:** settle the errors lint finds ([db8e3da](https://github.com/opensome/some/commit/db8e3da8da86436aeafc1a07a504d93e589d4b25))
+
 ## [0.32.0](https://github.com/opensome/some/compare/mobile-v0.31.0...mobile-v0.32.0) (2026-12-29)
 
 
