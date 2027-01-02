@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.8.0](https://github.com/opensome/some/compare/desktop-v0.7.0...desktop-v0.8.0) (2027-01-02)
+
+
+### Features
+
+* choose the app's colors and see the info of files ([07aaeb2](https://github.com/opensome/some/commit/07aaeb2a436f396b6e0478c3fc54fc2cce95f2b2))
+* **desktop:** choose where the colors of the app come from ([d070deb](https://github.com/opensome/some/commit/d070debb76b811acbc9ecb3722c525ded2e6a13b))
+* **desktop:** find the main color of the wallpaper ([845e572](https://github.com/opensome/some/commit/845e5720dc1972f6a3d4878d71dddf24e54d701e))
+* **desktop:** give skipped parts the colors of SponsorBlock ([839fd6b](https://github.com/opensome/some/commit/839fd6b24feab79bee898818e800ea6da858c5bf))
+* **desktop:** go on with downloads from YouTube after the app is closed ([c963277](https://github.com/opensome/some/commit/c96327750d1e738e30ec9dc5b884f574e5bd9f23))
+* **desktop:** go on with downloads from YouTube after the app is closed ([a99be84](https://github.com/opensome/some/commit/a99be84507110a2b55f256f63fb8cdfbe868f094))
+* **desktop:** pause with a click on the cover and fill the screen with two on a video ([2975b1c](https://github.com/opensome/some/commit/2975b1c3af115a9672a6373f822456b8bffc16ff))
+* **desktop:** play the songs on the device shuffled ([9612cc4](https://github.com/opensome/some/commit/9612cc4c8b49335921388515c5e52a672770ea03))
+* **desktop:** say what there is to know about a file ([e58fca3](https://github.com/opensome/some/commit/e58fca3e0a75cc0b50a1e900636ee4b4278a3776))
+* **desktop:** switch between light and dark with D ([2102d30](https://github.com/opensome/some/commit/2102d30379d652c0707e2822291670d192313121))
+
+
+### Performance
+
+* **desktop:** make the app about 90 MB smaller ([c0f00e8](https://github.com/opensome/some/commit/c0f00e8acc6d9ffe2896a7e9553c55393ae4793d))
+* **desktop:** play with a libmpv that has only what the app uses ([4265074](https://github.com/opensome/some/commit/426507461ebbcb12f0fee41ab5b0b82f08d6f055))
+* **desktop:** ship only the icons the app draws ([6814d26](https://github.com/opensome/some/commit/6814d2631ae6ce030b74915614786ef0807861c8))
+
+
+### Refactoring
+
+* **desktop:** keep the folder of recordings out of the terminal's program ([6ad6b03](https://github.com/opensome/some/commit/6ad6b03f12dd5d9086f2e51ca7eff830af9085bb))
+
 ## [0.7.0](https://github.com/opensome/some/compare/desktop-v0.6.0...desktop-v0.7.0) (2026-12-29)
 
 
