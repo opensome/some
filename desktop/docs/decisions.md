@@ -55,9 +55,15 @@ the end of its section.
 - **The stream and what surrounds it are two requests.** The stream is all that playing needs. The
   channel, views, date, and chapters come from a second, slower one that runs beside it.
 - **libmpv is loaded when it is first needed**, from beside the program. Linking against it would keep
-  the whole app from starting without it. It is 120 MB, so it isn't in the repository:
-  `scripts/get-libmpv.ps1` fetches it. It has to be from 15 October 2026 or later, when mpv learned to
-  draw with Direct3D 11 for others.
+  the whole app from starting without it. It is 47 MB, so it isn't in the repository:
+  `scripts/get-libmpv.ps1` fetches it.
+- **libmpv is our own build**, from [opensome/libmpv](https://github.com/opensome/libmpv), with only what the
+  app uses. The ready-made one took 118 MB and didn't start without the Vulkan loader, though nothing here is
+  drawn with Vulkan. Ours has no scripts, so mpv doesn't know the options that turn them off, and nothing
+  plays if one is set.
+- **The script names one build and its hash**, not the latest. A build can pass its own test and still play
+  badly: one stuttered whenever the picture left a border. So a new one is tried in the app first, with 4K at
+  60 frames a second, borders around the picture, another quality while it plays, and a live stream.
 - **mpv runs on a thread of its own** and is only sent commands it answers later. The interface never
   waits for it. A frame is handed to the window once the graphics card has finished it; the window
   would wait for the card otherwise.
