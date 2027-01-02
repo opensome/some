@@ -55,7 +55,6 @@ Source: "target\release\some.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "target\release\some-cli.exe"; DestDir: "{app}\bin"; DestName: "some.exe"; Flags: ignoreversion
 Source: "target\release\libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
-Source: "target\release\vulkan-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installer\libmpv.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; The browser loads it from here, and anew when it starts after an update.
 Source: "..\browser-extension\*"; Excludes: "\tests,\package.json,\CHANGELOG.md"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs

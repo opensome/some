@@ -15,6 +15,5 @@ if ($module -eq [IntPtr]::Zero) {
     Write-Output "can't be opened (error $code)"
     exit 1
 }
-$loader = (Get-Process -Id $PID).Modules | Where-Object ModuleName -eq "vulkan-1.dll"
-Write-Output "opens, with $($loader.FileName)"
+Write-Output "opens"
 exit 0
