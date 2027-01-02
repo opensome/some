@@ -392,9 +392,7 @@ fn run(
     let shaders = cache().join("shaders").to_string_lossy().into_owned();
     let mut options = vec![
         ("idle", "yes"),
-        ("ytdl", "no"),
         ("osd-level", "0"),
-        ("load-scripts", "no"),
         ("audio-client-name", "Some"),
         // The last frame stays when it ends, and playing on is a seek away.
         ("keep-open", "yes"),

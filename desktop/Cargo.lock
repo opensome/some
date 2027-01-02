@@ -3495,8 +3495,6 @@ dependencies = [
 [[package]]
 name = "gpui-material-symbols-rounded"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "124f5f8f97c034ca4666123891d2869625523770eae849958614594370068706"
 
 [[package]]
 name = "gpui-pre-macros"

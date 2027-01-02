@@ -761,3 +761,109 @@ pub fn save_button(ui: &Ui, list: &Media) -> AnyElement {
         .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)));
     tip(button, "save", action.label()).into_any_element()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{collections::BTreeSet, fs, path::Path};
+
+    use gpui_kit_material::icons::{Asset, Style, Symbol};
+
+    const LIST: &str = include_str!("../../symbols/names.txt");
+    const AGAIN: &str = "run `python tools/symbols/generate_font.py` from the repository root";
+
+    fn draws(symbol: Symbol) -> bool {
+        [false, true].into_iter().all(|filled| {
+            let icon = symbol.icon().style(Style::Rounded).filled(filled);
+            icon.to_svg().is_ok_and(|svg| !svg.contains("d=\"\""))
+        })
+    }
+
+    /// The icons that the Rust files in `folder` could name, found as the font's script finds them.
+    fn named_in(folder: &Path, found: &mut BTreeSet<&'static str>) {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                named_in(&path, found);
+            } else if path.extension().is_some_and(|ending| ending == "rs") {
+                let code = fs::read_to_string(&path).unwrap();
+                let code = code
+                    .lines()
+                    .filter(|line| !line.trim_start().starts_with("//"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                found.extend(names_in(&code));
+            }
+        }
+    }
+
+    fn names_in(code: &str) -> impl Iterator<Item = &'static str> {
+        let constants = code.split("Symbol::").skip(1).filter_map(|rest| {
+            let end = rest.find(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            let name = &rest[..end.unwrap_or(rest.len())];
+            let constant = !name.contains(|c: char| c.is_ascii_lowercase());
+            constant.then(|| name.to_ascii_lowercase().trim_start_matches('_').to_owned())
+        });
+        code.split('"')
+            .map(str::to_owned)
+            .chain(constants)
+            .filter_map(|name| Symbol::named(&name))
+            // Those without a code were never in the font.
+            .filter(|symbol| symbol.codepoint(Style::Rounded).is_some())
+            .map(Symbol::name)
+    }
+
+    #[test]
+    fn icons_are_found_by_word_and_by_constant() {
+        let code = r#"icon("home"); Symbol::MENU_BOOK.icon(); Symbol::_10K; Symbol::named(name); "no icon""#;
+        let found = names_in(code).collect::<BTreeSet<_>>();
+        assert_eq!(found, BTreeSet::from(["10k", "home", "menu_book"]));
+    }
+
+    #[test]
+    fn every_icon_of_the_app_is_in_the_font() {
+        let mut found = BTreeSet::new();
+        named_in(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut found,
+        );
+        assert!(found.contains("shuffle"), "the sources weren't read");
+        found.retain(|name| !draws(Symbol::named(name).unwrap()));
+        assert!(found.is_empty(), "the font lacks {found:?}: {AGAIN}");
+    }
+
+    /// The icons of the components are in the list, as their sources aren't here to be read.
+    #[test]
+    fn every_icon_of_the_list_is_in_the_font() {
+        let names = LIST.lines().filter(|line| !line.starts_with('#'));
+        let missing = names
+            .filter(|name| !Symbol::named(name).is_some_and(draws))
+            .collect::<Vec<_>>();
+        assert!(missing.is_empty(), "the font lacks {missing:?}: {AGAIN}");
+    }
+
+    #[test]
+    fn the_font_was_made_for_the_components_in_use() {
+        let lock = include_str!("../../Cargo.lock").replace("\r\n", "\n");
+        for name in ["gpui-kit-material", "gpui-material-symbols"] {
+            let start = format!("name = \"{name}\"\nversion = \"");
+            let (_, rest) = lock.split_once(&start).expect("it is a dependency");
+            let version = rest.split('"').next().unwrap();
+            let line = format!("# {name} {version}");
+            assert!(
+                LIST.lines().any(|listed| listed == line),
+                "{name} is now {version}, and may draw other icons: {AGAIN}"
+            );
+        }
+    }
+
+    /// Cargo only warns when a patch no longer fits, and takes the whole font again.
+    #[test]
+    fn the_whole_font_is_not_in_the_program() {
+        let font = Asset::Font(Style::Rounded).bytes().unwrap();
+        assert!(
+            font.len() < 1_000_000,
+            "the icons take {} bytes: does the version in symbols/Cargo.toml fit?",
+            font.len()
+        );
+    }
+}

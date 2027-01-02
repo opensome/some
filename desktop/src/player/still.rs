@@ -46,13 +46,7 @@ fn go_through(
 ) -> Result<(), String> {
     /// How soon it notices that it should stop
     const LOOKS: Duration = Duration::from_millis(100);
-    let mut all = vec![
-        ("sid", "no"),
-        ("sub-auto", "no"),
-        ("audio-file-auto", "no"),
-        ("ytdl", "no"),
-        ("load-scripts", "no"),
-    ];
+    let mut all = vec![("sid", "no"), ("sub-auto", "no"), ("audio-file-auto", "no")];
     all.extend(options);
     let mpv = Mpv::new(&all)?;
     mpv.command(0, &["loadfile", &path.to_string_lossy()])?;

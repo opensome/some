@@ -1,54 +1,35 @@
 # Puts libmpv, which plays video and sound, beside the built program. It is far too large for the
-# repository. Run it again after `cargo clean`.
+# repository. Run it again after `cargo clean`, and when another build is named here.
 #
-# libmpv has to be from 15 October 2026 or later, when it learned to draw with Direct3D 11.
-#
-# It comes with vulkan-1.dll, which it doesn't start without. The app draws nothing with Vulkan, but
-# a computer whose graphics driver doesn't bring that file couldn't play anything.
+# It is our own build, with only what the app uses: https://github.com/opensome/libmpv. Try a new one in
+# the app before naming it here, as docs/decisions.md says.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-# installer/libmpv.txt names both builds too.
-$release = "20261210"
-$name = "mpv-dev-x86_64-$release-git-afd386480c.7z"
-$hash = "9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5"
-$url = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/$release/$name"
-
-$vulkan = "VulkanRT-X64-1.4.328.1-Components"
-$vulkanHash = "293efbb2c11e60429df7770f40e3c5c811a7fa42af81de0cc41e8718ddb2b373"
-$vulkanUrl = "https://sdk.lunarg.com/sdk/download/1.4.328.1/windows/$vulkan.zip"
+# installer/libmpv.txt names the build too.
+$build = "build-11"
+$hash = "1c7e4a6d0a3ea2e44a69e749408797147cfcdb032cf05d9990d28679a44b8fa0"
+$url = "https://github.com/opensome/libmpv/releases/download/$build/libmpv.zip"
 
 $target = Join-Path (Split-Path $PSScriptRoot) "target"
-$folder = Join-Path $target "libmpv"
-$archive = Join-Path $folder $name
+$folder = Join-Path $target "libmpv\$build"
+$archive = Join-Path $folder "libmpv.zip"
 $library = Join-Path $folder "libmpv-2.dll"
 
-$loader = Join-Path $folder "vulkan-1.dll"
-
-# Puts one file of an archive into the folder.
-function Get-Part($url, $hash, $archive, $part, $depth) {
+if (-not (Test-Path $library)) {
+    New-Item -ItemType Directory -Force $folder | Out-Null
     Write-Output "Downloading $url"
     Invoke-WebRequest $url -OutFile $archive -UseBasicParsing
     if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hash) {
         Remove-Item $archive
         throw "The download isn't the file it should be."
     }
-    # Windows' own tar, not one that comes with Git: it reads 7z.
-    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $folder --strip-components $depth $part
-    if ($LASTEXITCODE -ne 0) { throw "The archive couldn't be read." }
+    Expand-Archive $archive $folder -Force
     Remove-Item $archive
-}
-
-New-Item -ItemType Directory -Force $folder | Out-Null
-if (-not (Test-Path $library)) {
-    Get-Part $url $hash $archive "libmpv-2.dll" 0
-}
-if (-not (Test-Path $loader)) {
-    Get-Part $vulkanUrl $vulkanHash (Join-Path $folder "$vulkan.zip") "$vulkan/x64/vulkan-1.dll" 2
 }
 foreach ($profile in "debug", "release") {
     $place = Join-Path $target $profile
     New-Item -ItemType Directory -Force $place | Out-Null
-    Copy-Item $library, $loader $place -Force
+    Copy-Item $library $place -Force
     Write-Output "Copied to $place"
 }

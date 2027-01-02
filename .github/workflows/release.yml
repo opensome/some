@@ -293,7 +293,11 @@ jobs:
           workspaces: desktop
 
       # Tags up to desktop-v0.4.0 don't have the program for the terminal.
+      # The programs are optimized as a whole here, which makes them 8 MB smaller and takes much longer.
       - name: Build
+        env:
+          CARGO_PROFILE_RELEASE_LTO: fat
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
         run: |
           $programs = @("-p", "some-desktop")
           if (Test-Path cli) { $programs += "-p", "some-cli" }
@@ -328,7 +332,7 @@ jobs:
           $folder = Join-Path $env:LOCALAPPDATA "Programs\Some"
           $run = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "The installer failed ($($run.ExitCode))." }
-          foreach ($file in "some.exe", "libmpv-2.dll", "vulkan-1.dll", "LICENSE.txt", "libmpv.txt") {
+          foreach ($file in "some.exe", "libmpv-2.dll", "LICENSE.txt", "libmpv.txt") {
             if (-not (Test-Path (Join-Path $folder $file))) { throw "$file wasn't installed." }
           }
           if ((Test-Path ..\browser-extension) -and -not (Test-Path (Join-Path $folder "extension\manifest.json"))) {

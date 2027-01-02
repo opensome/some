@@ -1,0 +1,9 @@
+# Takes the place of the package with the same name, whose font has every icon there is: see README.md.
+# The version is the one that gpui-material-symbols asks for.
+[package]
+name = "gpui-material-symbols-rounded"
+description = "The Rounded Material Symbols that Some draws"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
